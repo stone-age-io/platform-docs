@@ -66,7 +66,7 @@ graph TB
 Every release has binaries for linux, darwin and windows, on amd64 and arm64:
 
 ```sh
-VERSION=0.12.0  # the stone version on the Versions page
+VERSION=0.13.0  # the stone version on the Versions page
 curl -sSLO https://github.com/stone-age-io/stone-cli/releases/download/v${VERSION}/stone_${VERSION}_linux_amd64.tar.gz
 tar xzf stone_${VERSION}_linux_amd64.tar.gz     # unpacks ./stone, LICENSE, README.md, SKILLS.md
 ./stone --version
@@ -136,8 +136,16 @@ stone auth logout       # clears the token from the context
 
 `login` signs in to the `users` collection by default (change it with
 `--collection`). It writes the token, email and user id into the context. It
-prompts for credentials, so in a pipeline, sign in once on the runner or pass
-`--email` and `--password` from a secret store.
+prompts for credentials. In a pipeline, sign in once on the runner, or pass
+`--email` and send the password from a secret store on stdin:
+
+```sh
+printf '%s\n' "$STONE_PASSWORD" | stone auth login --email ci@example.com --password-stdin
+```
+
+`--password-stdin` reads the first line of stdin. It needs `--email`, because
+the email prompt also reads stdin. Do not use `--password` in a script: `ps`
+and the shell history show it.
 
 ::: warning An expired token would look like an empty organization
 PocketBase serves a request with a token it does not accept **as a guest**.
@@ -797,7 +805,9 @@ fit the NATS account model.
 Every command takes these flags:
 
 - **`--output` / `-o`**: `table` (for people, can change between versions),
-  `json` or `yaml`. Use `-o json` when a script reads the output.
+  `json` or `yaml`. Use `-o json` when a script reads the output. Another
+  value, from the flag or from the global config's `output` key, stops the
+  command with exit status `1`.
 - **`--context <name>`**: use another context for one command, for example in
   CI that touches several environments.
 - **`--nats-context <name>`**: the nats-cli context to connect with, instead of
@@ -865,7 +875,8 @@ When command shapes change, update both files.
 - `nats-account` and `nebula-ca` are read-only for every tenant role. Only a
   Platform Operator can update them. Owners and admins manage signing keys with
   `stone nats account-keys`, not `stone nats-account update`.
-- `auth login` prompts unless you pass both `--email` and `--password`.
+- `auth login` prompts unless you pass `--email` with `--password-stdin` or
+  `--password`.
 - There is no CLI upload for file fields: a Thing's and a Location's `photo`, a
   Location's `floorplan`, an Organization's `logo` and a user's `avatar`. Set
   them in the console. All are **protected**, so reading one needs a file token,
