@@ -192,7 +192,7 @@ bucket can change the value.
 
 Button, Publisher, and a publish item on a Map or Floor Plan marker can send a
 request. The **Replies** setting tells the widget how many replies to wait for.
-This setting is in platform releases after v0.22.0.
+This setting is in platform v0.23.0 and later.
 
 | Replies | What the widget does | When no service replies |
 | :--- | :--- | :--- |
