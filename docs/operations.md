@@ -319,7 +319,7 @@ upgrade, replace the binary and restart. The UI and schema are in the same
 binary, so the Control Plane upgrades **atomically**: the UI, API and schema
 never disagree.
 
-> **Only a migration file changes the schema or API rules of an existing deployment.** The embedded `schema.json` applies when a database is created. An existing `pb_data` keeps its collections and rules until a release ships a `migrations/schema_update_*.go` for the change. This matters most for **authorization** changes, because the API rules are the platform's permission layer. See [Authorization §7](./authorization.md#7-changing-the-rules).
+> **Only a migration file changes the schema or API rules of an existing deployment.** The embedded `schema.json` applies when a database is created. An existing `pb_data` keeps its collections and rules until a release ships a migration for the change. This matters most for **authorization** changes, because the API rules are the platform's permission layer. See [Authorization §7](./authorization.md#7-changing-the-rules).
 
 To upgrade:
 
@@ -346,6 +346,12 @@ data, never the new binary with old data.**
 
 Until 1.0, treat minor versions as possibly breaking, and pin what you deploy.
 Read the notes and back up first. After 1.0, standard semver applies.
+
+**From platform v0.24.0, upgrade from v0.21.0 or later.** v0.24.0 squashes
+the migrations up to v0.23.x into one baseline. A database that has not run
+v0.21.0 or later is refused at startup with an error that says so. To upgrade
+it, go to v0.23.x first, start it once, and then upgrade. All of 1.x upgrades
+from the same floor. A major release can raise it.
 
 ### 5.3 Rehearse on staging with real data
 
@@ -530,7 +536,7 @@ other's code.
 - **Device-held keys need platform v0.21.0 and Agent 0.11.0** on each device
   that holds its own key. An older Agent finds no `creds_file` and stops. A
   Thing whose keys the platform holds works with any Agent version. Upgrade the
-  Control Plane first (its migration `schema_update_device_keys` adds the
+  Control Plane first (v0.21.0 adds the
   fields), then the Agent on each device, and only then provision a Thing with
   **Key held by device**. The `stone` flags need stone 0.11.0. The migration
   also adds a unique index on non-empty `nats_users.public_key`. If a hand edit

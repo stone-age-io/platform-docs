@@ -24,7 +24,9 @@ After 1.0, the platform follows semantic versioning:
 - **A minor or patch release only adds.** It can add a route, a field, a
   config key, a metric or a command. It does not remove or rename one, and it
   does not change what an existing one means.
-- **A major release can remove or change a surface.** The CHANGELOG says how to
+- **A major release can remove or change a surface,** and it can raise the
+  oldest version that you can upgrade from (v0.21.0 for 1.x, see
+  [Operations §5.2](./operations.md#52-before-10)). The CHANGELOG says how to
   migrate.
 - **A security fix can break a surface in any release.** The CHANGELOG says so
   at the top of that release.
