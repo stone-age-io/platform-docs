@@ -139,6 +139,12 @@ requester at once with a "no responders" status. The requester does not wait
 for the full timeout. Responders in one queue group share the requests, so
 request and reply also spreads load.
 
+A requester can also keep its inbox open and collect every reply until a
+timeout. This is called **scatter-gather**. Each responder that is not in a
+queue group replies, so one request asks all of them. Dashboard request
+widgets can do this: see
+[Dashboards §4](../dashboards.md#requests-one-reply-or-all-replies).
+
 ::: warning A request needs permissions in both directions
 The requester publishes the request, but it must also **subscribe** to
 `_INBOX.>` to receive the answer. The responder must be allowed to

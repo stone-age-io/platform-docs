@@ -178,15 +178,39 @@ computed from the value, so it stays the same across reloads.
 
 | Widget | What it does |
 | :--- | :--- |
-| **Button** | Publishes a fixed payload to a subject, or sends a request and shows the reply, with a timeout. |
+| **Button** | Publishes a fixed payload to a subject, or sends a request and shows the reply, with a timeout. A request can wait for the first reply or collect all replies (see [Requests](#requests-one-reply-or-all-replies)). |
 | **Button Pad** | A fixed grid of buttons (up to 8 × 8), each with its own label, subject, payload and colour. An empty position is a gap. It keeps its shape on a phone (§6), so use it for a remote control, a D-pad or a camera's pan and tilt. Its buttons only publish. |
 | **Switch** | A toggle. In KV mode it reads and writes one key. In core mode it publishes on and off payloads and can watch a state subject. It can ask for confirmation. |
 | **Slider** | A range control, with the same KV and core modes as Switch. In core mode it publishes on release. It can ask for confirmation. |
-| **Publisher** | A message composer with history. For a Thing with a [Thing Type](./thing-types.md), it binds to a Thing and an operation; the subject then comes from the Thing and is read-only. |
+| **Publisher** | A message composer with history. For a Thing with a [Thing Type](./thing-types.md), it binds to a Thing and an operation; the subject then comes from the Thing and is read-only. Its **Request** action has the same **Replies** setting as Button. |
 
 A control's subject and payload can use [variables](#5-variables). In KV mode,
 Switch and Slider write the key directly, so a credential that can write the
 bucket can change the value.
+
+#### Requests: one reply or all replies
+
+Button, Publisher, and a publish item on a Map or Floor Plan marker can send a
+request. The **Replies** setting tells the widget how many replies to wait for.
+This setting is in platform releases after v0.22.0.
+
+| Replies | What the widget does | When no service replies |
+| :--- | :--- | :--- |
+| **First reply** (default) | It shows the first reply and stops. This is [request and reply](./concepts/messaging.md#4-request-and-reply). | It shows an error: no responders, or a timeout. |
+| **All replies** | It collects every reply until the timeout. It shows the replies as a list, each with its latency, and shows the number of replies. This is scatter-gather. | It shows "No replies in *N*ms". This is not an error. |
+
+With **All replies**, the timeout is the time that the widget collects replies,
+so the widget always waits for the full timeout. To stop earlier, set
+**Stop after** to a number of replies. The widget stops when that number of
+replies arrives, or at the timeout. `0` waits for the timeout.
+
+Use **All replies** when more than one service replies on the subject. For
+example, a request on `$SRV.PING.stone-agent` gets one reply from each Agent
+that is online. Responders in one queue group share requests, so only one
+member of the group replies to each request.
+
+The widget's NATS user must be allowed to subscribe to `_INBOX.>` for either
+setting. See [Messaging §4](./concepts/messaging.md#4-request-and-reply).
 
 ### Layout
 
