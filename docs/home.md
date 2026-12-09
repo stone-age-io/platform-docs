@@ -19,6 +19,7 @@ below, or use search in the sidebar.
 | **[Access Control](./vendor/access-control/README.md)** | Physical access control on NATS: doors, schedules and access groups decided at the edge, intrusion-lite areas, alarms and notifications, and a phone badge for cardholders and visitors. |
 | **[Kiosk](./vendor/kiosk/README.md)** | Self-service checkout for tool cribs and storerooms: badge-scan checkouts and returns that keep working offline, RFID, a timeclock with tool interlocks, and an optional controller for a fleet. |
 | **[Services](./vendor/services/README.md)** | Small NATS services that run in a tenant's account, starting with the Watchdog, which reports when targets stop sending messages. |
+| **[Firmware](./vendor/stone-esp32/README.md)** | A microcontroller as a Thing, with no agent in front of it: `stone-esp32` for ESP-IDF, an ESPHome component for a device described in YAML, and the NATS client both are built on. |
 
 ## Start here
 
@@ -31,6 +32,9 @@ below, or use search in the sidebar.
 - **Installing an agent:** the [Linux](./vendor/agent/docs/linux.md),
   [Windows](./vendor/agent/docs/windows.md) and
   [FreeBSD](./vendor/agent/docs/freebsd.md) guides.
+- **Writing device firmware:** the [Firmware](./vendor/stone-esp32/README.md)
+  section, or [ESPHome](./vendor/stone-esp32/docs/esphome.md) for a device
+  described in YAML.
 - **Writing your first rule:** [Rule Router core concepts](./vendor/rule-router/docs/01-core-concepts.md).
 - **Running the service desk:** the [Helpdesk overview](./vendor/helpdesk/docs/overview.md),
   then its [wire protocol](./vendor/helpdesk/docs/protocol.md) for machine-generated tickets.

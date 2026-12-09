@@ -1,17 +1,20 @@
 #!/usr/bin/env bash
-# Copy the agent, rule-router, helpdesk, access-control, kiosk and services
-# repository docs into docs/vendor/ as wiki pages, each under its own top-level
-# wiki section.
+# Copy the agent, rule-router, helpdesk, access-control, kiosk, services,
+# stone-esp32 and nats-esp32 repository docs into docs/vendor/ as wiki pages,
+# each under its own top-level wiki section. stone-esp32 and nats-esp32 share
+# the Firmware section.
 #
 #   scripts/vendor-docs.sh [agent-checkout] [rule-router-checkout] \
 #     [helpdesk-checkout] [access-control-checkout] [services-checkout] \
-#     [kiosk-checkout]
+#     [kiosk-checkout] [stone-esp32-checkout] [nats-esp32-checkout]
 #
 # The checkouts default to ../agent, ../rule-router, ../helpdesk,
-# ../access-control, ../services and ../kiosk beside this repo. The script replaces
-# docs/vendor/<repo>/ completely, so a page deleted upstream goes away here too. Files keep their repository layout, which keeps the
-# docs' own relative links working; `pb-wiki import` turns them into wiki
-# links. Do not edit the copies: change the docs upstream, then run this again.
+# ../access-control, ../services, ../kiosk, ../stone-esp32 and ../nats-esp32
+# beside this repo. The script replaces docs/vendor/<repo>/ completely, so a
+# page deleted upstream goes away here too. Files keep their repository
+# layout, which keeps the docs' own relative links working; `pb-wiki import`
+# turns them into wiki links. Do not edit the copies: change the docs
+# upstream, then run this again.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")/.." && pwd)
@@ -21,6 +24,8 @@ hd_src=${3:-$here/../helpdesk}
 ac_src=${4:-$here/../access-control}
 sv_src=${5:-$here/../services}
 ki_src=${6:-$here/../kiosk}
+se_src=${7:-$here/../stone-esp32}
+ne_src=${8:-$here/../nats-esp32}
 
 # repo -> "checkout|GitHub repo"
 source_of() {
@@ -31,6 +36,8 @@ source_of() {
     access-control) echo "$ac_src|stone-age-io/access-control" ;;
     services) echo "$sv_src|stone-age-io/services" ;;
     kiosk) echo "$ki_src|stone-age-io/kiosk" ;;
+    stone-esp32) echo "$se_src|stone-age-io/stone-esp32" ;;
+    nats-esp32) echo "$ne_src|stone-age-io/nats-esp32" ;;
   esac
 }
 
@@ -101,11 +108,14 @@ services|$sv_src|stone-age-io/services|docs/creds-keeper.md|services/creds-keepe
 services|$sv_src|stone-age-io/services|docs/decisions/0005-watchdog-service.md|services/decisions/0005-watchdog-service|30|
 services|$sv_src|stone-age-io/services|docs/decisions/0006-history-services.md|services/decisions/0006-history-services|40|
 services|$sv_src|stone-age-io/services|docs/decisions/0007-creds-keeper.md|services/decisions/0007-creds-keeper|50|
+stone-esp32|$se_src|stone-age-io/stone-esp32|README.md|firmware|70|access: public\ntitle: Firmware
+stone-esp32|$se_src|stone-age-io/stone-esp32|docs/esphome.md|firmware/esphome|10|
+nats-esp32|$ne_src|stone-age-io/nats-esp32|README.md|firmware/nats-esp32|20|
 EOF
 }
 
 # Start each repo's copy from empty, and note which commit it came from.
-for repo in agent rule-router helpdesk access-control kiosk services; do
+for repo in agent rule-router helpdesk access-control kiosk services stone-esp32 nats-esp32; do
   IFS='|' read -r src gh <<<"$(source_of "$repo")"
   rm -rf "$here/docs/vendor/$repo"
   mkdir -p "$here/docs/vendor/$repo"

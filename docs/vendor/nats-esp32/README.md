@@ -1,0 +1,935 @@
+---
+path: firmware/nats-esp32
+nav_order: 20
+---
+# nats-esp32
+
+An ESP-IDF and FreeRTOS C++ client for [NATS](https://nats.io).
+
+> **Fork notice.** This is a hard fork of [debsahu/espidf-nats](https://github.com/debsahu/espidf-nats)
+> v1.4.0, which forked [daed/espidf-nats](https://github.com/daed/espidf-nats), which was
+> ported from [isobit/arduino-nats](https://github.com/isobit/arduino-nats). Thanks to all
+> three: the history is kept in full. It is maintained by [Stone Age](https://github.com/stone-age-io)
+> and stays a general-purpose NATS client.
+>
+> **2.0 is in progress** and changes the API. Until it is released, expect breaking changes.
+> [CHANGELOG.md](https://github.com/stone-age-io/nats-esp32/blob/main/CHANGELOG.md) lists them.
+> The feature table below says which features are tested and which are not.
+
+## Features
+
+A header-only C++ ESP-IDF component, for any ESP32 with Wi-Fi or Ethernet.
+
+Each feature is one of:
+
+- **Tested**: an integration test runs the client on an emulated ESP32 (QEMU)
+  against a real `nats-server`, on every push. See `tests/qemu/`.
+- **Unit tested**: host tests cover the logic, not the network. See `tests/host/`.
+- **Unverified**: in the code and documented below, but nothing here checks it
+  works. Treat it as untested until someone does.
+
+The QEMU tests run on ESP-IDF 5.5 (mbedTLS 3.x) and 6.0 (mbedTLS 4.x), target
+ESP32, dialling an IP address. Wi-Fi, real boards and a long run are checked by hand before each
+release ([RELEASING.md](https://github.com/stone-age-io/nats-esp32/blob/main/RELEASING.md)). 2.0.0 was checked on an ESP32-S3 and an
+ESP32-C6, ESP-IDF 6.0.
+
+| Feature | Status | Checked by |
+|---|---|---|
+| Strings and certificates copied, caller may free its own | Tested | the puppet frees them right after construction, every scenario |
+| Connect over TCP, user and password | Tested | `TestPubSubRequest`, `TestBadPasswordRefused` |
+| Connected only once the server accepts CONNECT | Tested | `TestMTLS`, `TestBadPasswordRefused` |
+| Publish and subscribe | Tested | `TestPubSubRequest` |
+| Flush (PING/PONG round trip) | Tested | every test that subscribes |
+| Request/reply | Tested | `TestPubSubRequest` |
+| No responders (status 503) | Tested | `TestNoResponders` |
+| Services (`NATSService`): `$SRV` PING, INFO, STATS; endpoints, groups, metadata, error replies | Tested, read with nats.go `micro` | `TestService` |
+| Blocking request: reply, timeout, no responders; refused from a callback | Tested | `TestBlockingRequest` |
+| Request timeout (async, `request_with_timeout`) | Tested | `TestBlockingRequest` (the blocking request is built on it), `TestJetStreamFetch` |
+| Own inbox prefix (`set_inbox_prefix`), so a device can be allowed only its own replies | Tested | `TestInboxPrefix` |
+| Receiving headers (HMSG) | Tested, status line only; `NATSHeaders::get` unit tested | `TestNoResponders`, `tests/host/test_headers.cpp` |
+| Publishing headers (HPUB) with `NATSHeaders` | Tested | `TestPublishHeaders` |
+| Permissions violation reported, connection kept | Tested | `TestDeniedSubscription` |
+| TLS (STARTTLS) verified against a CA | Tested, TLS 1.3 | `TestTLS`, `TestTLSMessagesSentTogether` |
+| Mutual TLS | Tested | `TestMTLS` |
+| Refusing an untrusted server, by CA or certificate bundle; TLS with neither refused at once, `wss://` included | Tested | `TestUntrustedServerRefused`, `TestWebSocketTLS` |
+| Certificate bundle accepting a public CA | Checked by hand: the handshake completes | ESP32-S3 and ESP32-C6 against `demo.nats.io`; the connection then dies on the server's budget, see "The server's TLS timeout" |
+| TLS 1.2; TLS 1.3 on mbedTLS 3.x (ESP-IDF 5.5) and 4.x (ESP-IDF 6.0) | Tested | `TestTLS12`; every TLS scenario runs on both ESP-IDF lines |
+| No socket left open after a refused or cut connect | Tested | `TestUntrustedServerRefused`, `TestBadPasswordRefused`, `TestTLSHandshakeCut` |
+| Disconnect reason: closed, authentication, network, stale | Tested | `TestDisconnectReasons`, `TestStaleConnection` |
+| A dead link noticed by PING (`set_ping_interval`), then reconnect with subscriptions restored | Tested | `TestStaleConnection` |
+| Reconnect after the server restarts, subscriptions restored | Tested | `TestServerRestart` |
+| Reconnect backoff with full jitter | Unit tested | `test_backoff_*` |
+| Multiple servers with failover | Tested | `TestFailover` |
+| DNS hostnames; TLS checks the certificate against the name | Tested | `TestDNSHostname` |
+| The client runs its own task: reads, PINGs, reconnects and callbacks, while the application publishes from another | Tested | every scenario: the puppet never drives the client |
+| `.creds` file (JWT and NKey seed), signed on the device | Tested | `TestCredsFile`, `tests/host/test_nkeys.cpp` |
+| NKey seed alone; an unknown seed refused | Tested | `TestNKeySeed` |
+| Revoked user: auth disconnect, credential replaced with `set_creds`, reconnect | Tested | `TestCredentialReplaced` |
+| Token authentication | Tested | `TestToken` |
+| WebSocket (`ws://`, `wss://`), reconnect after a server restart | Tested | `TestWebSocket`, `TestWebSocketTLS` |
+| JetStream domain (`set_jetstream_domain`) for KV and JetStream API requests | Tested | `TestJetStreamDomain` |
+| JetStream publish with ack, deduplication | Tested | `TestJetStreamPublish`, `test_pub_ack_*` |
+| JetStream fetch, ack, nak, nak with a delay | Tested | `TestJetStreamFetch` |
+| Key-Value get (a direct get, scopeable per key), put, delete, watch | Tested | `TestJetStreamDomain`, `TestKeyValue` |
+| Offline message buffering, replayed on reconnect | Tested | `TestServerRestart` |
+| Connection metrics: the reconnection count (`get_metrics`) | Tested | `TestServerRestart`, `TestWebSocket` |
+| Callbacks as `std::function` (lambdas that capture, member functions) | Tested, free functions; member function builds | every scenario; `example/` |
+| Builds on ESP-IDF 5.5 and 6.0 for ESP32, ESP32-C3, ESP32-S3, ESP32-C6 | Tested | the `build` CI job |
+
+JetStream and Key-Value work on streams, consumers and buckets that already
+exist: an admin creates them (for example with the `nats` CLI), not the device.
+The client has no API for creating, changing or deleting them.
+
+A device that can connect to either a leaf node or the hub should set the
+JetStream domain the buckets live in, `set_jetstream_domain("hub")`: without
+one, it reaches whichever JetStream its current server belongs to.
+
+## Compatibility
+
+| Platform | Versions supported |
+|----------|--------------------|
+| ESP-IDF  | 5.5 and 6.0 (built in CI; older versions are not checked) |
+| mbedtls  | 3.x and 4.x (PSA Crypto) |
+| TLS      | 1.2 and 1.3 (including post-handshake `NewSessionTicket` under mbedtls 4.x) |
+| Targets  | ESP32, ESP32-C3, ESP32-S3, ESP32-C6 built in CI; other ESP-IDF chips are expected to work but not checked |
+
+Notes:
+- ESP-IDF v6.0 ships mbedtls 4.0 with PSA Crypto. The library detects this via `MBEDTLS_VERSION_NUMBER` and compiles out the legacy entropy/ctr_drbg/`mbedtls_ssl_conf_rng` plumbing automatically — no consumer action needed.
+- TLS 1.3 requires `CONFIG_MBEDTLS_SSL_PROTO_TLS1_3=y` in your `sdkconfig` (off by default in ESP-IDF v6.0).
+
+### Installation
+
+**Via ESP-IDF Component Registry (recommended):**
+
+```bash
+idf.py add-dependency "stone-age-io/nats-esp32"   # not published yet: use the git options below
+```
+
+**Or clone the repository as an ESP-IDF component:**
+
+```bash
+cd your-esp-idf-project/components
+git clone https://github.com/stone-age-io/nats-esp32.git
+```
+
+**Or add as a git submodule:**
+
+```bash
+cd your-esp-idf-project
+git submodule add https://github.com/stone-age-io/nats-esp32.git components/nats-esp32
+```
+
+Then include in your code:
+
+```cpp
+#include "espidf_nats.h"
+```
+
+### Example Project
+
+A complete working example is available in the `example/` directory. It includes:
+
+- Full ESP-IDF project structure ready to build
+- Docker Compose setup for running a local NATS server
+- Test configurations for basic NATS, JetStream, TLS, and more
+- Makefile with convenient build and flash commands
+
+To try the example:
+
+```bash
+cd example
+idf.py set-target esp32  # or esp32s3, esp32c3, etc.
+idf.py build
+idf.py flash monitor
+```
+
+See `example/README.md` for detailed instructions.
+
+### Library Structure
+
+The library is modularized into separate headers for better maintainability and readability:
+
+- **`include/espidf_nats.h`** - Main header that includes all modules (use this in your code)
+- **`include/espidf_nats/config.h`** - Configuration defines, constants, and WebSocket settings
+- **`include/espidf_nats/util.h`** - Utility classes (Array, Queue, MillisTimer, RingBuffer)
+- **`include/espidf_nats/types.h`** - Type definitions (transport types, structs, enums)
+- **`include/espidf_nats/headers.h`** - `NATSHeaders`: build and read message headers
+- **`include/espidf_nats/subscription.h`** - Subscription management
+- **`include/espidf_nats/transport.h`** - Abstract transport interface
+- **`include/espidf_nats/ws_transport.h`** - WebSocket transport implementation (optional)
+- **`include/espidf_nats/parsers.h`** - Parsers for JetStream publish acks and error responses
+- **`include/espidf_nats/nats_client.h`** - Main NATS client class
+
+Simply `#include "espidf_nats.h"` in your code - all modules are included automatically.
+
+## API
+
+```c
+class NATS {
+	typedef struct {
+		const char* subject;
+		const int sid;
+		const char* reply;
+		const char* data;
+		const int size;
+	} msg;
+
+	typedef void (*sub_cb)(msg e);
+	typedef void (*event_cb)();
+
+	NATS(
+		const char* hostname,
+		int port = NATS_DEFAULT_PORT,
+		const char* user = NULL,
+		const char* pass = NULL
+	);
+
+	bool connect();			// initiate the connection
+	void disconnect();      // close the connection; it stays closed until connect()
+	void set_ping_interval(unsigned long ms); // how soon a dead link is noticed
+	bool set_inbox_prefix(const char* prefix); // replies to <prefix>.<id>; default _INBOX
+
+	bool connected;			// whether or not the client is connected
+
+	int max_outstanding_pings;	// number of outstanding pings to allow before considering the connection closed (default 3)
+	int max_reconnect_attempts; // number of times to attempt reconnects, -1 means no maximum (default -1)
+
+	event_cb on_connect;         // the server accepted the connection
+	disconnect_cb on_disconnect; // (reason, server text): the connection ended, and why
+	error_cb on_error;           // (code, server text): the server sent -ERR
+
+	void publish(const char* subject, const char* msg = NULL, const char* replyto = NULL);
+	void publish(const char* subject, const bool msg);
+	void publishf(const char* subject, const char* fmt, ...);
+
+	int subscribe(const char* subject, sub_cb cb, const char* queue = NULL, const int max_wanted = 0);
+	void unsubscribe(const int sid);
+
+	nats_error_code_t request(const char* subject, const char* msg, NATSReply* reply, unsigned long timeout_ms = 5000); // blocks
+	int request_with_timeout(const char* subject, const char* msg, sub_cb cb, unsigned long timeout_ms, timeout_cb on_timeout = nullptr); // async
+
+}
+```
+
+## TLS/SSL Usage
+
+To use TLS/SSL encrypted connections, create a `nats_tls_config_t` structure and pass it to the NATS constructor:
+
+```c
+extern const uint8_t ca_cert_pem_start[] asm("_binary_ca_cert_pem_start");
+extern const uint8_t ca_cert_pem_end[] asm("_binary_ca_cert_pem_end");
+
+nats_tls_config_t tls_config = {
+    .enabled = true,
+    .ca_cert = (const char*)ca_cert_pem_start,
+    .ca_cert_len = ca_cert_pem_end - ca_cert_pem_start,
+    .client_cert = NULL,                  // Optional: for mutual TLS
+    .client_cert_len = 0,
+    .client_key = NULL,                   // Optional: for mutual TLS
+    .client_key_len = 0,
+    .skip_cert_verification = false,      // Set true for development only
+    .server_name = "nats.example.com"     // SNI hostname
+};
+
+NATS nats("nats.example.com", 4222, "user", "pass", &tls_config);
+```
+
+### TLS Configuration Options
+
+- **enabled**: Set to `true` to enable TLS/SSL encryption
+- **ca_cert**: PEM-encoded CA certificate for server verification
+- **ca_cert_len**: Length of the CA certificate buffer
+- **client_cert**: PEM-encoded client certificate for mutual TLS (optional)
+- **client_cert_len**: Length of client certificate buffer
+- **client_key**: PEM-encoded private key for mutual TLS (optional)
+- **client_key_len**: Length of private key buffer
+- **skip_cert_verification**: Skip certificate validation (insecure, for development only)
+- **server_name**: Server name for SNI and certificate validation
+- **crt_bundle_attach**: ESP-IDF certificate bundle attach function (see below)
+
+### Using ESP-IDF Certificate Bundle (Recommended for Public CAs)
+
+Instead of embedding individual CA certificates, you can use ESP-IDF's built-in certificate bundle which includes Mozilla's trusted CA list. This is ideal when connecting to servers with certificates from public CAs (e.g., Let's Encrypt, DigiCert, Cloudflare).
+
+```cpp
+#include <esp_crt_bundle.h>
+
+nats_tls_config_t tls_config = {
+    .enabled = true,
+    .ca_cert = NULL,
+    .ca_cert_len = 0,
+    .skip_cert_verification = false,
+    .server_name = "nats.example.com",
+    .crt_bundle_attach = esp_crt_bundle_attach  // Use system CA bundle
+};
+```
+
+Make sure your `sdkconfig` has `CONFIG_MBEDTLS_CERTIFICATE_BUNDLE=y` (enabled by default).
+
+#### The server's TLS timeout
+
+A NATS server closes any connection whose TLS handshake outlasts `tls.timeout`,
+which defaults to **2 seconds** (500 ms for a leaf node). An ESP32 verifying a
+public chain takes longer than that, so a server left at the default refuses a
+device that is working correctly:
+
+```
+TLS upgrade successful (cipher: TLS1-3-AES-128-GCM-SHA256)
+Read error: -76
+```
+
+The client finishes its side of the handshake and only finds the socket gone
+when it reads, so the error names the read rather than the cause. Measured
+against `demo.nats.io` on ESP-IDF 6.0, through the certificate bundle:
+
+| Board | Clock | Public chain | A local server, one RSA-2048 certificate |
+|---|---|---|---|
+| ESP32-S3 | 160 MHz | 3255 ms | ~400 ms |
+| ESP32-S3 | 240 MHz | 2278 ms | 353 ms |
+| ESP32-C6 | 160 MHz | 2883 ms | 349 ms |
+
+Raise the server's budget, as NATS's own documentation advises for slow clients:
+
+```
+tls {
+    cert_file: "server-cert.pem"
+    key_file:  "server-key.pem"
+    timeout: 10
+}
+```
+
+Faster silicon does not substitute for it. The C6's hardware ECC gains about a
+tenth over the S3 at the same clock, and the S3 at 240 MHz is still over
+budget. Only a private CA with a short chain finishes inside the default, which
+is what the local column measures.
+
+### Embedding Certificates
+
+To embed certificates in your ESP-IDF project, add them to your `CMakeLists.txt`:
+
+```cmake
+target_add_binary_data(your_target.elf "certs/ca_cert.pem" TEXT)
+target_add_binary_data(your_target.elf "certs/client_cert.pem" TEXT)
+target_add_binary_data(your_target.elf "certs/client_key.pem" TEXT)
+```
+
+### Mutual TLS (mTLS) Example
+
+```c
+nats_tls_config_t tls_config = {
+    .enabled = true,
+    .ca_cert = (const char*)ca_cert_pem_start,
+    .ca_cert_len = ca_cert_pem_end - ca_cert_pem_start,
+    .client_cert = (const char*)client_cert_pem_start,
+    .client_cert_len = client_cert_pem_end - client_cert_pem_start,
+    .client_key = (const char*)client_key_pem_start,
+    .client_key_len = client_key_pem_end - client_key_pem_start,
+    .skip_cert_verification = false,
+    .server_name = "nats.example.com"
+};
+
+// When using mTLS for authentication, user/pass can be NULL
+NATS nats("nats.example.com", 4222, NULL, NULL, &tls_config);
+```
+
+## WebSocket Support
+
+Connect to NATS servers using WebSocket transport (ws:// and wss://), allowing connections through firewalls and load balancers that only allow HTTP/HTTPS traffic.
+
+### Requirements
+
+1. Enable WebSocket client in ESP-IDF menuconfig:
+   ```
+   Component config → ESP-TLS → [*] Enable WebSocket Client
+   ```
+
+2. Or add to your project's `sdkconfig.defaults`:
+   ```
+   CONFIG_ESP_WEBSOCKET_CLIENT_ENABLE=y
+   ```
+
+### Basic WebSocket Connection
+
+```c
+// Simple WebSocket connection (ws://)
+NATS* nats = NATS::create_websocket("nats.example.com", 9222);
+nats->on_connect = []() { ESP_LOGI(TAG, "WebSocket connected!"); };
+
+if (nats->connect()) {
+    nats->subscribe("events.*", [](NATS::msg e) {
+        ESP_LOGI(TAG, "Received: %s", e.data);
+    });
+
+    // The client runs on its own task: nothing to call in a loop.
+}
+```
+
+### Secure WebSocket (wss://)
+
+```c
+nats_tls_config_t tls_config = {
+    .enabled = true,
+    .ca_cert = (const char*)ca_cert_pem_start,
+    .ca_cert_len = ca_cert_pem_end - ca_cert_pem_start,
+    .skip_cert_verification = false,
+    .server_name = "nats.example.com"
+};
+
+NATS* nats = NATS::create_websocket("nats.example.com", 443, "user", "pass", &tls_config, "/nats");
+```
+
+### WebSocket from URI
+
+```c
+// TLS from the wss:// scheme. It still needs a CA or the certificate bundle
+// to check the server with: without one, connect() refuses.
+nats_tls_config_t tls_config = {};
+tls_config.crt_bundle_attach = (void*)esp_crt_bundle_attach;
+NATS* nats = NATS::create_websocket_uri("wss://nats.example.com:443/nats", "user", "pass", &tls_config);
+```
+
+### Multiple WebSocket Servers with Failover
+
+```c
+nats_server_t ws_servers[] = {
+    {"ws1.example.com", 9222, NATS_TRANSPORT_WEBSOCKET, "/nats"},
+    {"ws2.example.com", 9222, NATS_TRANSPORT_WEBSOCKET, "/nats"},
+    {"ws3.example.com", 9222, NATS_TRANSPORT_WEBSOCKET, "/nats"}
+};
+
+NATS* nats = NATS::create_websocket(ws_servers, 3, "user", "pass", &tls_config);
+// Automatically connects to first available server
+// Falls over to next server on disconnect
+```
+
+### WebSocket Configuration
+
+WebSocket settings can be customized in `config.h`:
+
+```c
+#define NATS_WEBSOCKET_BUFFER_SIZE 8192        // Ring buffer size
+#define NATS_WEBSOCKET_PATH "/nats"            // Default path
+#define NATS_WEBSOCKET_SUBPROTOCOL "nats"      // WebSocket subprotocol
+#define NATS_WEBSOCKET_RECONNECT_TIMEOUT 10000 // Reconnect timeout (ms)
+```
+
+## Advanced Features
+
+### Multiple Servers with Automatic Failover
+
+Connect to a NATS cluster with automatic failover between nodes:
+
+```c
+nats_server_t servers[] = {
+    {"nats1.example.com", 4222},
+    {"nats2.example.com", 4222},
+    {"nats3.example.com", 4222}
+};
+
+NATS nats(servers, 3, "user", "pass", &tls_config);
+```
+
+The library will automatically try all servers in the list and fail over to the next server if the current connection is lost.
+
+### NATS Headers (NATS 2.0+)
+
+Publish and subscribe to messages with headers:
+
+`NATSHeaders` builds a header block and reads one, so nothing has to search
+the raw text:
+
+```c
+// Publish with headers
+NATSHeaders h;
+h.add("Content-Type", "application/json");   // false if it would inject a line or not fit
+h.add("Priority", "high");
+nats.publish_with_headers("orders", h.c_str(), "{\"id\":123}");
+
+// Read them on receipt
+nats.subscribe("orders", [](NATS::msg e) {
+    char priority[16];
+    if (NATSHeaders::get(e.headers, e.header_size, "Priority", priority, sizeof(priority))) {
+        ESP_LOGI(TAG, "Priority: %s", priority);
+    }
+    // e.status is the status on the first line (503 = no responders), and
+    // NATSHeaders::description() reads the text after it.
+});
+```
+
+A block holds at most `NATS_HEADERS_MAX` bytes (512); define it before the
+include to change that.
+
+### Request/Reply
+
+`request()` blocks the calling task until the reply, a timeout or no
+responders:
+
+```c
+NATSReply reply;
+switch (nats.request("service.ping", "PING", &reply, 5000)) {
+    case NATS_ERR_NONE:          ESP_LOGI(TAG, "reply: %s", reply.data.c_str()); break;
+    case NATS_ERR_TIMEOUT:       ESP_LOGW(TAG, "no reply in time"); break;
+    case NATS_ERR_NO_RESPONDERS: ESP_LOGW(TAG, "nobody is listening"); break;
+    default:                     ESP_LOGE(TAG, "not sent: %s", nats.last_error_string()); break;
+}
+```
+
+It must not be called from a callback: callbacks run on the client task,
+which is the one that would deliver the reply, so there it returns
+`NATS_ERR_ON_CLIENT_TASK` at once. In a callback, use the asynchronous form:
+
+```c
+nats.request_with_timeout(
+    "service.ping",                    // subject
+    "PING",                            // request data
+    [](NATS::msg e) {                  // response callback
+        ESP_LOGI(TAG, "Got response: %s", e.data);
+    },
+    5000,                              // 5 second timeout
+    []() {                             // timeout callback
+        ESP_LOGW(TAG, "Request timed out!");
+    }
+);
+```
+
+### Services
+
+`NATSService` (in `espidf_nats/service.h`, which `espidf_nats.h` does not
+include) speaks the NATS services protocol that `nats micro` and the Go, Rust
+and JS clients use: the device shows up in `nats micro ls`, answers
+`$SRV.PING`, `$SRV.INFO` and `$SRV.STATS`, and counts requests, errors and
+processing time per endpoint.
+
+```c
+#include "espidf_nats/service.h"
+
+NATSService svc(&nats, "thermostat", "1.0.0", "Room thermostat");
+svc.add_metadata("room", "kitchen");
+
+svc.add_endpoint("setpoint", [](NATSServiceRequest& r) {
+    std::string value(r.data(), r.size());
+    if (!apply_setpoint(value)) {
+        r.respond_error("400", "setpoint out of range");  // Nats-Service-Error headers
+        return;
+    }
+    r.respond("ok");
+});
+
+NATSServiceGroup cfg = svc.group("config");        // subjects config.*
+cfg.add_endpoint("get", handle_config_get);
+
+svc.start();                                      // after connect(); survives reconnects
+```
+
+Endpoints use queue group `q` unless given another, so several devices can
+serve one subject. Handlers run on the client task and must respond before
+they return.
+
+### Authentication with a .creds file or an NKey
+
+```c
+nats.set_creds(creds_text);        // the contents of a .creds file: JWT and seed
+
+nats_auth_config_t a = {};         // or a bare NKey seed
+a.method = NATS_AUTH_NKEY;
+a.nkey_seed = "SUA...";
+nats.set_auth(&a);
+```
+
+The client derives the public key and signs the server's nonce itself
+(Ed25519, with libsodium from the component registry). Strings are copied.
+
+Both can be called while the client runs. When the server expires or
+revokes the credential, `on_disconnect` gets `NATS_DISCONNECT_AUTH` with the
+server's text, the client keeps retrying, and the next attempt after
+`set_creds()` uses the new one: a device recovers without a restart.
+
+### The client task
+
+The client runs on its own FreeRTOS task, started by the first `connect()`.
+That task reads the socket, sends PINGs, times out requests and reconnects;
+there is nothing to call in a loop. Every callback runs on it, so a callback
+must not block for long, and work that belongs on another task (an ESPHome
+main loop, say) should be handed over to it.
+
+```c
+nats.set_task_config(8192, 5);     // stack, priority, optional core; before connect()
+
+if (!nats.connect()) {             // waits for the first attempt (15 s by default)
+    ESP_LOGW(TAG, "not yet: %s", nats.last_error_string());  // it keeps trying
+}
+
+nats.connect(0);                   // or: do not wait; on_connect says when it is up
+```
+
+Publish, subscribe and request from any task. `connect()` and `disconnect()`
+must not be called from a callback.
+
+### JetStream Support
+
+Publish to a stream and consume from a pull consumer. The stream and the consumer must already exist.
+
+#### Publishing with Acknowledgment
+
+```c
+// Basic publish with ACK
+nats.jetstream_publish(
+    "orders.new",
+    "{\"id\":123,\"item\":\"widget\"}",
+    [](NATS::msg e) {
+        ESP_LOGI(TAG, "Message acknowledged: %s", e.data);
+    },
+    []() { ESP_LOGW(TAG, "JetStream ACK timeout!"); },
+    5000
+);
+
+// Publish with message deduplication
+nats.jetstream_publish(
+    "orders.new",
+    "{\"id\":123,\"item\":\"widget\"}",
+    [](NATS::msg e) {
+        ESP_LOGI(TAG, "Deduplicated ACK: %s", e.data);
+    },
+    []() { ESP_LOGW(TAG, "Timeout"); },
+    5000,
+    "order-123"  // Message ID for deduplication
+);
+```
+
+#### Message Acknowledgment
+
+```c
+// Process message from JetStream consumer
+nats.subscribe("orders.new", [](NATS::msg e) {
+    // Acknowledge successful processing
+    nats.jetstream_ack(e.reply);
+
+    // Or negative acknowledge (request redelivery)
+    // nats.jetstream_nak(e.reply);
+
+    // Or acknowledge with delayed redelivery (5 seconds)
+    // nats.jetstream_ack_delay(e.reply, 5000);
+});
+```
+
+#### Fetching Messages
+
+Fetch a batch from a pull consumer:
+
+```c
+// Configure fetch request
+jetstream_fetch_request_t fetch_config = {
+    .batch = 10,                        // Fetch 10 messages
+    .max_bytes = 1048576,               // Max 1 MB
+    .expires = 5000000000LL,            // 5 second timeout (nanoseconds)
+    .heartbeat = 1000000000LL,          // 1 second heartbeat
+    .no_wait = true                     // Don't wait if no messages
+};
+
+// Fetch messages
+nats.jetstream_fetch(
+    "ORDERS",                           // stream name
+    "order-processor",                  // consumer name
+    &fetch_config,
+    [](NATS::msg e) {
+        ESP_LOGI(TAG, "Message: %.*s", e.size, e.data);
+        nats.jetstream_ack(e.reply);
+    },
+    []() { ESP_LOGW(TAG, "Fetch timeout"); },
+    5000
+);
+```
+
+## Key-Value Store
+
+Key-value storage built on JetStream for device configuration and state. The bucket must already exist.
+
+### Putting and Getting Values
+
+```c
+// Put a value
+nats.kv_put(
+    "device-config",                    // bucket name
+    "wifi_ssid",                        // key
+    "MyNetwork",                        // value
+    [](NATS::msg e) {
+        ESP_LOGI(TAG, "Value stored: %s", e.data);
+    },
+    []() { ESP_LOGW(TAG, "Timeout"); },
+    5000
+);
+
+// Get a value: a direct get, so a NATS role can allow a device only its own
+// keys ($JS.API.DIRECT.GET.KV_<bucket>.$KV.<bucket>.<key>)
+nats.kv_get(
+    "device-config",                    // bucket name
+    "wifi_ssid",                        // key
+    [](NATS::msg e) {
+        // The value itself. A key never set is status 404 (e.status); a
+        // deleted one is empty, with a KV-Operation: DEL header.
+        ESP_LOGI(TAG, "Got value: %.*s", e.size, e.data);
+    },
+    []() { ESP_LOGW(TAG, "Key not found or timeout"); },
+    5000
+);
+```
+
+### Watching for Changes
+
+Watch a key or key pattern for updates. A watch sees new writes only, not the current value: to start from the current value, `kv_get` it first, then watch.
+
+```c
+// Watch specific key
+nats.kv_watch(
+    "device-config",
+    "wifi_ssid",
+    [](NATS::msg e) {
+        ESP_LOGI(TAG, "Config changed: %.*s", e.size, e.data);
+        // Automatically reload configuration
+    }
+);
+
+// Watch all keys in bucket (wildcard)
+nats.kv_watch(
+    "device-config",
+    "*",                                // All keys
+    [](NATS::msg e) {
+        ESP_LOGI(TAG, "Any config changed: %s", e.subject);
+    }
+);
+```
+
+### Deleting Keys
+
+```c
+// Soft delete (preserves history with tombstone)
+nats.kv_delete(
+    "device-config",
+    "old_key",
+    [](NATS::msg e) {
+        ESP_LOGI(TAG, "Key deleted (soft): %s", e.data);
+    },
+    []() { ESP_LOGW(TAG, "Timeout"); },
+    5000
+);
+```
+
+### KV Store Use Cases for IoT
+
+**Device Configuration:**
+```c
+// Store WiFi credentials
+nats.kv_put("device-config", "wifi_ssid", "MyNetwork", ...);
+nats.kv_put("device-config", "wifi_password", "secret123", ...);
+
+// Store sensor calibration
+nats.kv_put("sensors", "temp_offset", "2.5", ...);
+nats.kv_put("sensors", "humidity_cal", "1.02", ...);
+```
+
+**Device Twin/Shadow State:**
+```c
+// Update device state
+nats.kv_put("device-state", "temperature", "25.5", ...);
+nats.kv_put("device-state", "status", "online", ...);
+
+// Watch for desired state changes from cloud
+nats.kv_watch("device-state", "desired_temp", [](NATS::msg e) {
+    // Update thermostat setpoint
+});
+```
+
+**Remote Configuration Updates:**
+```c
+// Watch for config updates from server
+nats.kv_watch("device-config", "*", [](NATS::msg e) {
+    ESP_LOGI(TAG, "Config updated remotely: %s", e.subject);
+    // Reload configuration without reboot
+    reload_config();
+});
+```
+
+## Reliability Features
+
+### Connection Metrics
+
+Track connection health and message statistics:
+
+```c
+nats_connection_metrics_t metrics = nats.get_metrics();
+
+ESP_LOGI(TAG, "Messages sent: %llu", metrics.msgs_sent);
+ESP_LOGI(TAG, "Messages received: %llu", metrics.msgs_received);
+ESP_LOGI(TAG, "Bytes sent: %llu", metrics.bytes_sent);
+ESP_LOGI(TAG, "Bytes received: %llu", metrics.bytes_received);
+ESP_LOGI(TAG, "Reconnections: %u", metrics.reconnections);
+ESP_LOGI(TAG, "Uptime: %lu ms", metrics.uptime);
+```
+
+### Error Handling
+
+A disconnect says why, so an application can tell a credential the server
+no longer accepts from a dropped link:
+
+```c
+nats.on_disconnect = [](nats_disconnect_reason_t reason, const char* text) {
+    switch (reason) {
+        case NATS_DISCONNECT_AUTH:         // expired or revoked: text has the server's words
+            break;                         // set a new credential before the next attempt
+        case NATS_DISCONNECT_STALE:        // the server stopped answering PINGs
+        case NATS_DISCONNECT_NETWORK:      // the link failed or closed
+        case NATS_DISCONNECT_SERVER_ERROR: // the server sent another fatal -ERR
+            break;                         // the client reconnects by itself
+        case NATS_DISCONNECT_CLOSED:       // disconnect() was called: no reconnect
+            break;
+    }
+};
+
+// Every -ERR, fatal or not. A refused subscribe is NATS_ERR_PERMISSION_VIOLATION
+// and the connection stays up. A refused reconnect is NATS_ERR_AUTH_FAILED: a
+// server that drops a removed user on a config reload closes the connection with
+// no -ERR (a network disconnect), and only the reconnect says why.
+nats.on_error = [](nats_error_code_t code, const char* text) {
+    ESP_LOGE(TAG, "%s: %s", nats.error_string(code), text);
+};
+```
+
+Get detailed error information when operations fail:
+
+```c
+if (!nats.connect()) {
+    nats_error_code_t err = nats.last_error();
+    ESP_LOGE(TAG, "Connection failed: %s", nats.last_error_string());
+
+    // Handle specific error codes
+    if (err == NATS_ERR_DNS_RESOLUTION_FAILED) {
+        ESP_LOGE(TAG, "Check your DNS settings");
+    } else if (err == NATS_ERR_TLS_CONNECTION_FAILED) {
+        ESP_LOGE(TAG, "Check your TLS certificates");
+    }
+}
+```
+
+Available error codes:
+- `NATS_ERR_NONE` - No error
+- `NATS_ERR_CONNECTION_FAILED` - TCP connection failed
+- `NATS_ERR_DNS_RESOLUTION_FAILED` - Hostname lookup failed
+- `NATS_ERR_TLS_INIT_FAILED` - TLS initialization failed
+- `NATS_ERR_TLS_CONNECTION_FAILED` - TLS handshake failed
+- `NATS_ERR_SOCKET_FAILED` - Socket operation failed
+- `NATS_ERR_PROTOCOL_ERROR` - NATS protocol error from server
+- `NATS_ERR_MAX_PINGS_EXCEEDED` - Too many outstanding pings
+- `NATS_ERR_DISCONNECTED` - Disconnected from server
+- `NATS_ERR_INVALID_SUBJECT` - Invalid subject name
+- `NATS_ERR_NOT_CONNECTED` - Operation requires connection
+- `NATS_ERR_INVALID_CONFIG` - Invalid configuration
+- `NATS_ERR_INVALID_ARG` - Invalid argument
+- `NATS_ERR_OUT_OF_MEMORY` - Memory allocation failed
+- `NATS_ERR_TOO_MANY_SUBS` - Subscription limit exceeded
+- `NATS_ERR_PERMISSION_VIOLATION` - The server refused a publish or subscribe; still connected
+- `NATS_ERR_AUTH_FAILED` - The server refused or ended the connection over authentication
+
+### Message Buffering
+
+Automatically buffer messages when offline and replay them on reconnect:
+
+```c
+// Enable message buffering (enabled by default)
+nats.message_buffering_enabled = true;
+nats.max_pending_messages = 100;  // Buffer up to 100 messages
+
+// Messages published while offline are automatically buffered
+nats.publish("sensor.data", "{\"temp\":25.5}");
+nats.publish("sensor.data", "{\"temp\":26.0}");
+
+// When connection is restored, buffered messages are sent automatically
+```
+
+This is particularly useful for IoT devices with intermittent connectivity.
+
+### Flush Pending Writes
+
+Ensure all published messages have been sent to the server:
+
+```c
+nats.publish("critical.alert", "System overload");
+
+// Wait for the message to be sent (max 5 seconds)
+if (nats.flush(5000)) {
+    ESP_LOGI(TAG, "Message delivered");
+} else {
+    ESP_LOGW(TAG, "Flush timeout");
+}
+```
+
+### Closing the connection
+
+To close without losing what was just published (before deep sleep, say),
+flush, then disconnect:
+
+```c
+nats.flush(5000);   // the server has everything sent so far
+nats.disconnect();  // stays closed: no reconnect
+```
+
+### Exponential Backoff Reconnect
+
+Smart reconnection with increasing delays to avoid overwhelming the server:
+
+```c
+// Exponential backoff is enabled by default
+nats.exponential_backoff_enabled = true;
+
+// Each delay is random, between 0 and a cap that doubles per attempt:
+// 1s, 2s, 4s, 8s, 16s, then 30s. The randomness keeps a fleet that lost
+// its server together from reconnecting all at once.
+// Configure in espidf_nats.h:
+// #define NATS_RECONNECT_INTERVAL 1000UL        // Initial delay
+// #define NATS_MAX_RECONNECT_DELAY 30000UL      // Maximum delay
+```
+
+
+## Configuration
+
+Common configuration options can be customized by defining them before including the header:
+
+```c
+#define NATS_PING_INTERVAL 120000UL              // Ping interval (ms)
+#define NATS_RECONNECT_INTERVAL 1000UL           // Initial reconnect delay (ms)
+#define NATS_MAX_RECONNECT_DELAY 30000UL         // Max reconnect delay (ms)
+#define NATS_MAX_PENDING_MESSAGES 100            // Max buffered messages
+#include "espidf_nats.h"
+```
+
+## Version History
+
+### 2.0.0 (in progress)
+- **NKey signing is built in.** A `.creds` file (`set_creds()`) or a seed is enough; `sign_fn` and `nkey_public` are gone. `set_auth()` and `set_creds()` are safe while the client reconnects.
+- **Services:** `NATSService` implements the micro protocol (ADR-32).
+- **`set_jetstream_domain()`** sends KV and JetStream API requests to `$JS.<domain>.API`.
+- **`request()` blocks** and returns the reply, `NATS_ERR_TIMEOUT` or `NATS_ERR_NO_RESPONDERS`. The old asynchronous `request()`, which had no timeout, is gone: use `request_with_timeout()`.
+- **The client runs its own task.** `process()` and `connect_async()` are gone: `connect()` starts the task, and `connect(0)` returns without waiting. Callbacks run on that task.
+- **The client copies every string it keeps** (hostnames, credentials, certificates), so the caller can free its own after the call.
+- **`NATSHeaders`** builds and reads header blocks; nothing searches raw header text.
+- **`set_inbox_prefix()`** replaces the compile-time `NATS_INBOX_PREFIX` per client, so each device can be allowed to subscribe to its own replies only.
+- **`on_disconnect` and `on_error` carry a reason.** `on_disconnect(reason, text)` and `on_error(code, text)`; `last_server_error()` is gone. `disconnect()` now keeps the client closed: it no longer reconnects by itself.
+- **Callbacks are `std::function`.** A handler can capture state or `this`. A message's pointers are valid only until the callback returns.
+- **Removed the admin APIs.** Creating, changing and deleting streams, consumers and KV buckets, the Object Store, Direct Get, consumer pause, ordered consumers, account info and `jetstream_pull` (use `jetstream_fetch`) are gone. Devices publish, fetch and use existing buckets; an admin sets the rest up.
+- `kv_watch` takes no options: the old options parameter was ignored.
+- Reconnect delays have full jitter.
+
+### 1.4.0
+- **ESP-IDF v6.0 / mbedtls 4.0 compatibility.** Legacy entropy/ctr_drbg setup and `mbedtls_ssl_conf_rng()` are now version-gated via `MBEDTLS_VERSION_NUMBER`. Under mbedtls 4.x the PSA Crypto RNG is used transparently; 3.x builds are unchanged.
+- **TLS 1.3 post-handshake handling.** All TLS read/write sites now retry on `MBEDTLS_ERR_SSL_WANT_READ`, `MBEDTLS_ERR_SSL_WANT_WRITE`, and `MBEDTLS_ERR_SSL_RECEIVED_NEW_SESSION_TICKET` instead of disconnecting. Fixes silent drops after TLS 1.3 handshake completes when the server emits a `NewSessionTicket`.
+- Verified end-to-end on ESP-IDF v6.0 + mbedtls 4.0 on real hardware (ESP32-C6) against `nats-server` with both TLS 1.2 and TLS 1.3.
+
+### 1.3.0
+- **JetStream**: streams, consumers, pull-based delivery, ACK/NAK/delayed-ACK, message deduplication via `Nats-Msg-Id` header.
+- **Key-Value Store**: bucket management, put/get/delete/purge, watchers, history, key listing.
+- **Object Store**: automatic 128 KB chunking, put/get/list/delete/watch.
+- **Ordered Consumers**, **Fetch Operations**, **Direct Get**, **Consumer Pause**, **Account Info**.
+- **WebSocket transport** (`ws://` and `wss://`) via `esp_websocket_client`, with multi-server failover.
+- **NKey and JWT authentication**.
+- **ESP-IDF v6.0 cjson migration** (cjson moved from built-in to registry component).
+- **STARTTLS reconnect fix**: guard against upgrading an already-TLS connection.
+- Format-truncation build fixes.
