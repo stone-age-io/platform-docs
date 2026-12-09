@@ -19,7 +19,7 @@ version says so.
 | Kiosk | v0.2.0 | [Kiosk docs](./vendor/kiosk/README.md). [CHANGELOG](https://github.com/stone-age-io/kiosk/blob/main/CHANGELOG.md) |
 | Application kit (`stone-age-io/kit`) | v0.2.0 | [README](https://github.com/stone-age-io/kit#readme). A Go library the applications build on, not something you run |
 | `stone-esp32` (an ESP32 as a Thing) | v0.2.0 | [Firmware docs](./vendor/stone-esp32/README.md) |
-| `nats-esp32` (the NATS client it uses) | v2.0.0 | [nats-esp32 docs](./vendor/nats-esp32/README.md) |
+| `nats-esp32` (the NATS client it uses) | v2.0.1 | [nats-esp32 docs](./vendor/nats-esp32/README.md) |
 
 Platform v0.24.0 is built on these upstream versions:
 
