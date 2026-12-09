@@ -101,7 +101,7 @@ A stream then captures one channel in one filter, such as `kiosk.*.evt.>`, and
 two of your streams can't overlap. Write the scope length and every subject in
 your protocol document ([Message Design §8](./concepts/message-design.md#8-write-the-contract-down)).
 
-If the operator runs your application for many organizations, the managed-org
+If the provider runs your application for many organizations, the managed-org
 import delivers `{app}.{scope}…` from each customer account as
 `{app}.{org}.{scope}…` in the hub account.
 
@@ -133,7 +133,7 @@ Every payload is a JSON object with an RFC 3339 UTC `ts`
 ## 6. Join inventory by code
 
 The platform owns Things and Locations. If your application needs them, keep a
-copy loaded by an operator's **export then seed**, and join it to the platform
+copy loaded by the provider's **export then seed**, and join it to the platform
 by `(organization, code)`
 ([ADR 0008 rule 5](./decisions/0008-application-namespace.md#5-inventory-is-joined-by-code)).
 
@@ -143,7 +143,7 @@ by `(organization, code)`
 - **Put your own fields in your own collections**, joined by code: a portal's
   schedule, a kiosk's catalog.
 - **A row with no code is legal.** It is something the platform doesn't know
-  about, such as gear an operator services that was never onboarded. It just
+  about, such as gear the provider services that was never onboarded. It just
   can't be joined.
 
 There is no live sync. The platform publishes nothing on a tenant's bus

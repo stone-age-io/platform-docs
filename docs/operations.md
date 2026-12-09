@@ -292,8 +292,8 @@ reconnects on the System Account and sends changes again, as in
 ### Verify after any restore
 
 - **Run `curl -s localhost:8090/api/ready | jq` first.** It shows whether the
-  schema imported, whether an operator exists, whether the NATS server still
-  trusts this database's operator, and whether the binary is older than the
+  schema imported, whether a NATS Operator exists, whether the NATS server still
+  trusts this database's NATS Operator, and whether the binary is older than the
   restored `pb_data`. Every warning or failure has the command that fixes it.
   See [Health & Metrics](./health-metrics.md).
 - Console login works (Platform Operator user), and **NATS Status: Connected**

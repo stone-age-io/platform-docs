@@ -111,7 +111,7 @@ servers or a cluster from one Control Plane, and scale or reconfigure them
 without PocketBase. The Control Plane does not supervise the servers.
 
 `stone-age serve --nats` runs a NATS server inside the Control Plane from the
-same exported config. The operator, identity hierarchy and file are the same.
+same exported config. The NATS Operator, identity hierarchy and file are the same.
 The one difference is that the Data Plane now shares a process with the Control
 Plane. This mode is off by default. See [Operations §2.1](./operations.md#21-where-the-nats-server-runs)
 and [Getting Started](./getting-started.md).

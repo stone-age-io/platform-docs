@@ -97,7 +97,7 @@ imports, and the System Account connection.
 | `websocket_urls` | string list | `[]` | The WebSocket addresses a **browser** connects to. `GET /api/client-config` gives them to the console at runtime (§2.1). |
 | `leaf_url` | string | `""` | Where an **edge box's** leaf remote connects to this hub, usually port 7422 and often another hostname. [`GET /api/me/leaf-config`](./leaf-nodes.md) gives it to gateways as `hub_leaf_url`. Empty means no edge box can bootstrap: that route answers `503` and names this key. Must start with `nats-leaf://` or `tls://`, or the platform does not start. |
 | `jetstream_domain` | string | `"hub"` | This hub's JetStream domain, which an edge uses to address the hub across the link (`$JS.<domain>.API`). Given to gateways as `hub_domain`. `nats export` writes it into `jetstream { domain }` in the hub's `nats.conf`, which must keep matching it: the export does not rewrite an existing file, so a later change needs a hand edit there too. Agents cache it, so a later change reaches a gateway only when that gateway runs `agent -leaf-config` again. Empty makes the leaf-config route answer `503`. |
-| `encryption_key` | string | `""` | 32-character key that encrypts the NATS **minting keys** at rest: operator, account and user seeds and private keys, and signing keys. **Not** issued credentials (§2.2). Empty means plaintext in SQLite. |
+| `encryption_key` | string | `""` | 32-character key that encrypts the NATS **minting keys** at rest: NATS Operator, account and user seeds and private keys, and signing keys. **Not** issued credentials (§2.2). Empty means plaintext in SQLite. |
 | `managed_export_subject` | string | `"helpdesk.>"` | The subject subtree a **managed** organization exports into the provider's hub account. The hub-side import remaps it to `<subtree>.<organization code>.>`, so the tenant token is in the account JWT that the NATS Operator signs, and nobody can forge it. So a managed organization needs a [code](./platform-ui-entities.md#organizations) before its export goes anywhere. Must end in `.>`, or the platform does not start. See [ADR 0002](./decisions/0002-organization-code-namespace.md). |
 | `log_to_console` | bool | `false` | Verbose NATS-library logging. |
 | `default_limits.max_connections` | int | `100` | Max connections for new Org accounts. Set it with headroom (see below). |
@@ -256,7 +256,7 @@ With the overlay, you can re-skin the console with no frontend rebuild. Each
 missing file falls back to its default. A starting template is in
 `branding.example/` in the repository.
 
-**This is the operator's brand, and an Organization's logo does not replace
+**This is the provider's brand, and an Organization's logo does not replace
 it.** The sidebar mark and the login screen always use `branding`. The sidebar
 brand is also the link to `/`, and it must not change when a user switches
 organization. A tenant's logo shows in the **org switcher**. The
@@ -433,7 +433,7 @@ safely repeat each step.
 `is_system_org` and `is_operator_org`, and these fields exist only after step 2.
 PocketBase drops a write to a field that does not exist and gives no error, so
 `bootstrap` refuses to run before the migrations. `nats export` needs the
-operator that `bootstrap` links, so it is last.
+NATS Operator that `bootstrap` links, so it is last.
 
 **`bootstrap` and the admin panel are the only ways to make a Platform
 Operator.** No API rule allows a write to `is_operator`, so no REST caller can

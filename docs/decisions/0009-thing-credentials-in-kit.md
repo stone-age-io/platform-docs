@@ -47,7 +47,7 @@ Three things changed after those decisions:
    identity made with `device_key` has no `creds_file` on the platform: the
    platform signs a JWT for a public key the device enrolled, and the device
    builds its creds from its own seed. creds-keeper cannot serve such a Thing
-   today. An operator can already create one.
+   today. An owner or admin can already create one.
 
 The first objection still holds: third-party programs cannot link the kit.
 The creds-keeper binary stays for them.
@@ -220,9 +220,9 @@ compromised host.
   gid or file mode set up between two containers.
 - **One implementation for every application,** instead of creds-keeper's plus
   one per program that would otherwise grow its own.
-- **creds-keeper serves every Thing an operator can make,** including one with
+- **creds-keeper serves every Thing an owner or admin can make,** including one with
   a device-held NATS key.
-- **An operator can keep the platform from ever holding an application's
+- **The provider can keep the platform from ever holding an application's
   private key.**
 
 ### Costs we are accepting
@@ -432,7 +432,7 @@ These edits were made on 2026-11-22.
   gid, a file mode tuned between two users and a health gate, to run what is
   a goroutine in the application. What the sidecar does buy is isolation: a
   takeover of the application does not reach the platform session. We give
-  that up, and §6 is how an operator recovers without it. A deployment that
+  that up, and §6 is how the provider recovers without it. A deployment that
   wants the isolation back can still run the binary (§3).
 - **Hand credentials to nats.go from memory** (`nats.UserJWT` callbacks and
   `ForceReconnect`). It looks faster after a Revoke, but it is not: the

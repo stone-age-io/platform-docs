@@ -36,7 +36,7 @@ examples of [how to build an application](./building-an-app.md).
 | Section | What it covers |
 | :--- | :--- |
 | **[Rule Router](./vendor/rule-router/README.md)** | The rule engine: NATS routing, HTTP webhooks in and out, and scheduled publishes, all as YAML rules. |
-| **[Helpdesk](./vendor/helpdesk/README.md)** | The operator's service desk: support tickets and planned field work, machine-generated tickets over NATS, a requester portal, dispatch and time tracking. |
+| **[Helpdesk](./vendor/helpdesk/README.md)** | The provider's service desk: support tickets and planned field work, machine-generated tickets over NATS, a requester portal, dispatch and time tracking. |
 | **[Access Control](./vendor/access-control/README.md)** | Physical access control on NATS: doors, schedules and access groups decided at the edge, intrusion-lite areas, alarms and notifications, and a phone badge for cardholders and visitors. |
 | **[Kiosk](./vendor/kiosk/README.md)** | Self-service checkout for tool cribs and storerooms: badge-scan checkouts and returns that keep working offline, RFID, a timeclock with tool interlocks, and an optional controller for a fleet. |
 | **[Services](./vendor/services/README.md)** | Small NATS services that run in a tenant's account, starting with the Watchdog, which reports when targets stop sending messages. |

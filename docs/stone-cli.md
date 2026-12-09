@@ -144,7 +144,7 @@ printf '%s\n' "$STONE_PASSWORD" | stone auth login --email ci@example.com --pass
 ```
 
 `--password-stdin` reads the first line of stdin. It needs `--email`, because
-the email prompt also reads stdin. Do not use `--password` in a script: `ps`
+the email prompt also reads stdin. From stone 0.13.0. Do not use `--password` in a script: `ps`
 and the shell history show it.
 
 ::: warning An expired token would look like an empty organization

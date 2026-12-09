@@ -42,7 +42,7 @@ something other than the `ts` that [Message Design](../concepts/message-design.m
 asks for.
 
 **No application process is a platform Thing.** Each one reads a creds file
-that an operator copied by hand, so Regenerate, Revoke and deactivation in the
+that a person copied by hand, so Regenerate, Revoke and deactivation in the
 console don't reach it, and the console's Services page can't connect a
 running process to inventory. ADR 0007 solved this for services with
 creds-keeper. The applications haven't adopted it.
@@ -136,7 +136,7 @@ A creds file copied by hand stays possible for development.
 ### 5. Inventory is joined by code
 
 The platform remains the owner of Things and Locations. An application that
-needs them keeps a copy loaded by an operator's export then seed, joined to
+needs them keeps a copy loaded by the provider's export then seed, joined to
 the platform by `(organization, code)`, with its own fields in its own
 collections. There is no live sync.
 

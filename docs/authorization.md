@@ -90,6 +90,8 @@ owners.
 | Delete an Organization (§3)¹¹ | — | — | — | — | — | ✅ | ✅ |
 | Read the org's activity feed (§5.2) | ✅ | ✅ | ✅ | ✅ | ✅⁹ | — | ✅ |
 | Read the audit log (§5.1) | — | — | — | — | — | ✅ | ✅ |
+| Read per-organization counts (`org_stats`, §3) | — | — | — | — | — | ✅ | ✅ |
+| Edit the platform's email templates (`email_templates`, §3) | — | — | — | — | — | — | ✅ |
 | Schema imports, NATS Operator key custody | — | — | — | — | — | — | ✅ |
 
 ¹ **Platform Operator:** `users.is_operator = true`, a flag on the user account, separate from any Membership. See §3.
@@ -144,14 +146,30 @@ and can invite users into any org. Without a Membership in an org, a Platform
 Operator cannot read that org's records through the record API. Membership
 grants tenant-data access. The flag grants org management.
 
-The flag still gives two cross-tenant reads. A Platform Operator can list every
-user. It can also read the audit log, which holds old and new values of tenant
-records from every organization ([§5.1](#51-audit_logs-is-platform-operator-only)).
+The flag still gives these cross-tenant reads, in every organization, with or
+without a Membership:
+
+- **Every user.**
+- **Every Organization record.**
+- **Every NATS Account and Nebula CA record.** These are the records the flag
+  manages (footnote 6). A read returns the account's public keys, JWT, limits
+  and revocations, and the CA's certificate. The private keys and seeds are
+  `hidden` fields, which the record API never returns.
+- **`org_stats`**, a view with one row per organization holding counts only:
+  Things, active Things, Locations and members. It names no record. Its rule
+  replaces the rules of the tables it counts, so it stays Platform-Operator-only.
+- **The audit log**, which holds old and new values of tenant records from every
+  organization ([§5.1](#51-audit_logs-is-platform-operator-only)).
+
+Everything else in a tenant, such as its Things, Locations, NATS users and
+Nebula hosts, needs a Membership.
 
 **SuperUser** (the `_superusers` collection) is a service account that ignores
 API rules. Use it for infrastructure work: schema imports, NATS Operator key
 custody and troubleshooting. It signs in at the admin UI (`/_/`). SuperUsers are
-not members of any organization.
+not members of any organization. The `email_templates` collection, which holds
+editable bodies for the emails the platform sends itself, such as the
+invitation, has no API rules, so only a SuperUser can read or edit it.
 
 > **The API cannot grant Platform Operator status.** Only the `bootstrap` command and the admin panel can, and both ignore API rules. `users.updateRule` refuses `is_operator` on your own record. Both branches of `users.createRule` refuse it on a new record, including the branch that lets a Platform Operator onboard users. So an operator cannot create another operator over REST. See [Configuration §4.1](./configuration.md#41-what-init-runs).
 
@@ -512,8 +530,10 @@ fields. To take a gateway out of service, clear `active` on its Thing (§4.2).
 Contributors changing an API rule follow
 [`AUTHORIZATION.md`](https://github.com/stone-age-io/platform/blob/main/AUTHORIZATION.md)
 in the platform repository. In short: write allowlists that name every role a
-write branch allows; ship the change in a new `migrations/schema_update_*.go`
-(an edit to `schema.json` alone reaches new databases only), with a backfill
+write branch allows; ship the change in a new migration whose file name sorts
+after `migrations/0_baseline.go` and does not start with `schema_update_`, a
+prefix reserved for the migrations before the v0.24.0 squash (an edit to
+`schema.json` alone reaches new databases only), with a backfill
 for any new column a rule reads; and add a paired "can" and "cannot" check to
 `./scripts/test-authz.sh`, using `dashboard` as the denial probe.
 

@@ -4,9 +4,9 @@ nav_order: 125
 ---
 # A Device on Its Own
 
-A Thing has two ways onto the bus. Behind [the Agent](./agent.md), which holds
-the site's identity and runs a leaf node; or on its own, with its own Thing
-credential. This page is the second one.
+A Thing has two ways onto the bus. Behind a site's
+[gateway](./leaf-nodes.md), whose Agent runs a leaf node the device connects to;
+or on its own, with its own Thing credential. This page is the second one.
 
 It applies to any client that holds a Thing's credential and speaks to the
 platform with no gateway in front of it: firmware you write, a Go or Python

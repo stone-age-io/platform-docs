@@ -130,7 +130,23 @@ the versions the platform is built on.
 
 ## 4. Known gaps before 1.0
 
-None. The three gaps listed here until 2026-11-22 are resolved:
+Two. Neither changes a surface on this page, but each can surprise a
+deployment:
+
+- **Nothing checks a NATS role's JWT size.** nats-server refuses a connect
+  whose user JWT is over its `max_control_line`, 4,096 bytes by default. A
+  role edit that grows its users' JWTs past that is accepted, and each
+  identity holding the role then fails at its next connect. Keep roles to the
+  grants they need, or raise `max_control_line` in `nats.conf` and reload it
+  ([Operations §2.2](./operations.md#22-reloading-natsconf)). See
+  [ADR 0009, As implemented](./decisions/0009-thing-credentials-in-kit.md#as-implemented).
+- **The time-series half of the long-term data pipeline has not been run.**
+  The inventory half has. The Telegraf and VictoriaMetrics half, with its
+  series names and queries, is written from their documentation
+  ([Observability §5](./observability.md#5-where-things-are-joining-against-the-inventory),
+  [ADR 0004, As implemented](./decisions/0004-long-term-data-and-location-path.md#as-implemented)).
+
+The three gaps listed here until 2026-11-22 are resolved:
 
 - **`stone`'s hand-written flags** are now a stated rule in the `stone` row
   above: a flag for a new field can lag, and each release names the platform
