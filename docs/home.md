@@ -9,11 +9,32 @@ access: public
 Documentation for Stone-Age.io and the tools that run beside it. Pick a section
 below, or use search in the sidebar.
 
+Start with **[Concepts](./concepts/index.md)** if NATS, JWTs, PocketBase or
+Nebula are new to you. It explains messaging, credentials and storage on NATS,
+message design, the PocketBase HTTP API, and the Nebula overlay.
+
+## The platform
+
+These two sections describe the platform itself.
+[Stability](./stability.md) lists the surfaces that 1.0 keeps stable, for both.
+
 | Section | What it covers |
 | :--- | :--- |
-| **[Concepts](./concepts/index.md)** | The technologies under every section, explained once: messaging, credentials and storage on NATS, message design, the PocketBase HTTP API, and the Nebula overlay. |
 | **[Platform](./index.md)** | The Control Plane, the console and the `stone` CLI: tenants, inventory, identities, NATS and Nebula, and how to run it all in production. |
 | **[Agent](./vendor/agent/README.md)** | The daemon on each device and site gateway: telemetry, remote commands, credential sync, the Nebula overlay and leaf nodes. |
+
+## Built on the platform
+
+Each section below is code that connects to a tenant's NATS bus. Each one has
+its own repository, its own version numbers and its own contract. The
+platform's 1.0 contract does not cover them
+([Stability §3](./stability.md#3-what-is-not-part-of-the-contract)).
+
+The Helpdesk, Access Control, the Kiosk and the Services are also worked
+examples of [how to build an application](./building-an-app.md).
+
+| Section | What it covers |
+| :--- | :--- |
 | **[Rule Router](./vendor/rule-router/README.md)** | The rule engine: NATS routing, HTTP webhooks in and out, and scheduled publishes, all as YAML rules. |
 | **[Helpdesk](./vendor/helpdesk/README.md)** | The operator's service desk: support tickets and planned field work, machine-generated tickets over NATS, a requester portal, dispatch and time tracking. |
 | **[Access Control](./vendor/access-control/README.md)** | Physical access control on NATS: doors, schedules and access groups decided at the edge, intrusion-lite areas, alarms and notifications, and a phone badge for cardholders and visitors. |
