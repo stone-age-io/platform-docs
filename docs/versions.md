@@ -18,6 +18,8 @@ version says so.
 | Helpdesk | v0.3.0 | [Helpdesk docs](./vendor/helpdesk/README.md). [CHANGELOG](https://github.com/stone-age-io/helpdesk/blob/main/CHANGELOG.md) |
 | Kiosk | v0.2.0 | [Kiosk docs](./vendor/kiosk/README.md). [CHANGELOG](https://github.com/stone-age-io/kiosk/blob/main/CHANGELOG.md) |
 | Application kit (`stone-age-io/kit`) | v0.2.0 | [README](https://github.com/stone-age-io/kit#readme). A Go library the applications build on, not something you run |
+| `stone-esp32` (an ESP32 as a Thing) | v0.2.0 | [Device Firmware](./device-firmware.md). [README](https://github.com/stone-age-io/stone-esp32#readme) |
+| `nats-esp32` (the NATS client it uses) | v2.0.0 | [README](https://github.com/stone-age-io/nats-esp32#readme) |
 
 Platform v0.24.0 is built on these upstream versions:
 

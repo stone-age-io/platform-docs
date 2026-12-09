@@ -186,6 +186,7 @@ In the console, clear **Active** on the Thing.
 
 ## 9. Where to Go Next
 
+- Firmware on the device itself, with no agent in front of it: [Device Firmware](./device-firmware.md)
 - More devices of the same kind: [Stone CLI](./stone-cli.md#provisioning-a-real-device)
 - A device you manage remotely: [The Agent](./agent.md)
 - A site that works when its link is down: [Leaf Nodes](./leaf-nodes.md)
