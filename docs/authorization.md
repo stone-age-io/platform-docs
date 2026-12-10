@@ -51,7 +51,7 @@ owners.
 
 > **`viewer` and `dashboard` do not limit NATS.** What a login can do on the bus comes from its linked `nats_users` role, which is set separately. A `dashboard` screen can hold a NATS credential that publishes anywhere its role allows.
 
-> **`owner` and `admin` are identical.** Every API rule allows both. The one difference is that an owner cannot leave their own organization (footnote 13). Neither can delete the organization, because that is Platform-Operator-only (§3). **`admin` is not a lesser grant.** It gives full tenant authority, including every collection that holds credentials.
+> **`owner` and `admin` are identical.** Every API rule allows both. The one difference is that the console does not offer an owner **Leave Org**, though the API allows it (footnote 13). Neither can delete the organization, because that is Platform-Operator-only (§3). **`admin` is not a lesser grant.** It gives full tenant authority, including every collection that holds credentials.
 
 ---
 
@@ -83,8 +83,8 @@ owners.
 | Revoke-and-replace, suspend or reactivate a NATS identity | ✅ | ✅ | — | — | — | — | ✅ |
 | Manage JetStream streams and KV buckets⁴ | ✅ | ✅ | — | — | — | — | — |
 | Use dashboards | ✅ | ✅ | ✅ | ✅ | ✅⁷ | — | ✅ |
-| Invite users, manage memberships | ✅ | ✅ | — | — | — | invites only | ✅ |
-| Leave the organization (delete own membership) | —¹³ | ✅ | ✅ | ✅ | ✅ | — | — |
+| Invite users, manage memberships | ✅ | ✅ | — | — | — | create invites¹⁴ | ✅ |
+| Leave the organization (delete own membership) | ✅¹³ | ✅ | ✅ | ✅ | ✅ | — | — |
 | Create / edit an Organization record | — | — | — | — | — | ✅ | ✅ |
 | Suspend / reactivate an Organization (§3.1)⁵ | — | — | — | — | — | ✅ | ✅ |
 | Delete an Organization (§3)¹¹ | — | — | — | — | — | ✅ | ✅ |
@@ -118,7 +118,9 @@ owners.
 
 ¹² `POST /api/me/nats-creds/rotate` accepts only a `users` or `things` session, and a SuperUser has no linked identity of its own. A SuperUser can still rotate any identity by setting `regenerate` on its `nats_users` record.
 
-¹³ The `memberships` delete rule lets every user delete their own membership, except an `owner` membership. The console does not show **Leave Org** to an owner. The API does not fully stop an owner, because the owner and admin branch of the same rule allows the delete of any membership in the organization. A departing user keeps any `.creds` file they downloaded, so also deactivate or regenerate a NATS identity that only they used.
+¹³ The console does not show **Leave Org** to an owner, and the delete rule's leaving branch names every role but `owner`. The API still lets an owner delete their own membership, through the rule's other branch, which lets an owner or admin delete any membership in the organization, an owner's included. Nothing keeps a last owner, so an organization can be left with no owner membership. A departing user keeps any `.creds` file they downloaded, so also deactivate or regenerate a NATS identity that only they used.
+
+¹⁴ `invites.createRule` has a Platform Operator branch, so a Platform Operator can invite a user into any organization. The list, view, update and delete rules have none, so without an owner or admin membership in that organization a Platform Operator cannot see, change or revoke an invitation, including one it created. It cannot change or remove memberships either.
 
 **Lower roles get an empty list, not a filtered one.** For `nats_users`,
 `nats_roles`, `nats_account_exports`, `nats_account_imports`,

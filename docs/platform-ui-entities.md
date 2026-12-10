@@ -39,7 +39,7 @@ Organizations.
   - See [ADR 0002](./decisions/0002-organization-code-namespace.md).
 - **Ownership:** an Organization has an **Owner** field. The field grants
   nothing by itself: setting it gives that user an `owner` membership, and the
-  membership role is the authority. An `owner` cannot leave the organization. Every other role can. Only a **Platform Operator** can create, edit
+  membership role is the authority. The console offers **Leave Org** to every role but `owner`, though the API lets an owner leave too ([Authorization, footnote 13](./authorization.md#2-capability-matrix)). Only a **Platform Operator** can create, edit
   or delete the Organization record. The record holds the tenancy flags and
   drives NATS Account and Nebula CA provisioning. Deleting it does not cascade:
   it orphans the whole inventory. See [Authorization §3](./authorization.md#3-cross-organization-identities).
