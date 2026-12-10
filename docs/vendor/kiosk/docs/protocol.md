@@ -828,7 +828,7 @@ Records a clock-in or clock-out punch **at** the node for a controller admin.
 The node is the only punch writer. The controller's ledger learns about the
 punch from the resulting `evt.timeclock.punch`, as for every other punch.
 
-- Backdating (`occurred_at`) and `force` (bypass the open-checkouts block on
+- Backdating (`punched_at`) and `force` (bypass the open-checkouts block on
   clock-out) follow the node's admin punch rules.
 - `reason` is always required.
 - The node replies with an error when timeclock is not enabled on it.
@@ -843,7 +843,7 @@ punch from the resulting `evt.timeclock.punch`, as for every other punch.
   "user_code": "EMP-2",
   "direction": "in" | "out",
   "reason": "forgot to clock out",
-  "occurred_at": "RFC3339 (optional, empty = now)",
+  "punched_at": "RFC3339 (optional, empty = now)",
   "force": false,
   "job_code": "optional job or work-order tag",
   "note": "optional free-text note"
@@ -851,7 +851,7 @@ punch from the resulting `evt.timeclock.punch`, as for every other punch.
 ```
 
 **Reply data.** The punch result: `{punch_id, user_id, user_code, user_name,
-direction, occurred_at, recorded_at, source, clocked_in, replayed?}`.
+direction, punched_at, recorded_at, source, clocked_in, replayed?}`.
 `clocked_in` is the worker's merged state **after** the punch. A backdated
 correction can leave it unchanged.
 
@@ -877,7 +877,7 @@ It is the sibling of `ledger.republish` for the punch ledger.
 **Reply data.** `{published, from?, to?}`.
 
 **Idempotency.** The controller's projection dedupes on `source_punch_id`. Its
-`punch` write moves only forward on `occurred_at`. Repeated publishes are
+`punch` write moves only forward on `punched_at`. Repeated publishes are
 therefore safe, and an old punch cannot move fleet state backwards.
 
 ### `metrics.snapshot`
@@ -1158,7 +1158,7 @@ the kiosk `KC-DC1-CRIB`.
 | `KIOSK_CATALOG` | `items.{code}.{item_code}` | `{code, name, type, unit?, tracking_mode, category?, active, notes?, requires_maintenance_on_return}` | Managed nodes and timeclock terminals, each on its own slice (`items.{code}.>`) |
 | `KIOSK_CATALOG` | `users.{user_code}` | `{code, name, email?, phone?, role, group_code?, active}` | Managed nodes and timeclock terminals |
 | `KIOSK_CATALOG` | `groups.{group_code}` | `{code, name, contact_email?, contact_phone?, notes?, active}` | Managed nodes and timeclock terminals |
-| `KIOSK_STATE` | `punch.{user_code}` | `{user_code, clocked_in, occurred_at, source_punch_id}` | Managed nodes and timeclock terminals |
+| `KIOSK_STATE` | `punch.{user_code}` | `{user_code, clocked_in, punched_at, source_punch_id}` | Managed nodes and timeclock terminals |
 | `KIOSK_STATE` | `open.{user_code}` | `{user_code, rows: [{item_code, item_name, serial?, kiosk_code}]}` | Managed nodes and timeclock terminals |
 | `KIOSK_STATE` | `seen.{code}.{instance_id}` | `{zone?, gateway?, lat?, lon?, observed_at}` | Managed nodes, each on its own slice (`seen.{code}.>`) |
 
@@ -1169,7 +1169,7 @@ refused its connect. A reader's grants cannot be narrowed to a family without
 more grants, so a timeclock terminal can also read the advisory `seen` family.
 
 - **`punch`.** The controller writes it after it projects each
-  `evt.timeclock.punch`, and moves it only forward on `occurred_at`. A managed
+  `evt.timeclock.punch`, and moves it only forward on `punched_at`. A managed
   node watches it into an in-memory replica. Every clocked-in decision uses the
   fresher of the local ledger and the replica. That is what lets a worker clock
   in at one kiosk and out at another.

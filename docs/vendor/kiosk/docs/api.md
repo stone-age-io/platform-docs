@@ -178,13 +178,14 @@ target_user_code?, acknowledge?, job_code?, note?}`.
   rows. In managed mode they are **fleet-wide**, each with the `kiosk_code` to
   return it to.
 
-**`timeclock/admin-punch`** takes `{user_code, direction, reason, occurred_at?,
-force?, job_code?, note?}`. `reason` is required. Backdating (`occurred_at`,
+**`timeclock/admin-punch`** takes `{user_code, direction, reason, punched_at?,
+force?, job_code?, note?}`. `reason` is required. Backdating (`punched_at`,
 RFC3339) and a `force` clock-out past the open-tools block are admin-only.
 
 **`reports/timeclock.csv`** is the **payroll contract**. It has no rounding, no
 overtime and no pay-period logic. Its last columns are `job_code` and `note`,
-for cost-by-job pivots and context on each punch.
+for cost-by-job pivots and context on each punch. Its first column is
+`punched_at`, the punch's business time in UTC.
 
 ---
 
@@ -306,7 +307,7 @@ on offline.
 | `GET /api/controller/kiosks/{code}/config` | admin | `config.snapshot` | The node's RFID readers: mode, host and port, enclosure, antenna count and live connection status. Drives the Readers tab. Observability only: you edit the config in the node's YAML. |
 | `POST /api/controller/kiosks/{code}/integrity/rebuild` | admin | `integrity.rebuild` | Clears the node's `open_checkouts` and rebuilds it from its ledger. Empty body. Idempotent on its own, because a replay gives the same state. |
 | `POST /api/controller/kiosks/{code}/ledger/republish` | admin | `ledger.republish` | Publishes `transaction.complete` and `item.{action}` again for the optional `{from, to}` window. The projection dedupes on `source_line_id`, so a duplicate changes nothing. |
-| `POST /api/controller/kiosks/{code}/timeclock/punch` | admin | `timeclock.punch` | Body: `{user_code, direction, reason, occurred_at?, force?, job_code?, note?}`. See below. |
+| `POST /api/controller/kiosks/{code}/timeclock/punch` | admin | `timeclock.punch` | Body: `{user_code, direction, reason, punched_at?, force?, job_code?, note?}`. See below. |
 | `POST /api/controller/kiosks/{code}/timeclock/republish` | admin | `timeclock.republish` | Publishes `timeclock.punch` again for the optional `{from, to}` window. Idempotent on `source_punch_id`. |
 
 - **A server-generated `command_id`.** For `inventory/adjust`,

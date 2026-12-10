@@ -125,7 +125,9 @@ the key the console uses to show a running service on its Thing.
 | Do this now, or answer me | Core NATS on `cmd`, request and reply when you need an answer | Never in KV, never in a stream |
 | I am alive | Core NATS on `heartbeat` | Never stored. Store only the change from online to offline, as an event. |
 
-Every payload is a JSON object with an RFC 3339 UTC `ts`
+Every payload is a JSON object. An event, heartbeat or telemetry payload has
+an RFC 3339 UTC `ts`, a command or reply may, and every other time has a
+domain name such as `completed_at`, never `occurred_at`
 ([Message Design §4](./concepts/message-design.md#4-payload-format)).
 
 ---

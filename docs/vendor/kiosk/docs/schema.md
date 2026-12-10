@@ -328,7 +328,7 @@ writes it.
 | `user` | → `users`, required | The worker. |
 | `user_code` | text, required | The worker's code. |
 | `direction` | select, required | `in` or `out`. |
-| `occurred_at` | date, required | Business time. Admin punches can backdate. The server stamps live punches. |
+| `occurred_at` | date, required | Business time. Admin punches can backdate. The server stamps live punches. On NATS, in KV and in the HTTP API it is `punched_at`, and on `evt.timeclock.punch` it is `ts`. |
 | `source` | select, required | `self`, `foreman`, `admin` or `controller_admin`. |
 | `recorded_by_admin` | → `admins` | The actor for an `admin` punch. |
 | `recorded_by_user` | → `users` | The actor for a `foreman` punch. |

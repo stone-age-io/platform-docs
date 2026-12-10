@@ -139,7 +139,13 @@ This is an Agent telemetry message, shortened:
 | **Ignore fields that you do not know** | A consumer skips an unknown key | The helpdesk |
 
 - **`ts` is when the thing happened,** as the producer saw it. A device clock
-  can be wrong. JetStream also records when it stored each message.
+  can be wrong. JetStream also records when it stored each message. Every
+  event, heartbeat and telemetry payload carries `ts`. A command or a reply
+  may.
+- **Any other time has a domain name,** such as `completed_at`,
+  `recorded_at` or `punched_at`. Never use a generic name such as
+  `occurred_at`, `timestamp` or `time`: a time that needs no specific name is
+  `ts` ([ADR 0008](../decisions/0008-application-namespace.md) rule 3).
 - **A fixed string is a public contract.** Access control's reason codes flow
   into events, dashboards and reports. A renamed value breaks each consumer
   that matches on it.
@@ -240,7 +246,8 @@ Before you publish a new kind of message, check these:
 - [ ] The subject holds the identity, then a channel (`evt`, `cmd`,
       `heartbeat` or `telemetry`), and ends with the verb (§2).
 - [ ] The subject and payload use codes, not database ids (§3).
-- [ ] The payload is a JSON object with an RFC 3339 UTC `ts` (§4).
+- [ ] The payload is a JSON object. An event, heartbeat or telemetry payload
+      has an RFC 3339 UTC `ts`, and every other time has a domain name (§4).
 - [ ] The payload holds nothing that a subscriber must not see (§4).
 - [ ] The contract has a name and a version, or a plan for one (§5).
 - [ ] A second copy of the message does no harm, and a publish to a stream

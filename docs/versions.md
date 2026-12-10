@@ -16,7 +16,7 @@ version says so.
 | Services (Watchdog and creds-keeper) | v0.5.0 | [Services docs](./vendor/services/README.md). The Watchdog page describes the next release: its endpoints are `watchdog.{code}.cmd.*`, and v0.5.0 serves `watchdog.status`, `.checks` and `.validate` ([CHANGELOG](https://github.com/stone-age-io/services/blob/main/CHANGELOG.md)) |
 | Access Control | v0.4.0 | [Access Control docs](./vendor/access-control/README.md). [CHANGELOG](https://github.com/stone-age-io/access-control/blob/main/CHANGELOG.md) |
 | Helpdesk | v0.3.0 | [Helpdesk docs](./vendor/helpdesk/README.md). [CHANGELOG](https://github.com/stone-age-io/helpdesk/blob/main/CHANGELOG.md) |
-| Kiosk | v0.2.0 | [Kiosk docs](./vendor/kiosk/README.md). [CHANGELOG](https://github.com/stone-age-io/kiosk/blob/main/CHANGELOG.md) |
+| Kiosk | v0.2.0 | [Kiosk docs](./vendor/kiosk/README.md). [CHANGELOG](https://github.com/stone-age-io/kiosk/blob/main/CHANGELOG.md). The timeclock pages describe the next release: the punch time is `punched_at`, and v0.2.0 sends `occurred_at` |
 | Application kit (`stone-age-io/kit`) | v0.2.0 | [README](https://github.com/stone-age-io/kit#readme). A Go library the applications build on, not something you run |
 | `stone-esp32` (an ESP32 as a Thing) | v0.2.0 | [Firmware docs](./vendor/stone-esp32/README.md) |
 | `nats-esp32` (the NATS client it uses) | v2.0.1 | [nats-esp32 docs](./vendor/nats-esp32/README.md). `stone-esp32` v0.2.0 pins v2.0.0. v2.0.1 changes only documentation and packaging |

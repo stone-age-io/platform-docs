@@ -457,7 +457,7 @@ When a managed kiosk node records a punch, it publishes
 1. It projects the punch into the controller's `time_punches`, idempotent on
    `source_punch_id`.
 2. It writes the worker's merged state to the `punch` family, keyed by
-   `user_code`. The write is monotonic on `occurred_at`.
+   `user_code`. The write is monotonic on `punched_at`.
 
 Every kiosk node watches that family into an in-memory replica, so clocked-in
 state covers the fleet. A worker can clock in at one kiosk node and clock out

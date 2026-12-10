@@ -5,7 +5,7 @@ nav_order: 80
 # ADR 0008: One Namespace, Event Shape and Identity for Applications
 
 **Status:** Accepted — implemented in the helpdesk, access control and kiosk (November 2026). All three follow its subjects and event shape, and register their Thing codes in NATS service discovery: the helpdesk (`nats.code`), accessd (`accessd.code`), each access controller (`controller.code`) and each kiosk binary (`nats.code`, or `kiosk.code` on a node). See [What changes in each application](#what-changes-in-each-application).
-**Date:** 2026-11-21
+**Date:** 2026-11-21. **Amended:** 2026-12-10, rule 3's time fields.
 
 > This ADR is ecosystem-scoped, like [ADR 0002](./0002-organization-code-namespace.md). It decides how the applications built on the platform (helpdesk, access control, kiosk and the services) name their subjects, shape their events, connect, and refer to inventory. It changes nothing in the platform itself.
 >
@@ -105,7 +105,16 @@ site-scoped permissions, as ADR 0003 decided.
 
 ### 3. One event shape
 
-- **`ts`, an RFC 3339 string in UTC, in every payload.** No `occurred_at`.
+- **`ts`, an RFC 3339 string in UTC, is when the fact happened.** Every
+  event, heartbeat and telemetry payload carries it. A command or a reply may
+  carry it, and need not. *(Amended 2026-12-10: this bullet first said "in
+  every payload", which no application's commands followed, so the line
+  between where `ts` was required and where it was not went undecided.)*
+- **Any other time has a domain name** that says what it is: `completed_at`,
+  `recorded_at`, `observed_at`, `punched_at`. A KV value names its times this
+  way and need not carry `ts`. No NATS payload or KV value uses a generic name
+  such as `occurred_at`, `timestamp` or `time`: a time that needs no specific
+  name is `ts`. There are no exceptions to this rule.
 - **`Nats-Msg-Id` on every publish to a stream**, set to a stable id the
   producer chooses. A consumer that also removes duplicates itself keeps doing
   so, because the stream's duplicate window is finite.
@@ -151,7 +160,7 @@ publish inventory on NATS ([Architecture §2](../architecture.md)).
 |---|---|
 | **helpdesk** | `helpdesk.tickets.create` → `helpdesk.cmd.tickets.create` (`helpdesk.{org}.cmd.tickets.create` at the hub). `helpdesk.{org}.events.{type}` → `helpdesk.{org}.evt.{type}`. `occurred_at` → `ts`. The managed-org export maps the whole of `helpdesk.>`, so the platform doesn't change. |
 | **access control** | The scope becomes the location alone, and the portal type and code move after the channel. Every subject changes: see the table below. The events stream then needs one filter, `acc.*.evt.>`. `Nats-Msg-Id` on every event. |
-| **kiosk** | `kiosk.{code}.event.…` → `kiosk.{code}.evt.…`, and `kiosk.{code}.command.…` → `kiosk.{code}.cmd.…` (rule 2). `occurred_at` → `ts`, and every event gains a `ts`. `Nats-Msg-Id` on every event. The repository moved to `stone-age-io/kiosk`. |
+| **kiosk** | `kiosk.{code}.event.…` → `kiosk.{code}.evt.…`, and `kiosk.{code}.command.…` → `kiosk.{code}.cmd.…` (rule 2). `occurred_at` → `ts`, and every event gains a `ts`. `Nats-Msg-Id` on every event. The repository moved to `stone-age-io/kiosk`. *Amended 2026-12-10:* `occurred_at` → `punched_at` in the `timeclock.punch` command and its reply, the `KIOSK_STATE` punch value and the HTTP API, which rule 3 as first written did not reach. |
 | **Agent** | None. It already fits rules 1 to 3. |
 | **All of them** | Rule 4: a Thing per process, the kit's keeper in process (ADR 0009), reconnect after a Revoke, `metadata.code`. |
 
