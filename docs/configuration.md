@@ -255,6 +255,12 @@ The `pb-audit` library: logs create, update, delete and auth events.
 With the overlay, you can re-skin the console with no frontend rebuild. Each
 missing file falls back to its default. A starting template is in
 `branding.example/` in the repository.
+[Stability §2](./stability.md#branding) lists the parts that stay stable
+across releases: in `theme.css`, the twenty color variables, not the shape
+variables or anything else.
+
+**Put nothing private in `branding.dir`.** `/branding/{path}` serves every file
+in the directory to anyone, with no login.
 
 **This is the provider's brand, and an Organization's logo does not replace
 it.** The sidebar mark and the login screen always use `branding`. The sidebar

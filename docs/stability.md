@@ -84,6 +84,23 @@ a record or a payload is an addition, not a break.
 | `stone` commands | The command names, the flags, the exit status, and the `-o json` and `-o yaml` output. `stone` ships separately, so a flag for a field that a platform release adds can arrive in a later `stone` release; until then, set the field with `stone <type> edit`, `apply` or the console. Each `stone` release names, in its release notes, the platform release its flags were checked against | [Stone CLI §10](./stone-cli.md#10-limitations) |
 | The `stone` workspace | One YAML file for each record, and for each stream and KV bucket under `jetstream/`, and that neither `apply` nor `js apply` ever deletes | [Stone CLI §5](./stone-cli.md#5-declarative-workspaces-pull--apply), [§6](./stone-cli.md#jetstream-config-in-a-workspace) |
 
+### Branding
+
+A provider re-skins the console through the [branding overlay](./configuration.md#branding),
+with no frontend rebuild.
+
+| Surface | What is stable | Reference |
+| :--- | :--- | :--- |
+| The overlay | `GET /branding/{path}`, served without login from `branding.dir`, and the file names `branding.json` and `theme.css`. A missing `branding.json` answers `{}`, and a missing `theme.css` an empty stylesheet | [Configuration §`branding`](./configuration.md#branding) |
+| `branding.json` | The `appName` and `logo` fields. `logo` is a file name in the same directory | [Configuration §`branding`](./configuration.md#branding) |
+| `theme.css` colors | These twenty variables, each an OKLCH triplet such as `49% 0.31 276`, under `[data-theme="light"]` and `[data-theme="dark"]`: `--p`, `--pc`, `--s`, `--sc`, `--a`, `--ac`, `--n`, `--nc`, `--b1`, `--b2`, `--b3`, `--bc`, `--in`, `--inc`, `--su`, `--suc`, `--wa`, `--wac`, `--er` and `--erc`. A release that changes the console's CSS framework keeps these names working | `branding.example/theme.css` in the platform repository |
+| The logo hook | The `.brand-logo-img` class on the console's logo `<img>`, for a different logo in each theme. The `<img>`, and the class, are there only when `branding.json` sets `logo` | `branding.example/theme.css` |
+
+The names are DaisyUI v4's, the framework the console uses. Anything else in
+`theme.css` is not covered: the shape variables (`--rounded-box` and the
+rest), other variables, and any selector for the console's own elements.
+Those follow the console's framework and can change in any release.
+
 ### The Agent
 
 The Agent has its own repository and version numbers. Its stable surfaces are:
@@ -107,7 +124,8 @@ The Agent has its own repository and version numbers. Its stable surfaces are:
 Do not build on these. They can change in any release.
 
 - **The console.** Screen layout, routes, labels, widget configuration and the
-  dashboard JSON format.
+  dashboard JSON format. The branding overlay is the exception, as far as
+  §2's Branding table goes.
 - **`table` output from `stone`.** It is for people. Scripts read `-o json`.
 - **Log lines and error message text.** Depend on the HTTP status and the
   response fields, not on the words.
