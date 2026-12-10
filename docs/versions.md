@@ -13,7 +13,7 @@ version says so.
 | `stone` CLI | v0.13.0 | [Stone CLI](./stone-cli.md) |
 | Agent | v0.11.0 | [Agent docs](./vendor/agent/README.md) |
 | `rule-router` | v0.25.1 | [Rule Router docs](./vendor/rule-router/README.md) |
-| Services (Watchdog and creds-keeper) | v0.5.0 | [Services docs](./vendor/services/README.md) |
+| Services (Watchdog and creds-keeper) | v0.5.0 | [Services docs](./vendor/services/README.md). The Watchdog page describes the next release: its endpoints are `watchdog.{code}.cmd.*`, and v0.5.0 serves `watchdog.status`, `.checks` and `.validate` ([CHANGELOG](https://github.com/stone-age-io/services/blob/main/CHANGELOG.md)) |
 | Access Control | v0.4.0 | [Access Control docs](./vendor/access-control/README.md). [CHANGELOG](https://github.com/stone-age-io/access-control/blob/main/CHANGELOG.md) |
 | Helpdesk | v0.3.0 | [Helpdesk docs](./vendor/helpdesk/README.md). [CHANGELOG](https://github.com/stone-age-io/helpdesk/blob/main/CHANGELOG.md) |
 | Kiosk | v0.2.0 | [Kiosk docs](./vendor/kiosk/README.md). [CHANGELOG](https://github.com/stone-age-io/kiosk/blob/main/CHANGELOG.md) |
