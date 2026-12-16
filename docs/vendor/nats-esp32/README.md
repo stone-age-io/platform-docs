@@ -18,7 +18,9 @@ An ESP-IDF and FreeRTOS C++ client for [NATS](https://nats.io).
 
 ## Features
 
-A header-only C++ ESP-IDF component, for any ESP32 with Wi-Fi or Ethernet.
+A C++ ESP-IDF component, for any ESP32 with Wi-Fi or Ethernet: headers, and
+two small source files for Ed25519. It brings no libsodium, so it links into any
+project, an ESPHome build with an encrypted `api:` included.
 
 Each feature is one of:
 
@@ -38,15 +40,17 @@ ESP32-C6, ESP-IDF 6.0.
 | Strings and certificates copied, caller may free its own | Tested | the puppet frees them right after construction, every scenario |
 | Connect over TCP, user and password | Tested | `TestPubSubRequest`, `TestBadPasswordRefused` |
 | Connected only once the server accepts CONNECT | Tested | `TestMTLS`, `TestBadPasswordRefused` |
-| Publish and subscribe | Tested | `TestPubSubRequest` |
+| Publish and subscribe; subscribe before connect and while disconnected | Tested | `TestPubSubRequest`, `TestSubscribeBeforeConnect`, `TestServerRestart` |
 | Flush (PING/PONG round trip) | Tested | every test that subscribes |
 | Request/reply | Tested | `TestPubSubRequest` |
 | No responders (status 503) | Tested | `TestNoResponders` |
-| Services (`NATSService`): `$SRV` PING, INFO, STATS; endpoints, groups, metadata, error replies | Tested, read with nats.go `micro` | `TestService` |
+| Services (`NATSService`): `$SRV` PING, INFO, STATS; endpoints, groups, metadata, error replies; endpoints added from another task while serving | Tested, read with nats.go `micro` | `TestService`, `TestServiceGrowsWhileServing` |
 | Blocking request: reply, timeout, no responders; refused from a callback | Tested | `TestBlockingRequest` |
 | Request timeout (async, `request_with_timeout`) | Tested | `TestBlockingRequest` (the blocking request is built on it), `TestJetStreamFetch` |
+| A late reply, after its request timed out, not taken by the next request | Tested | `TestLateReply` |
 | Own inbox prefix (`set_inbox_prefix`), so a device can be allowed only its own replies | Tested | `TestInboxPrefix` |
 | Receiving headers (HMSG) | Tested, status line only; `NATSHeaders::get` unit tested | `TestNoResponders`, `tests/host/test_headers.cpp` |
+| A message over the size limits dropped, the connection kept | Tested | `TestOversizedMessageSkipped` |
 | Publishing headers (HPUB) with `NATSHeaders` | Tested | `TestPublishHeaders` |
 | Permissions violation reported, connection kept | Tested | `TestDeniedSubscription` |
 | TLS (STARTTLS) verified against a CA | Tested, TLS 1.3 | `TestTLS`, `TestTLSMessagesSentTogether` |
@@ -57,20 +61,30 @@ ESP32-C6, ESP-IDF 6.0.
 | No socket left open after a refused or cut connect | Tested | `TestUntrustedServerRefused`, `TestBadPasswordRefused`, `TestTLSHandshakeCut` |
 | Disconnect reason: closed, authentication, network, stale | Tested | `TestDisconnectReasons`, `TestStaleConnection` |
 | A dead link noticed by PING (`set_ping_interval`), then reconnect with subscriptions restored | Tested | `TestStaleConnection` |
+| A link that dies mid-message noticed by the I/O timeout (`NATS_IO_TIMEOUT_MS`), TCP and TLS | Tested | `TestLinkDiesMidMessage` |
 | Reconnect after the server restarts, subscriptions restored | Tested | `TestServerRestart` |
 | Reconnect backoff with full jitter | Unit tested | `test_backoff_*` |
 | Multiple servers with failover | Tested | `TestFailover` |
 | DNS hostnames; TLS checks the certificate against the name | Tested | `TestDNSHostname` |
-| The client runs its own task: reads, PINGs, reconnects and callbacks, while the application publishes from another | Tested | every scenario: the puppet never drives the client |
-| `.creds` file (JWT and NKey seed), signed on the device | Tested | `TestCredsFile`, `tests/host/test_nkeys.cpp` |
+| The client runs its own task: reads, PINGs, reconnects and callbacks, while the application publishes from another; only the client task closes a connection | Tested | every scenario: the puppet never drives the client; `TestPublishWhileLinkResets` |
+| `.creds` file (JWT and NKey seed), signed on the device; a JWT over 2.5 KB | Tested | `TestCredsFile`, `TestLargeJWT`, `tests/host/test_nkeys.cpp` |
+| A user NKey seed made on the device (`NATSNKeys::create_user_seed`), encoded as Go's `nkeys` encodes it | Unit tested | `tests/host/test_nkeys.cpp` |
 | NKey seed alone; an unknown seed refused | Tested | `TestNKeySeed` |
 | Revoked user: auth disconnect, credential replaced with `set_creds`, reconnect | Tested | `TestCredentialReplaced` |
 | Token authentication | Tested | `TestToken` |
-| WebSocket (`ws://`, `wss://`), reconnect after a server restart | Tested | `TestWebSocket`, `TestWebSocketTLS` |
+| WebSocket (`ws://`, `wss://`), reconnect after a server restart; a burst bigger than the receive buffer | Tested | `TestWebSocket`, `TestWebSocketTLS`, `TestWebSocketBurst` |
 | JetStream domain (`set_jetstream_domain`) for KV and JetStream API requests | Tested | `TestJetStreamDomain` |
 | JetStream publish with ack, deduplication | Tested | `TestJetStreamPublish`, `test_pub_ack_*` |
-| JetStream fetch, ack, nak, nak with a delay | Tested | `TestJetStreamFetch` |
-| Key-Value get (a direct get, scopeable per key), put, delete, watch | Tested | `TestJetStreamDomain`, `TestKeyValue` |
+| JetStream publish of binary data with headers the server checks (`Nats-Expected-*`) | Tested | `TestJetStreamPublishHeaders`, `test_api_err_code` |
+| JetStream fetch, ack, nak, nak with a delay; a short fetch ends and frees its subscription, heartbeats not passed on | Tested | `TestJetStreamFetch`, `TestJetStreamFetchEnds` |
+| Term and in-progress acks: nothing redelivered past the AckWait | Tested | `TestJetStreamTermAndInProgress` |
+| `consume()`: pulling from a durable consumer without end, across pulls, expiry, a nak, the consumer made again, a reconnect | Tested | `TestConsume` |
+| `ordered_consume()`: a stream in order across pulls and expiry; new messages only, kept across a reconnect; resume after a sequence | Tested | `TestOrderedConsume` |
+| Key-Value get (a direct get, scopeable per key), put, delete, watch; keys with `/` and `=` | Tested | `TestJetStreamDomain`, `TestKeyValue` |
+| Key-Value create and update with a revision check (a deleted key created again), purge, binary values | Tested | `TestKeyValueCreateUpdatePurge` |
+| Key-Value mirror: every key's current entry, deletes included, then each change; a delete missed while the link was down arrives after the reconnect; resume after a revision | Tested | `TestKeyValueMirror`, `test_ack_subject_*` |
+| Object Store read (`obj_get`): chunks, size and SHA-256 checked; empty objects, links, missing and deleted ones; a chunk too big refused with the connection kept; carrying on after a reconnect; an object replaced mid-way | Tested | `TestObjectGet`, `tests/host/test_object.cpp` |
+| Firmware update from an Object Store (`nats_ota_update`, `ota.h`): installed into the next OTA slot; a corrupt image refused | Tested | `TestOTA` |
 | Offline message buffering, replayed on reconnect | Tested | `TestServerRestart` |
 | Connection metrics: the reconnection count (`get_metrics`) | Tested | `TestServerRestart`, `TestWebSocket` |
 | Callbacks as `std::function` (lambdas that capture, member functions) | Tested, free functions; member function builds | every scenario; `example/` |
@@ -78,7 +92,10 @@ ESP32-C6, ESP-IDF 6.0.
 
 JetStream and Key-Value work on streams, consumers and buckets that already
 exist: an admin creates them (for example with the `nats` CLI), not the device.
-The client has no API for creating, changing or deleting them.
+The client has no API for creating, changing or deleting them. The one
+exception is the ephemeral consumer `ordered_consume()` makes for itself (and
+`kv_mirror()` and `obj_get()` through it), which the server removes once
+nobody reads it.
 
 A device that can connect to either a leaf node or the hub should set the
 JetStream domain the buckets live in, `set_jetstream_domain("hub")`: without
@@ -525,6 +542,20 @@ Endpoints use queue group `q` unless given another, so several devices can
 serve one subject. Handlers run on the client task and must respond before
 they return.
 
+STATS reports when the service started, which needs the wall clock. An ESP32
+has none until something sets it: until then `started` is
+`0001-01-01T00:00:00Z`, which the Go, Rust and JS clients read as unknown.
+Set the clock with SNTP, before or after `start()`: `started` is worked out
+from the time the service has been up, so a later sync still gives the right
+value.
+
+```c
+#include "esp_netif_sntp.h"
+
+esp_sntp_config_t sntp = ESP_NETIF_SNTP_DEFAULT_CONFIG("pool.ntp.org");
+esp_netif_sntp_init(&sntp);                       // syncs in the background
+```
+
 ### Authentication with a .creds file or an NKey
 
 ```c
@@ -537,10 +568,25 @@ nats.set_auth(&a);
 ```
 
 The client derives the public key and signs the server's nonce itself
-(Ed25519, with libsodium from the component registry). Strings are copied.
+(Ed25519, with a vendored Monocypher: `src/monocypher/README.md`). Strings
+are copied.
 
-Both can be called while the client runs. When the server expires or
-revokes the credential, `on_disconnect` gets `NATS_DISCONNECT_AUTH` with the
+A device can also make its own seed, so that the private key never leaves
+it. It sends the public key to whatever signs its JWT, then builds the
+`.creds` from the JWT that comes back and its seed:
+
+```c
+char seed[NATSNKeys::KEY_BUF_SIZE], pub[NATSNKeys::KEY_BUF_SIZE];
+NATSNKeys::create_user_seed(seed, sizeof(seed));  // "SU...": keep it, e.g. in NVS
+NATSNKeys::public_key(seed, pub, sizeof(pub));    // "U...": send this one
+```
+
+The bytes come from `esp_random()`, which is a true RNG only while Wi-Fi or
+Bluetooth is on, or after `bootloader_random_enable()`. Make the key after the
+radio is up.
+
+Both `set_creds()` and `set_auth()` can be called while the client runs. When
+the server expires or revokes the credential, `on_disconnect` gets `NATS_DISCONNECT_AUTH` with the
 server's text, the client keeps retrying, and the next attempt after
 `set_creds()` uses the new one: a device recovers without a restart.
 
@@ -563,7 +609,9 @@ nats.connect(0);                   // or: do not wait; on_connect says when it i
 ```
 
 Publish, subscribe and request from any task. `connect()` and `disconnect()`
-must not be called from a callback.
+must not be called from a callback. `subscribe()` works before `connect()` and
+while disconnected: the subscription is sent once the client connects, as all
+of them are after a reconnect.
 
 ### JetStream Support
 
@@ -596,6 +644,26 @@ nats.jetstream_publish(
 );
 ```
 
+#### Publishing Binary Data with Headers
+
+`jetstream_publish_with_headers` takes any bytes and any headers. The server
+checks the `Nats-Expected-*` headers before it stores the message, and sends
+an error ack if one fails:
+
+```c
+NATSHeaders h;
+h.add("Nats-Msg-Id", "reading-42");
+h.add("Nats-Expected-Stream", "TELEMETRY");   // refused if another stream would take it
+nats.jetstream_publish_with_headers("telemetry.temp", h.c_str(), cbor_buf, cbor_len,
+    [](NATS::msg e) {
+        if (NATSParsers::api_err_code(e.data, e.size) != 0) { /* refused */ }
+    });
+```
+
+The other checks are `Nats-Expected-Last-Sequence`,
+`Nats-Expected-Last-Subject-Sequence` and `Nats-Expected-Last-Msg-Id`.
+`publish_binary_with_headers` does the same for core NATS.
+
 #### Message Acknowledgment
 
 ```c
@@ -609,7 +677,14 @@ nats.subscribe("orders.new", [](NATS::msg e) {
 
     // Or acknowledge with delayed redelivery (5 seconds)
     // nats.jetstream_ack_delay(e.reply, 5000);
+
+    // Or never redeliver it: a message this device can never handle
+    // nats.jetstream_term(e.reply, "unknown format");
 });
+
+// A slow handler: tell the server it is still being worked on, more often
+// than the consumer's AckWait, so it is not redelivered meanwhile.
+nats.jetstream_in_progress(e.reply);
 ```
 
 #### Fetching Messages
@@ -621,9 +696,9 @@ Fetch a batch from a pull consumer:
 jetstream_fetch_request_t fetch_config = {
     .batch = 10,                        // Fetch 10 messages
     .max_bytes = 1048576,               // Max 1 MB
-    .expires = 5000000000LL,            // 5 second timeout (nanoseconds)
+    .expires = 5000000000LL,            // Server ends the pull after 5 s (nanoseconds)
     .heartbeat = 1000000000LL,          // 1 second heartbeat
-    .no_wait = true                     // Don't wait if no messages
+    .no_wait = false                    // true: end at once if there is nothing
 };
 
 // Fetch messages
@@ -632,13 +707,75 @@ nats.jetstream_fetch(
     "order-processor",                  // consumer name
     &fetch_config,
     [](NATS::msg e) {
+        if (e.status != 0) return;      // 404 or 408: the fetch is over
         ESP_LOGI(TAG, "Message: %.*s", e.size, e.data);
         nats.jetstream_ack(e.reply);
     },
     []() { ESP_LOGW(TAG, "Fetch timeout"); },
-    5000
+    6000
 );
 ```
+
+A fetch ends at its last message, at a status message (404 when `no_wait` finds nothing, 408 when `expires` runs out), or at the timeout, whichever comes first. Then its subscription is freed, so polling with a fetch in a loop is fine. Idle heartbeats are not passed to the callback.
+
+#### Consuming Without End
+
+`consume` pulls from a consumer without end, as nats.go's `Consume()` does,
+so there is no fetch loop to write. It keeps up to `batch` messages asked for
+and asks for more when half have come; expired pulls are renewed, and a
+reconnect, a silent pull or an error (the consumer deleted, say) starts a
+fresh one, so a consumer an admin makes again is picked up.
+
+```c
+int id = nats.consume("ORDERS", "order-processor",
+    [](NATS::msg e) {
+        handle_order(e.data, e.size);
+        nats.jetstream_ack(e.reply);   // or nak, term, in_progress
+    },
+    8);                                // batch; 0 for NATS_PULL_BATCH (64)
+
+nats.consume_stop(id);
+```
+
+Messages waiting on the device count against the consumer's AckWait, so give
+a slow handler a small batch. The device's role must allow publishing to
+`$JS.API.CONSUMER.MSG.NEXT.<stream>.<consumer>`, and receiving on its inbox
+prefix. After `consume_stop`, messages already pulled and not delivered come
+again after AckWait.
+
+### Ordered Consumers
+
+`ordered_consume` reads a stream in order, as nats.go's ordered consumer does:
+every message once, with its stream sequence, and `on_synced` each time it has
+caught up. Nothing is missed or repeated across reconnects: after one, or a
+gap in the deliveries, or a pull gone silent, it makes a new consumer starting
+after the last sequence it delivered.
+
+```c
+int id = nats.ordered_consume("COMMANDS", "commands.dev-42.>", NATS_DELIVER_NEW,
+    [](const nats_msg_t& m, uint64_t seq) {
+        run_command(m.subject, m.data, m.size);   // m.data is not NUL-terminated
+        saved_seq = seq;                          // optional: to resume after a reboot
+    },
+    []() { ESP_LOGI(TAG, "caught up"); });
+
+// After a reboot, everything after a saved sequence:
+nats.ordered_consume("COMMANDS", "commands.dev-42.>", NATS_DELIVER_ALL, on_msg, on_synced, saved_seq);
+
+nats.ordered_consume_stop(id);
+```
+
+Where it starts: `NATS_DELIVER_ALL`, `NATS_DELIVER_LAST`, `NATS_DELIVER_NEW`
+or `NATS_DELIVER_LAST_PER_SUBJECT`, unless a sequence to start after is given.
+The filter is a subject pattern, or `NULL` for the whole stream.
+
+It is an ephemeral pull consumer with no acks, kept in memory, which the
+server removes two minutes after the device stops pulling. It pulls as
+`consume` does, `NATS_PULL_BATCH` messages at a time, so the device never has
+more than that on its way. The device's role must allow publishing to
+`$JS.API.CONSUMER.CREATE.<stream>.>` and
+`$JS.API.CONSUMER.MSG.NEXT.<stream>.>`, and receiving on its inbox prefix. The
+timings are in `config.h` (`NATS_PULL_*` and `NATS_ORDERED_*`).
 
 ## Key-Value Store
 
@@ -674,6 +811,37 @@ nats.kv_get(
 );
 ```
 
+Values that may hold any byte, NUL included, go in with `kv_put_binary`:
+
+```c
+nats.kv_put_binary("device-state", "calibration", cal_table, sizeof(cal_table), on_ack);
+```
+
+### Writing Only If No One Else Did
+
+`kv_create` puts a value only if the key has none now: it was never set, or
+was deleted or purged. `kv_update` puts one only if the key's last revision is
+still the one given. Either way, a write that lost the race gets an error ack
+whose `NATSParsers::api_err_code()` is `NATS_JS_ERR_WRONG_LAST_SEQUENCE`, and
+the bucket is unchanged.
+
+```c
+// Claim a key: only one device gets it.
+nats.kv_create("leases", "pump-1", my_id, strlen(my_id),
+    [](NATS::msg e) {
+        if (NATSParsers::api_err_code(e.data, e.size) == NATS_JS_ERR_WRONG_LAST_SEQUENCE) {
+            ESP_LOGI(TAG, "another device holds pump-1");
+        }
+    });
+
+// Change a value read at a revision (from kv_mirror, or the Nats-Sequence
+// header of a kv_get reply), unless someone changed it since.
+nats.kv_update("device-config", "mode", "eco", 3, revision, on_ack);
+```
+
+`kv_create` of a deleted key takes a second round trip, as nats.go's does: a
+`kv_get` to see the delete marker, then a `kv_update` over it.
+
 ### Watching for Changes
 
 Watch a key or key pattern for updates. A watch sees new writes only, not the current value: to start from the current value, `kv_get` it first, then watch.
@@ -699,6 +867,42 @@ nats.kv_watch(
 );
 ```
 
+### Mirroring a Bucket
+
+`kv_mirror` keeps a copy of a bucket's keys in step, as nats.go's `WatchAll`
+does: every key's current entry first, a deleted key's delete marker
+included, then each change. It survives reconnects: after one, it carries on
+from the last revision it delivered, so a key deleted while the device was
+offline still arrives as `NATS_KV_DEL`. `on_synced` runs each time it has
+caught up, after the first pass and after every restart.
+
+```c
+int id = nats.kv_mirror("device-config", ">",
+    [](const nats_kv_entry_t& e) {
+        if (e.op == NATS_KV_PUT) {
+            store_put(e.key, e.value, e.size);   // e.value is not NUL-terminated
+        } else {
+            store_delete(e.key);                 // NATS_KV_DEL or NATS_KV_PURGE
+        }
+        saved_revision = e.revision;             // optional: to resume after a reboot
+    },
+    []() { ESP_LOGI(TAG, "config in step with the bucket"); });
+
+// After a reboot, only the changes since a saved revision, deletes included:
+nats.kv_mirror("device-config", ">", on_entry, on_synced, saved_revision);
+
+nats.kv_mirror_stop(id);
+```
+
+It is an [ordered consumer](#ordered-consumers) of the stream `KV_<bucket>`,
+so the device's role must allow publishing to
+`$JS.API.CONSUMER.CREATE.KV_<bucket>.>` and
+`$JS.API.CONSUMER.MSG.NEXT.KV_<bucket>.>`, and receiving on its inbox prefix.
+It needs nats-server 2.9 or later. A delete is
+seen only while the bucket keeps its delete marker: do not give a mirrored
+bucket a marker TTL or max age, or purge its deletes, if a device may be
+offline across it.
+
 ### Deleting Keys
 
 ```c
@@ -712,6 +916,14 @@ nats.kv_delete(
     []() { ESP_LOGW(TAG, "Timeout"); },
     5000
 );
+```
+
+`kv_delete` keeps the key's earlier values in the stream, up to the bucket's
+history. `kv_purge` removes them too, leaving only its own marker: use it for
+a key that is written often and then deleted.
+
+```c
+nats.kv_purge("device-state", "session", on_ack);
 ```
 
 ### KV Store Use Cases for IoT
@@ -748,6 +960,86 @@ nats.kv_watch("device-config", "*", [](NATS::msg e) {
     reload_config();
 });
 ```
+
+## Object Store and Firmware Updates
+
+`obj_get` reads an object from an Object Store bucket, as nats.go's `Get()`
+does: its info (following a link), then its chunks in order, each to a
+callback as it comes, then a check of the chunk count, size and SHA-256
+digest. Nothing is kept in memory: the callback writes each chunk where it
+goes, and the data is only known good when `on_done` says `NATS_OBJ_OK`.
+
+```c
+nats.obj_get("files", "calibration.bin",
+    [](const nats_obj_info_t& info) {
+        return info.size <= sizeof(cal_buf);      // false: skip it
+    },
+    [](const uint8_t* data, size_t len) {
+        memcpy(cal_buf + cal_len, data, len);
+        cal_len += len;
+        return true;                              // false: stop
+    },
+    [](nats_obj_result_t result, const char* why) {
+        if (result == NATS_OBJ_OK) apply_calibration(cal_buf, cal_len);
+        else ESP_LOGW(TAG, "%s: %s", NATSObject::result_string(result), why);
+    });
+```
+
+**Upload with small chunks.** Each chunk is read into one buffer, and
+nats.go's default chunk is 128 KB, more than an ESP32 without PSRAM can spare.
+`obj_get` takes chunks up to `NATS_OBJ_MAX_CHUNK` (32 KB); upload with
+
+```bash
+nats object put files calibration.bin --chunk-size 16384
+```
+
+A bigger chunk is refused by the server before it is sent, and the read ends
+with `NATS_OBJ_CHUNK_TOO_BIG`; the connection is kept. A board with PSRAM can
+raise `NATS_OBJ_MAX_CHUNK`.
+
+A reconnect mid-way carries on from the last chunk read. An object replaced
+or deleted mid-way ends the read with `NATS_OBJ_CHANGED`. Results:
+`NATS_OBJ_OK`, `NOT_FOUND` (or deleted, or no bucket), `CANCELLED`,
+`CHUNK_TOO_BIG`, `CHANGED`, `CORRUPT` (size or digest wrong), `ERROR`. The
+device's role must allow publishing to
+`$JS.API.DIRECT.GET.OBJ_<bucket>.$O.<bucket>.M.>`,
+`$JS.API.CONSUMER.CREATE.OBJ_<bucket>.>` and
+`$JS.API.CONSUMER.MSG.NEXT.OBJ_<bucket>.>`: reading, nothing more.
+
+### Firmware Updates
+
+`ota.h` adds `nats_ota_update`, which writes an object into the next OTA
+partition as it downloads, checks the image (`esp_ota_end`: its hash, and its
+signature with signed apps), and makes it the boot partition. It does not
+reboot: the application chooses when.
+
+```c
+#include "espidf_nats/ota.h"
+
+nats_ota_update(nats, "firmware", "app-1.4.2.bin",
+    [](nats_obj_result_t result, esp_err_t err, const char* why) {
+        if (result == NATS_OBJ_OK && err == ESP_OK) esp_restart();
+        ESP_LOGW(TAG, "update failed: %s %s %s", NATSObject::result_string(result), esp_err_to_name(err), why);
+    });
+```
+
+```bash
+nats object put firmware build/app.bin --name app-1.4.2.bin --chunk-size 16384
+```
+
+The partition table needs two OTA slots (`CONFIG_PARTITION_TABLE_TWO_OTA`, or
+your own). The flash is erased as the data comes, so the connection is not
+held up by one long erase. With `CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE`, the
+new firmware must call `esp_ota_mark_app_valid_cancel_rollback()` once it knows
+it works, connected to NATS again say, or the next reset goes back to the old
+one.
+
+What to install, and when, is the application's choice. The optional
+`on_info` argument sees the object's info, its `metadata` included, before
+anything is written. [`example/ota`](https://github.com/stone-age-io/nats-esp32/blob/main/example/ota) is a whole device: it
+mirrors a KV key that holds the version to run, installs it when it differs
+from its own, marks the new firmware valid once it reconnects, and does not
+install a version again after it was rolled back.
 
 ## Reliability Features
 
@@ -898,10 +1190,24 @@ Common configuration options can be customized by defining them before including
 #define NATS_RECONNECT_INTERVAL 1000UL           // Initial reconnect delay (ms)
 #define NATS_MAX_RECONNECT_DELAY 30000UL         // Max reconnect delay (ms)
 #define NATS_MAX_PENDING_MESSAGES 100            // Max buffered messages
+#define NATS_IO_TIMEOUT_MS 10000                 // A TCP/TLS read or write stuck this long ends the connection
 #include "espidf_nats.h"
 ```
 
 ## Version History
+
+### 3.0.0 (2026-12-13)
+- **No libsodium.** Ed25519 is a vendored Monocypher, so the component links into any ESP-IDF project, an ESPHome build with an encrypted `api:` included. The example image on an ESP32-C3 is 108 KB smaller.
+- **Breaking:** `sodium.h` no longer comes with the component. Code that calls libsodium itself must add `espressif/libsodium` to its own manifest; `NATSSha256` (`sha256.h`) replaces `crypto_hash_sha256_*`.
+- Signatures, seeds and the API are unchanged. The board checklist was not run for this release.
+
+### 2.1.0 (2026-12-12)
+- **Object Store and OTA:** `obj_get()` reads an object with its digest checked; `nats_ota_update()` writes one into the next OTA partition. `example/ota` updates itself when a KV key names a new version.
+- **Consumers:** `consume()` pulls from a durable consumer without end; `ordered_consume()` reads a stream in order; `kv_mirror()` keeps a copy of a bucket in step.
+- **KV and JetStream:** `kv_create()`, `kv_update()`, `kv_purge()`, `kv_put_binary()`, `jetstream_publish_with_headers()`, `jetstream_term()`, `jetstream_in_progress()`.
+- **`NATSNKeys::create_user_seed()`** makes a user NKey seed on the device, for a JWT signed for a key that never leaves it.
+- Fixes: concurrent publishes, the offline buffer's lock, late replies, links that die mid-message, large JWTs, and more; see `CHANGELOG.md`.
+- The board checklist was not run for this release.
 
 ### 2.0.1 (2026-12-09)
 - Documentation and packaging only; no behaviour change from 2.0.0.

@@ -50,21 +50,27 @@ This device connects. It answers `$SRV.PING`, `$SRV.INFO`, `$SRV.STATS` and
 until the YAML adds a report, an event or a command.
 
 `esphome/example.yaml` is a complete device that uses every feature on this
-page. CI compiles it for each chip, and the board checklist at the end of this
+page except the web page. `esphome/web_config.yaml` is a device whose identity
+comes from the web page (§10). CI compiles it for each chip, and the board checklist at the end of this
 page runs it on hardware.
 
 ## 3. Configuration
 
 | Key | Type | Default | What it does |
 |---|---|---|---|
-| `code` | string | required | The Thing's code. Every subject and every twin key carries it. |
-| `prefix` | string | required | The Thing's subject prefix, such as `sensor.S01`. |
-| `servers` | string | required | One URL, or several separated by commas: `nats://`, `tls://`, `ws://` or `wss://host:port[/path]`. The client moves to the next URL after a failure. |
-| `creds` | string | required | The Thing's `.creds` file, as the console downloads it. Keep it in `secrets.yaml`. |
+| `code` | string | required\* | The Thing's code. Every subject and every twin key carries it. |
+| `prefix` | string | required\* | The Thing's subject prefix, such as `sensor.S01`. |
+| `servers` | string | required\* | One URL, or several separated by commas: `nats://`, `tls://`, `ws://` or `wss://host:port[/path]`. The client moves to the next URL after a failure. |
+| `creds` | string | required\* | The Thing's `.creds` file, as the console downloads it. Keep it in `secrets.yaml`. |
 | `ca` | string | the certificate bundle | A PEM certificate for the server's CA. Without it, the device checks the server against ESP-IDF's certificate bundle. |
+| `web_config` | boolean | `false` | A page at `/stone` on the web server sets the identity. See §10. |
+| `platform_url` | string | none | With `web_config`, the page's default platform URL for Platform mode, `https://` only. See §10. |
 | `restart_after_disconnected` | time | `10min` | The device restarts itself after this long with no connection. `0s` stops that. |
 | `desired` | list | empty | Desired state. See §5. |
 | `commands` | list | empty | Commands. See §6. |
+
+\* With `web_config: true`, each of these is optional. A value in the YAML is
+a default that the page can override.
 
 An access point can hold a station associated and still drop its traffic. No
 retry recovers from that, which is why `restart_after_disconnected` exists.
@@ -225,28 +231,274 @@ Keep `creds` in `secrets.yaml`, and keep `secrets.yaml` out of version
 control.
 
 To rotate the credential, download a new `.creds` file from the console, then
-build and flash again. OTA works.
+build and flash again. OTA works. With `web_config`, load the new file on the
+page instead (§10).
 
 The C++ library reads its credential from NVS instead, so one build serves
 every device of a type. [Provisioning](../README.md#provisioning) describes
 that partition.
 
-## 10. What the Log Shows
+## 10. The Identity from the Web Server
+
+With `web_config: true`, the device serves a page at `/stone` on ESPHome's web
+server. The page sets the code, the prefix, the servers, the CA and the
+credential. One build then serves every Thing of a type, and nobody needs the
+credential at build time.
+
+```yaml
+web_server:
+  version: 3
+  auth:
+    type: digest
+    username: admin
+    password: !secret web_password
+  js_include: stone-link.js   # optional: a link to /stone on ESPHome's page
+
+stone_esp32:
+  id: stone
+  web_config: true
+  servers: tls://nats.example.com:4222   # optional: a default
+```
+
+ESPHome's own page at `/` stays as it is: its entities, its logs and its OTA
+upload. `esphome/stone-link.js` adds a **Stone Age settings** link to it that
+opens `/stone`: in the header of the page's **Stone Age** group if it has one
+(see `web_server: sorting_groups:`), otherwise as a button in the
+bottom-right corner. Copy the file next to your YAML
+and add `js_include: stone-link.js` to `web_server:`. The component cannot add
+the button on its own: ESPHome builds its page at compile time from
+`web_server:`'s settings only.
+
+### Status on ESPHome's Page
+
+A text sensor puts the Thing's state on ESPHome's page, so nobody has to open
+`/stone` to see whether the device is connected:
+
+```yaml
+text_sensor:
+  - platform: stone_esp32
+    status:
+      name: Stone Age        # "Connected as S01", "Signing in to the platform",
+                             # "Not set up: open Stone Age settings", "Stopped: <why>"
+    thing:
+      name: Thing            # the code it runs as
+    credential:
+      name: Credential from  # the platform's URL, or ".creds file"
+```
+
+Each key is optional, and each takes a text sensor's settings. The sensors
+check every 2 s (`update_interval:`) and publish only a change. `/stone` shows
+the same words at its top.
+
+`esphome/common/stone-base.yaml` is a package with all of this set up: Wi-Fi
+with a hotspot, the web server with a password, OTA, `stone_esp32` with
+`web_config`, these sensors, and the page in three groups (Sensors, Stone Age,
+Device). `esphome/apollo-msr-1.yaml` and `esphome/atoms3-ble.yaml` include it.
+
+Open `http://<device>/stone` and choose where the credential comes from:
+
+- **The Stone Age platform.** Give the platform URL, the Thing's email and its
+  password, the prefix and the servers. The device signs in as the Thing and
+  gets its credential. See [Platform Mode](#platform-mode).
+- **A .creds file.** Give the code, the prefix and the servers, and load the
+  Thing's `.creds` file.
+
+Select **Save and restart**. The device checks the values, writes them to
+NVS, and restarts with them.
+
+### Platform Mode
+
+A Thing made on the platform has a login: an email and a password, which the
+platform shows once. In Platform mode the device signs in with them, as the
+Stone Age agent does, and needs no `.creds` file:
+
+1. On the platform, make the Thing with a NATS identity. With **device key**
+   set on the identity, the device makes its own key and the seed never leaves
+   it. Without it, the device takes the `.creds` file the platform made. Make
+   sure the identity is active.
+2. On the page, choose **The Stone Age platform**. Give the URL, the email and
+   the password. Leave the code empty to take the code of the Thing that signs
+   in, or set it to have the device check it.
+3. Give the prefix and the servers. A Thing cannot read them from the
+   platform yet.
+4. Save. The device restarts and signs in on a task of its own. The page shows
+   "signing in to the platform", then "connected".
+
+The device signs in only when it has no stored credential. After that it
+stores the code and the credential in NVS and starts like any other device,
+with no platform call, so a platform that is down never stops a device that
+has signed in. It signs in again when you change the platform URL, the email,
+the password or the code.
+
+With a device-held key the device follows the agent's rule. If the platform
+has no key for the Thing, the device makes one, stores it in NVS key `seed`,
+and enrolls it. If the platform has this device's key, the device uses it. If
+the platform has another key, the device stops and says so: an owner or admin
+enrolled it, and must revoke it before this device can enroll its own. After
+a revoke the device enrolls a new key at its next sign-in. It never sends a
+key the platform dropped.
+
+If the platform cannot be reached, or answers with a server error, the device
+tries again after 5 seconds, then 10, and so on up to 5 minutes. The page
+shows the error and the wait. A refusal, such as a wrong password or a code
+that does not match, stops the sign-in: the page shows why, and you fix the
+field and save again.
+
+#### When the Server Refuses the Credential
+
+A credential that worked can stop working: an owner revokes the key, the
+account's signing key is rotated, or the JWT expires. The NATS server then
+refuses it ("User Authentication Revoked", "Authorization Violation"). In
+Platform mode the device signs in again at once, on its sign-in task, with the
+password from NVS, and hands the new credential to the client, which
+reconnects without a restart. After a revoke the platform has no key for the
+Thing, so the device makes and enrolls a new one, as the agent does. To lock
+out a device that was lost or stolen, reset the Thing's password on the
+platform and then revoke its key.
+
+The first refusal signs in at once. If the new credential is refused too, the
+next sign-in waits 1 minute, then 2, doubling to 1 hour, until a connection
+succeeds. If the platform refuses the sign-in itself, such as for a password
+that was reset, the device erases the refused credential, stops connecting,
+and turns off the restart watchdog. The page shows why. Give it the new
+password, and it signs in from scratch.
+
+A change that the server does not refuse does not reach the device: a role
+edit or **Regenerate** on the platform re-signs the JWT, and the device keeps
+the old one, which still works, until it next signs in. Saving the password
+again on the page makes it sign in now.
+
+In .creds mode a refused credential stays refused: the device has nothing to
+sign in with. Give it a new `.creds` file on the page.
+
+#### The Platform's Certificate
+
+The platform's certificate is checked against ESP-IDF's certificate bundle.
+The page's CA field is for the NATS servers only, so a platform with a private
+CA cannot be used yet.
+
+`platform_url:` in the YAML is a default for the URL, as `servers:` is for the
+servers. The email and the password are per device and never go in YAML. The
+email selects Platform mode, so an image with `platform_url:` starts in .creds
+mode until somebody gives it an email.
+
+### Where the Values Live
+
+The page writes NVS namespace `stone`, with the keys that the C++ library reads
+([Provisioning](../README.md#provisioning)). At startup, each key that NVS
+holds overrides the YAML's value for it. Each other key keeps the YAML's value.
+
+| On the page | What happens |
+|---|---|
+| A field you change | Saved to NVS. It overrides the YAML from the next start. |
+| A field you empty | Its NVS key is erased. The YAML's value applies again. |
+| The credential or the password, left empty | The stored one stays. |
+| **Forget saved settings** | The whole namespace is erased, the device's own NATS key included, and the device restarts on the YAML's values. |
+
+The page never shows the credential or the password. It only says whether
+each is stored.
+
+In Platform mode NVS also holds `platform`, `identity`, `password` and, for a
+device-held key, `seed`. The password stays in NVS, so the device can sign in
+again on its own. It can do on the platform only what the Thing can do.
+
+After **Forget saved settings**, a device-held key the platform enrolled
+belongs to nobody. Revoke it on the platform before the device signs in
+again.
+
+The page refuses to save a configuration that cannot start. It checks that the
+code, the prefix, the servers and the credential are present, that the code
+and the prefix make valid subjects, that the server URLs parse, and that the
+credential holds a JWT and a seed. The NATS server checks the credential
+itself at the first connect. In Platform mode it checks the URL, the email
+and the password instead of the credential, and the platform checks them at
+the sign-in.
+
+### Before There Is an Identity
+
+A device that has no complete identity does not connect. It logs a warning
+that names the missing value, and its status shows a warning. The web server,
+the API and OTA keep working, so you can finish the setup on the page.
+
+An identity that passes the check but that the client still refuses, such as a
+`.creds` file that does not parse, puts the component in an error state. The
+component does not fail, so the page stays up to fix the identity.
+
+### Security
+
+::: warning Give the web server a password
+Without `auth:` on `web_server:`, anybody on the network can give the device
+another identity or point it at another server. The build warns when
+`web_config` is on and `auth:` is missing. The page cannot read back the
+credential, but it can replace it.
+:::
+
+The page uses the web server's own authentication and its cross-origin check.
+Use `type: digest`: `basic` sends the password in a form that anybody who sees
+the traffic can decode. The credential travels to the device in plain HTTP,
+so set it on a network you trust.
+
+NVS keeps the credential, the password and the seed in plain text. Enable
+ESP-IDF's flash encryption if that matters, as for a compiled-in credential.
+If a device is lost, reset the Thing's password on the platform and revoke its
+key: whoever can sign in as the Thing can enroll the next key.
+
+### The HTTP Interface
+
+The page uses four endpoints. A script can call them too, with the same
+authentication.
+
+| Request | What it does |
+|---|---|
+| `GET /stone` | The page. |
+| `GET /stone/config` | The values as JSON, with where each came from, the mode (`platform` or `manual`), the state (`signing_in`, `running`, `failed`, `unconfigured`), the last error, the seconds until the next sign-in attempt (`retry`), and `status`, the status text sensor's words. The JSON does not contain the credential or the password. |
+| `POST /stone/config` | A JSON object with the fields to change: `code`, `prefix`, `servers`, `ca`, `creds`, and for Platform mode `platform`, `identity`, `password`. An empty `identity` goes back to .creds mode and erases the password. A field you leave out keeps its value. The device saves the fields, answers `{"restart":true}`, and restarts. A refused request gets status 400 and `{"error":"..."}`. |
+| `POST /stone/forget` | Erases the namespace and restarts. |
+
+Send `Content-Type: application/json`. The web server accepts a form post of at
+most the size of an HTTP header, which is too small for a `.creds` file.
+
+```sh
+curl --digest -u admin:$PASSWORD -H 'Content-Type: application/json' \
+  --data "$(jq -n --rawfile creds S01.creds \
+    '{code:"S01", prefix:"sensor.S01", creds:$creds}')" \
+  http://stone-web.local/stone/config
+```
+
+Platform mode, with the password in `$THING_PASSWORD`:
+
+```sh
+curl --digest -u admin:$PASSWORD -H 'Content-Type: application/json' \
+  --data "$(jq -n --arg pw "$THING_PASSWORD" \
+    '{platform:"https://platform.example.com", identity:"s01@things.example.com",
+      password:$pw, prefix:"sensor.S01"}')" \
+  http://stone-web.local/stone/config
+```
+
+## 11. What the Log Shows
 
 At startup the component prints the code, the prefix, the servers, and whether
-the CA came from the YAML or from the certificate bundle. It prints each
-desired property and each command subject. It never prints the credential.
+the CA is a PEM certificate or the certificate bundle. With `web_config`, it
+also prints where each value came from, the platform and email in Platform
+mode, and, until the Thing starts, why it has not started. The sign-in logs
+`Signing in to <url> as <email>`, then `Signed in` or the reason it was not,
+and the stack the sign-in task had to spare. A refused credential logs `The
+server refused the credential (<the server's text>): signing in again`, then
+`Signed in again` or the reason it was not. It prints each desired property and each command subject. It
+never prints the credential.
 
 Three mistakes fail the component at startup, each with a log line:
 
 1. A `desired` property name that the twin bucket does not accept as a key.
 2. A `commands` name that holds another character, or the name `health`.
 3. A configuration the client cannot use, such as a server URL it cannot read.
+   With `web_config`, the component reports an error instead of failing, and
+   the page stays up (§10).
 
 If the network is not ready when the component starts, the client keeps trying
 on its own task. The log records that at debug level.
 
-## 11. Board Checklist
+## 12. Board Checklist
 
 Before a tag, on one board with `esphome/example.yaml`, from git at the
 commit being tagged:
@@ -258,3 +510,32 @@ commit being tagged:
 4. `sensor.S01.cmd.say` with data `hi` replies `{}` and logs `say: hi`.
 5. `health` shows the `wifi` check with an RSSI.
 6. With the server stopped and started again, it reconnects and 2 to 5 still hold.
+
+Then with `esphome/web_config.yaml`:
+
+7. A freshly erased board logs that it has no identity, and `/stone` asks for
+   a password.
+8. Saving a code, a prefix and a `.creds` file restarts it, and it connects.
+9. A bad server URL is refused with a message, and nothing is saved.
+10. Emptying `servers` falls back to the YAML's. **Forget saved settings**
+    brings back the warning from 7.
+
+Then Platform mode, with a Thing on the platform whose NATS identity has
+**device key** set:
+
+11. A wrong password stops the sign-in, and the page says the platform refused
+    the email or password. An unreachable URL retries, and the page shows the
+    wait.
+12. The right password signs in, enrolls a key, and connects. The platform
+    shows the key; `health` answers on `<prefix>.cmd.health`.
+13. Saving the password again signs in without enrolling: the platform's key
+    is unchanged. A restart connects with no sign-in in the log.
+14. Revoking the key on the platform: the log shows the server's refusal and
+    `Signed in again`, the platform shows a new key, and the device connects
+    within a minute, with no restart.
+15. Resetting the Thing's password on the platform, then revoking: the page
+    says the platform refused the email or password, and the log shows no
+    further connection attempts. Saving the new password signs in, enrolls,
+    and connects.
+16. `/` shows ESPHome's page with the **Stone Age settings** link, which
+    opens `/stone`.

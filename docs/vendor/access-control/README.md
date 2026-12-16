@@ -305,13 +305,16 @@ ui/                     Vue 3 + Vite console source
 
 # access-controller only
 cmd/access-controller/  edge: policy watch, local decisions, drivers, door monitoring, heartbeat
+internal/core/          the pure controller core (no I/O, no clock): policy model, doors, aux and fire,
+                        reconcilers; the Linux controller runs it, and the ESP32 build runs it as WASM
+internal/core/osdp/     the OSDP CP protocol machine + wire codec (pure; shared with the ESP32 build)
 internal/controller/    PolicyStore (KV watch → maps) + offline cache, tap loop, door state machine,
                         portal/aux/area managers, commands, heartbeat, status shadow
 internal/diag/          the optional read-only /status page (+ /status.json)
 internal/drivers/       ReaderDriver / LockDriver / DoorInput interfaces + mocks
 internal/drivers/gpio/  native GPIO lock + input backend (go-gpiocdev, no cgo; Linux only)
 internal/drivers/i2c/   MCP23017 lock + input backend over I2C (periph.io, no cgo; polled inputs)
-internal/drivers/osdp/  OSDP reader: RS485 CP engine + wire codec (pure Go, no cgo)
+internal/drivers/osdp/  OSDP reader: the RS485 serial loop around internal/core/osdp (no cgo)
 
 # shared by both
 config/                 one config schema for both binaries (Viper, SA_ env overrides)
@@ -363,3 +366,6 @@ Design record (in the repo, not on the wiki):
 
 - [`docs/plan-events.md`](https://github.com/stone-age-io/access-control/blob/main/docs/plan-events.md): the design record for the event,
   notification, webhook and fire-input work, and why it was scoped that way.
+- [`docs/plan-esp32.md`](https://github.com/stone-age-io/access-control/blob/main/docs/plan-esp32.md): the work plan for running the controller
+  on an ESP32-S3 (KinCony F8 or B8) as a pure core in WebAssembly, and the spike
+  behind it.

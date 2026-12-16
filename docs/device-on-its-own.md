@@ -77,7 +77,11 @@ a partition the firmware reads at boot. The
 does.
 
 [Connect Your First Device §4](./first-device.md#4-give-the-device-its-credential)
-shows how to get the `.creds` file out of the platform.
+shows how to get the `.creds` file out of the platform. A device can also
+fetch it itself: it signs in as its Thing with the Thing's email and password,
+as the Agent does, and takes the credential its NATS identity carries.
+stone-esp32 does this from its next release
+([Firmware](./vendor/stone-esp32/README.md#from-the-platform)).
 
 ---
 

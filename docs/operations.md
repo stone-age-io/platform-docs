@@ -353,6 +353,15 @@ v0.21.0 or later is refused at startup with an error that says so. To upgrade
 it, go to v0.23.x first, start it once, and then upgrade. All of 1.x upgrades
 from the same floor. A major release can raise it.
 
+**From platform v0.25.0, check the NATS roles you wrote by hand.** Its
+embedded nats-server (2.15.4, and the same in Agent 0.11.1's leaf) no longer
+lets a subscribe permission that ends in a `*` token admit a subscription
+ending in `>` at that place: `telemetry.*` stops admitting `telemetry.>`. A
+`*` in the middle, as in `acc.*.evt.>`, works as before. No role the platform
+creates relies on the old behaviour, and neither does any application's
+`contract/`. A client that did is refused when it subscribes. Write the `>` it
+means.
+
 ### 5.3 Rehearse on staging with real data
 
 ```sh
