@@ -103,8 +103,9 @@ A widget that shows data reads from one of two sources:
 
 The widget type decides the source:
 
-- **Subject only:** Text, Stat, Gauge, Chart, Stream Table and Console. Chart,
-  Stream Table and Console take several subjects.
+- **Subject only:** Text, Stat, Gauge, Chart, Stream Table, Image and Console.
+  Chart, Stream Table and Console take several subjects. Image takes one exact
+  subject, with no wildcard.
 - **KV only:** KV and KV Table.
 - **Either:** Status and Markdown. Markdown can also have no source.
 - **Their own:** Map and Floor Plan take a source per marker (§4). Controls
@@ -142,7 +143,7 @@ replayed history shows up at "now".
 
 ## 4. The widget types
 
-There are eighteen widget types, in the same four groups as the palette.
+There are nineteen widget types, in the same four groups as the palette.
 
 ### Data display
 
@@ -156,6 +157,7 @@ There are eighteen widget types, in the same four groups as the palette.
 | **KV** | One KV entry, raw or as parsed JSON, with threshold rules. |
 | **KV Table** | A KV bucket as a live table, one row per key under a pattern (`thing.>`), with the columns you choose. |
 | **Stream Table** | Messages as a live table, one row per message, with columns taken by JSONPath. |
+| **Image** | The newest picture on one subject, such as a camera still. It shows *stale* after 30 seconds without a new one, by default. See below. |
 
 A **Chart** draws one or more series. Each series has a label, a JSONPath into
 the payload, and an optional exact-subject filter. Use the filter when several
@@ -173,6 +175,20 @@ The **state timeline** draws one row per series and joins equal values into one
 coloured segment. Use it for "was the pump running, and when". Threshold rules
 give a value a colour and a label. A value that no rule matches gets a colour
 computed from the value, so it stays the same across reloads.
+
+An **Image** widget (from v0.26.0) draws a message whose payload is the
+picture itself, a JPEG, PNG or WebP, not JSON. The browser never contacts the
+camera or its recorder, so the widget works on a phone and in the installed
+app, where a camera that asks for its own login usually shows nothing.
+Something near the camera has to publish the pictures. The platform repository's
+[`demo/cameras`](https://github.com/stone-age-io/platform/tree/main/demo/cameras)
+has [rule-router](./vendor/rule-router/README.md) rules that fetch a still from
+a DVR every few seconds, and a dashboard to import. These are stills, not video.
+
+- **Keep each picture under 1 MB.** rule-router cuts off a larger HTTP
+  response, and 1 MB is the NATS server's default message size limit.
+- **Other widgets show a picture as `[binary, 40 KB]`**, so a Console widget
+  on the same subject still tells you pictures are arriving.
 
 ### Controls
 
