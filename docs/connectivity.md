@@ -97,10 +97,11 @@ allow list empty instead.
 
 Core NATS stores nothing. Streams, consumers and their delivery guarantees are
 explained in [Persistence](./concepts/persistence.md). One point matters for
-the platform: telemetry reaches the TSDB after a Layer 3 outage only if
-Telegraf reads it through a durable JetStream consumer. A plain subscription,
-with or without a queue group, misses what was published while Telegraf was
-down ([Observability §3](./observability.md#3-data-flow-architecture)).
+the platform: a message has history only if a stream holds it. The history
+service reads streams through durable consumers, so an outage of the service or
+a store leaves no gap while the stream still holds the messages. A plain
+subscription, with or without a queue group, misses what was published while
+its subscriber was down ([Observability §3](./observability.md#3-data-flow-architecture)).
 
 ### Key-Value Buckets (Live State)
 

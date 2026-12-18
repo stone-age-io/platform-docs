@@ -60,8 +60,8 @@ pay egress fees, you use proprietary APIs, and your data must leave the building
 ::: note What this platform does *not* claim
 It does not claim fewer moving parts. With every layer running, you have a
 Control Plane, a broker, an overlay network, an Agent at each site, a rule
-engine, a stream processor, a metrics agent and a time-series database. That is
-eight component types.
+engine, a stream processor, a history service and its two stores. That is
+nine component types.
 
 The claim is about where the tenant boundary lives, and about starting small and
 leaving easily.
@@ -81,7 +81,7 @@ exception: on a shared instance every tenant's inventory and issued credentials
 sit in one database, scoped by its API rules ([Authorization](./authorization.md)).
 
 **Adopt one depth at a time.** Most deployments stay at [depth](#start-where-you-need-to)
-2 or 3. You add the stream processor, the metrics agent and the TSDB when a
+2 or 3. You add the stream processor and the history service when a
 question needs them. Each new layer reads the subjects the previous one already
 publishes, so nothing gets rewritten.
 
@@ -89,7 +89,7 @@ publishes, so nothing gets rewritten.
 provisions them and is otherwise an ordinary client of both. A site's leaf node
 is upstream `nats-server` with a generated config, as its own process or inside
 the Agent. Your data is in SQLite, your messages are on NATS, and your history
-is in a TSDB you chose. To leave, keep all three and stop running the Control
+is in VictoriaMetrics and VictoriaLogs on your own hosts. To leave, keep all three and stop running the Control
 Plane.
 
 **No orchestrator.** Components find each other over NATS subjects. There is no
@@ -145,8 +145,9 @@ is no proprietary protocol.
 | **Nebula** | Connectivity: a peer-to-peer mesh with NAT traversal, identity-based firewall rules and outbound-only connections. No port opens on an edge network. |
 | **Stone-Age.io** | The console, [`rule-router`](./automation.md) for YAML automation across NATS, HTTP and cron, and an [agent](./agent.md) that reports on and controls one device. |
 
-Other tools connect to the same bus. [Telegraf](./observability.md) sends
-JetStream data to the time-series database you choose.
+Other tools connect to the same bus. A [history service](./observability.md)
+keeps each organization's telemetry and events in VictoriaMetrics and
+VictoriaLogs.
 [Stream processors](./stream-processing.md) such as eKuiper (windowed
 aggregations and anomaly detection) or Benthos (transforming and routing
 events) publish their results back for the rules to act on.
@@ -222,8 +223,8 @@ uses, so a consumer can find a device's subjects from the records alone. See
 
 ### 4. Everything that consumes it
 
-The rule engine, the Agent, stream processors, Telegraf and your time-series
-database. All of them are clients of the same bus. Add each one when you need it.
+The rule engine, the Agent, stream processors, and the history service with its
+stores. All of them are clients of the same bus. Add each one when you need it.
 
 > **Stop here if** you are building an application, not only running infrastructure.
 
@@ -245,7 +246,7 @@ stays the same record. It gains identities, contracts and consumers.
 | [Organization codes](./decisions/0002-organization-code-namespace.md) | An Organization's code is the one globally unique name. Everything under it is unique only within the Organization. Subjects, join keys and printed QR labels use codes, not ids. A label holds only the bare code, so a forged sticker cannot redirect anyone. |
 | Outbound-only connections | Devices and Agents connect outward to NATS and Nebula. Edge nodes need no inbound ports. |
 | [Declarative automation](./automation.md) | One rule engine handles NATS routing, webhooks in and out, and scheduled publishes, all as YAML rules. |
-| [Your own storage](./observability.md) | Your time-series database reads long-term telemetry from NATS: VictoriaMetrics, InfluxDB, Prometheus, Postgres, or any other target Telegraf supports. |
+| [Your own storage](./observability.md) | Each organization's history service keeps its telemetry in VictoriaMetrics and its events in VictoriaLogs, on hosts you run. Grafana or Perses reads them. |
 
 ---
 
@@ -254,7 +255,7 @@ stays the same record. It gains identities, contracts and consumers.
 The platform has a **Control Plane** (management) and a **Data Plane** (runtime).
 The Data Plane has four layers around NATS:
 
-> **NATS is the bus. The rule engine is the reflexes. Stream processors are the thinking. Telegraf + TSDB is the memory.**
+> **NATS is the bus. The rule engine is the reflexes. Stream processors are the thinking. The history service is the memory.**
 
 The layers and the depths answer different questions. The depths tell you how
 much to adopt. The layers tell you which component solves a given problem. The

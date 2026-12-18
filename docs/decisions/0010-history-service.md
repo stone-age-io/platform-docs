@@ -4,7 +4,7 @@ nav_order: 100
 ---
 # ADR 0010: One History Service per Organization
 
-**Status:** Accepted, 2026-12-17. Not implemented. Step 1 of the [implementation order](#implementation-order), the check on VictoriaMetrics, ran on 2026-12-18 and changed rules 1, 3 and 4. See [Step 1 results](#step-1-results). Step 2, the platform route, is in the platform's Unreleased changes (2026-12-18) and changed rule 5: a suspended organization gets an answer, and a path is served as stored. Step 3, the service, is built in `stone-age-io/services` (2026-12-18) and changed no rule. [Step 3 notes](#step-3-notes) lists what it settled that the rules leave open. Step 4, the demo, is in the platform's Unreleased changes (2026-12-18) and changed no rule. [Step 4 notes](#step-4-notes) lists what it settled. Step 5, the applications, is in each application's Unreleased changes (2026-12-18) and changed no rule. [Step 5 notes](#step-5-notes) lists what it settled, including a kiosk event the table missed. Step 6 became a Grafana recipe in the platform's Unreleased changes (2026-12-18) instead of console code. It changed rule 1, whose join now reads the inventory over two scrapes, and rule 6, which now says who reads the stores without NATS. See [Step 6 results](#step-6-results).
+**Status:** Accepted, 2026-12-17. Implemented, 2026-12-18: every step of the implementation order is built, and the platform, services and application parts are in their Unreleased changes. Step 1 of the [implementation order](#implementation-order), the check on VictoriaMetrics, ran on 2026-12-18 and changed rules 1, 3 and 4. See [Step 1 results](#step-1-results). Step 2, the platform route, is in the platform's Unreleased changes (2026-12-18) and changed rule 5: a suspended organization gets an answer, and a path is served as stored. Step 3, the service, is built in `stone-age-io/services` (2026-12-18) and changed no rule. [Step 3 notes](#step-3-notes) lists what it settled that the rules leave open. Step 4, the demo, is in the platform's Unreleased changes (2026-12-18) and changed no rule. [Step 4 notes](#step-4-notes) lists what it settled. Step 5, the applications, is in each application's Unreleased changes (2026-12-18) and changed no rule. [Step 5 notes](#step-5-notes) lists what it settled, including a kiosk event the table missed. Step 6 became a Grafana recipe in the platform's Unreleased changes (2026-12-18) instead of console code. It changed rule 1, whose join now reads the inventory over two scrapes, and rule 6, which now says who reads the stores without NATS. See [Step 6 results](#step-6-results). Step 7, the docs, changed no rule. [Step 7 notes](#step-7-notes) lists what it settled.
 **Date:** 2026-12-17
 
 > This ADR is ecosystem-scoped, like [ADR 0008](./0008-application-namespace.md). It decides how each organization keeps its telemetry and events for months, how Grafana and NATS clients read them, and how stored data gets its place and name from the inventory. It adds one platform route, one service in [`stone-age-io/services`](https://github.com/stone-age-io/services), and rules for what an event may hold.
@@ -206,7 +206,7 @@ The producer enforces this by leaving the field out, as [Message Design](../conc
 
 | Where | Change |
 |---|---|
-| ADR 0004 | Rule 3 here replaces rule 4. The feed goes when the service ships: the nats-auth-manager config, the token bucket, the poll rules in `demo/inventory` and the two Telegraf inventory inputs. Rules 1 to 3, 5 and 6 stand, and rule 5's query uses `@ now()` (rule 1). |
+| ADR 0004 | Rule 3 here replaces rule 4. The feed goes when the service ships: the nats-auth-manager config, the token bucket, the poll rules in `demo/inventory` and the two Telegraf inventory inputs. Rules 1 to 3, 5 and 6 stand, and rule 5's query uses the join of rule 1. |
 | ADR 0006 (services) | Superseded. Its read design continues in rule 3, as one service that also writes. Its status changes in the services repository. |
 | `demo/telegraf` | Removed when the service ships, with its choice to leave out `$KV.twin.>`. Observability keeps one sentence: Telegraf can still read telemetry for anyone who prefers it. |
 | The demo rules | Subjects move to `{kind}.{code}.telemetry.…` and `{kind}.{code}.evt.…`. Today their token 2 is a Thing's code. |
@@ -231,7 +231,7 @@ The producer enforces this by leaving the field out, as [Message Design](../conc
 4. **The demo.** Subjects that start with a channel, one VictoriaMetrics, one VictoriaLogs and one history service for Northwind, and the old feed and Telegraf configs removed. Built on 2026-12-18. See [Step 4 notes](#step-4-notes).
 5. **The applications.** The field changes above, each in its own repository. Built on 2026-12-18. See [Step 5 notes](#step-5-notes).
 6. **Grafana, not the console.** Amended on 2026-12-18. The step first planned history on the console's charts and an events table there. Grafana already charts both stores and joins the inventory, so the console keeps to inventory, provisioning and live operations. The platform demo gets a Grafana recipe instead: data sources for one organization's VictoriaMetrics and VictoriaLogs, a dashboard of readings by location (the join of rule 1), and a dashboard of events filtered by location. Built on 2026-12-18. See [Step 6 results](#step-6-results).
-7. **The docs** in [What this changes](#what-this-changes).
+7. **The docs** in [What this changes](#what-this-changes). Built on 2026-12-18. See [Step 7 notes](#step-7-notes).
 
 ---
 
@@ -323,6 +323,19 @@ Run on 2026-12-18 with Grafana OSS 13.4.0 and the VictoriaLogs data source plugi
 **What this changed:** rule 1's join reads the inventory over two scrapes, rule 6 says who reads the stores without NATS, and the console draws no history.
 
 **Not covered:** the split into two Grafana organizations that rule 6 describes, Grafana's alerting, and Perses.
+
+---
+
+## Step 7 notes
+
+Built on 2026-12-18 in this repository. [Observability](../observability.md) is rewritten around rule 2 and the service, and [Message Design §4](../concepts/message-design.md#leave-out-what-readers-must-not-see) has rule 7's three rows. Twelve other pages changed, most to drop the Telegraf pipeline. Four things were not in the table:
+
+- **A location prefix keeps the channel as token 2.** [Thing Types](../thing-types.md#default-prefix) suggested `freezer.{location}.{thing}` for fixed equipment. That puts the Thing's code in token 2, so the service skips every message of the type. The example is now `freezer.{location}` with suffixes such as `evt.{thing}.door`, the shape access control uses.
+- **A request and its reply are `cmd`.** The camera example's snapshot operations moved to `cmd.snapshot`, so a stream on `camera.*.evt.>` does not capture them, and the default-prefix stream example has two filters, not `sensor.>`.
+- **The platform's own metrics go to the operator's VictoriaMetrics** on a platform that several organizations share. An organization's instance holds that organization's history ([Health & Metrics](../health-metrics.md)).
+- **Stability's last time-series gap is closed** by steps 1 and 6.
+
+ADRs 0003 and 0004 and the upgrade notes in Operations still name Telegraf and the feed where they record what was built then. ADR 0004 has an amendment that says the feed is gone.
 
 ---
 

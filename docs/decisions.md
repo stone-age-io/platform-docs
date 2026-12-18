@@ -19,4 +19,4 @@ ADRs 0008 to 0010 are ecosystem-scoped, like ADR 0002, and live here.
 
 - [ADR 0008: One Namespace, Event Shape and Identity for Applications](decisions/0008-application-namespace.md) (accepted, implemented)
 - [ADR 0009: Applications Keep Their Own Thing Credentials, Through the Kit](decisions/0009-thing-credentials-in-kit.md) (accepted; kit v0.2.0, services v0.5.0, helpdesk v0.3.0, access control v0.4.0, kiosk v0.2.0)
-- [ADR 0010: One History Service per Organization](decisions/0010-history-service.md) (accepted, not implemented)
+- [ADR 0010: One History Service per Organization](decisions/0010-history-service.md) (accepted, implemented; not yet released)

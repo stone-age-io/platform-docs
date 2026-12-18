@@ -323,8 +323,8 @@ another rule acts on it.
   every message. Store it in KV and add it with a `{@kv.lookup}`.
 - **Keep state in KV, not in rules.** If a rule must remember something across
   messages, use a KV key. The one built-in exception is `throttle`.
-- **Name subjects consistently.** Rules, stream processors and Telegraf all use
-  the same subjects. Choose a hierarchy and keep it.
+- **Name subjects consistently.** Rules, stream processors and the history
+  service all use the same subjects. Choose a hierarchy and keep it.
 
 ---
 

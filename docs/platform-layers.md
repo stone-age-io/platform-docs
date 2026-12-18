@@ -37,10 +37,10 @@ graph TB
 
     subgraph DP["Data Plane"]
         subgraph L3["Layer 3 — Memory (Long-Term Storage & Analysis)"]
-            Telegraf["Telegraf"]
-            TSDB[("VictoriaMetrics<br/>Prometheus<br/>InfluxDB")]
+            History["History service"]
+            Stores[("VictoriaMetrics<br/>VictoriaLogs")]
             Grafana["Grafana / Perses"]
-            Telegraf --> TSDB --> Grafana
+            History --> Stores --> Grafana
         end
 
         subgraph L2["Layer 2 — Thinking (Stateful Stream Processing)"]
@@ -64,7 +64,7 @@ graph TB
     CP -.->|"provisions credentials"| DP
 ```
 
-> **NATS is the bus. The rule engine is the reflexes. Stream processors are the thinking. Telegraf + TSDB is the memory.**
+> **NATS is the bus. The rule engine is the reflexes. Stream processors are the thinking. The history service is the memory.**
 
 Every layer above 0 is optional. Layer 0 alone gives you messaging. Layers 0
 and 1 cover most event-driven applications. All four give you full
@@ -161,42 +161,41 @@ When you need one, how it hands off to Layer 1, and which processor to pick:
 
 ## 6. Layer 3: Memory (Long-Term Storage & Analysis)
 
-**Components:** Telegraf or similar, VictoriaMetrics / Prometheus / InfluxDB,
-Grafana / Perses.
+**Components:** a history service, VictoriaMetrics and VictoriaLogs, one set
+for each organization. Grafana or Perses.
 
 Layer 3 answers questions about the past.
 
 **Layer 3 handles:**
 
-- **Long-term retention.** Months to years of telemetry.
+- **Long-term retention.** Months of telemetry and events.
 - **Trend queries.** "The 30-day moving average of CPU use across the warehouse
   sensors."
 - **Historical alerts.** "Alert if this week's average is 10% higher than last
   week's."
 - **Visualization** in Grafana or Perses.
 
-Layer 3 only reads from NATS. Telegraf subscribes to telemetry and writes to a
-TSDB. Grafana or Perses queries the TSDB.
+Layer 3 only reads from NATS. The history service reads the organization's
+streams and writes telemetry to VictoriaMetrics and events to VictoriaLogs.
+Grafana or Perses queries them.
 
 A Layer 3 failure does not affect Layers 0 to 2. If VictoriaMetrics is down,
-data still moves on NATS and live operation continues. Telegraf holds a limited
-buffer in memory and writes it when the TSDB returns. A long outage leaves a gap
-in your history. A plain subscription also misses what was published while
-Telegraf itself was down. For history with no gaps, Telegraf must read through a
-JetStream consumer. See
+data still moves on NATS and live operation continues. The stream holds what
+the service has not written yet, so the history has no gap while the outage is
+shorter than the stream's `max_age`. See
 [Observability §3](./observability.md#3-data-flow-architecture).
 
 **You are at this layer when:**
 
 - The question starts with "what happened", not "what is happening".
 - You build reports, dashboards or alerts over days, weeks or months.
-- You need SQL or PromQL for historical analysis.
+- You need PromQL or LogsQL for historical analysis.
 - You hand data to analysts, auditors or compliance tools.
 
-Stone-Age.io does not bundle a TSDB. You pick the one that suits your operations
-and budget. The subjects stay the same, so you can change from VictoriaMetrics
-to InfluxDB, Postgres or Snowflake with no change to Layers 0 to 2. See
-[Observability](./observability.md).
+Stone-Age.io does not bundle the stores. Each organization runs its own, and
+the history service writes to VictoriaMetrics and VictoriaLogs. Another reader
+of the same streams, such as Telegraf into InfluxDB, needs no change to Layers
+0 to 2. See [Observability](./observability.md).
 
 ---
 
@@ -247,8 +246,8 @@ flowchart LR
     end
 
     subgraph L3["Layer 3"]
-        TG["Telegraf"]
-        VM[("VictoriaMetrics")]
+        HS["History service"]
+        VL[("VictoriaLogs")]
         GR["Grafana"]
     end
 
@@ -258,9 +257,9 @@ flowchart LR
     NATS --> RR1
     NATS --> EK
     EK -->|"anomaly.acc.*"| NATS
-    NATS --> TG
-    TG --> VM
-    VM --> GR
+    NATS --> HS
+    HS --> VL
+    VL --> GR
 ```
 
 **Layer 0** carries every message. The `ACC_POLICY` KV bucket holds users,
@@ -284,9 +283,11 @@ events and keeps a baseline for each user. It publishes an anomaly when someone
 uses a door they rarely use, at an unusual hour or in an unusual order
 ([Stream Processing §6](./stream-processing.md#6-a-worked-example-anomaly-detection-on-access-events)).
 
-**Layer 3** runs Telegraf on the `acc.>` events and the anomalies, writing to
-VictoriaMetrics. Grafana shows access volume, deny reasons, use per door and
-anomaly trends. vmalert can alert when the deny rate for a door rises sharply.
+**Layer 3** is the organization's history service. It keeps the events in
+`ACC_EVENTS` in VictoriaLogs, which hold no credential values
+([Message Design §4](./concepts/message-design.md#leave-out-what-readers-must-not-see)).
+Grafana shows access volume, deny reasons and use per door. vmalert can alert
+when the deny rate for a door rises sharply.
 
 The layers share only NATS subjects. You can redeploy, scale or replace any one
 of them without changes to the others.

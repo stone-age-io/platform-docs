@@ -81,6 +81,11 @@ The subject says **who** and **what kind**. The payload holds the facts.
 
   An application may add a channel of its own for raw input, such as access
   control's `tap` and kiosk's `sighting`, as long as no stream captures it.
+
+  An organization's history service keeps `telemetry` in VictoriaMetrics and
+  `evt` in VictoriaLogs, and it reads the channel from token 2
+  ([Observability §4](../observability.md#4-what-is-kept-and-where)). A
+  subject with anything else there has no history.
 - **Put the verb last.** After the channel, the rest of the subject belongs to
   the application, and ends with what happened or what to do:
   `evt.door.lobby-main.alarm`, `cmd.door.lobby-main.grant`. The platform's
@@ -161,6 +166,23 @@ Each user with subscribe permission on a subject reads every message on it.
 Access control's health reply leaves out recent door decisions for this
 reason: each decision holds the raw credential value. Do not put a secret, a
 credential or personal data in a payload unless every reader may see it.
+
+An event lasts longer than its message. The organization's history service
+keeps events for months, and anyone who may read events reads them all
+([ADR 0010](../decisions/0010-history-service.md) rule 7):
+
+| Data | Rule |
+| :--- | :--- |
+| **A secret:** anything that grants access when someone replays it. A card or credential value, a password, a token, a seed. | Never in an event. |
+| **About a person:** a name, an email address, a phone number, the address of a personal device, free text written by or about someone. | Only by reference, as a code or an id. The application that owns the person gives the name when someone reads the event. |
+| **About a thing:** readings, states, reasons, codes. | Kept. |
+
+- **The producer leaves the field out.** The history service's `DROP_FIELDS`
+  is only a backstop. It removes fields by name, at any depth, and its default
+  is `cred`.
+- **Give free text a name that no code uses,** such as `note`. `DROP_FIELDS`
+  matches a name, not a meaning, so a free-text `reason` and a reason code are
+  dropped together.
 
 ---
 

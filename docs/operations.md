@@ -21,7 +21,7 @@ small SQLite file that is easy to back up, and a recovery time of minutes.
 | **Identity hierarchy**: NATS Operator key, NATS Accounts, Nebula CAs, user and Thing credentials | Control Plane (`pb_data`) | **Severe.** The NATS Operator key is the root of the chain of trust. Losing it orphans every Account and credential it signed. | This page (§3). |
 | **Inventory and contracts**: Orgs, Things, Thing Types, Locations, schemas, related config | Control Plane (`pb_data`) | High, but you can enter it again, or restore it from a [GitOps workspace](./stone-cli.md#5-declarative-workspaces-pull--apply). | This page (§3), plus `stone pull` workspaces. |
 | **Live state**: twin KV, other KV buckets, JetStream streams | NATS servers (JetStream storage) | Depends on the bucket. The reported twin (`twin`) fills again as devices report. The **desired** twin (`twin_desired`) does not: people wrote it, nothing recreates it, and losing it loses every setpoint. Other tenant buckets and their contents are also lost. Stream retention is a buffer, not an archive. | JetStream replicas (`replicas: 3` on clustered NATS), stream mirrors. |
-| **Historical telemetry** | Your Layer 3 TSDB | Your choice: it is [your own](./observability.md). | Your TSDB's backup tools. |
+| **History**: telemetry and events | Each organization's VictoriaMetrics and VictoriaLogs | Your choice: they are [your own](./observability.md). | Their own backup tools. |
 | **Edge leaf config** | `nats-leaf.conf` and creds on the edge box | None. Regenerate it with `agent -leaf-config` ([Leaf Nodes](./leaf-nodes.md)). | Nothing needed. |
 
 **`pb_data` is the most important state.** It is one directory: a SQLite
@@ -225,7 +225,7 @@ zfs create tank/stone-age
 
 ### 3.4 What this routine does *not* cover
 
-As in §1: JetStream and KV contents (use replicas and mirrors), your TSDB (use
+As in §1: JetStream and KV contents (use replicas and mirrors), your history stores (use
 its own tools) and edge state (it rebuilds itself). Also keep a regular
 [`stone pull`](./stone-cli.md#5-declarative-workspaces-pull--apply) workspace in
 git. It is a readable, diffable record of tenant configuration, useful for
@@ -385,7 +385,7 @@ Only the Control Plane has a database and migrations. You upgrade everything
 else by replacing the binary, in any order, because components share protocols,
 not code (§6):
 
-- **`rule-router`, stream processors, Telegraf:** restart with the new binary.
+- **`rule-router`, stream processors, the history service:** restart with the new binary.
   They reconnect to NATS and continue. Durable state is in NATS. In-memory state,
   such as rule-router's throttle windows, is lost on restart.
 - **Agents:** replace and restart. They reconnect by design. On a site gateway,
@@ -527,8 +527,8 @@ other's code.
 | **`stone` CLI** | PocketBase REST API and the platform's collections schema; NATS protocol | The REST API is stable upstream PocketBase. Additive schema changes do not break the CLI. Before 1.0, the release notes flag breaking schema changes. |
 | **Agent** | PocketBase API and NATS protocol | It signs in at bootstrap. After that it reads its credentials from the platform again at intervals, so the platform must stay reachable ([The Agent](./agent.md)). |
 | **`rule-router`** | NATS subjects and KV only | Knows nothing about PocketBase. Versioned separately. |
-| **Applications** (access control, helpdesk, kiosk, services) | NATS subjects ([ADR 0008](./decisions/0008-application-namespace.md)); a creds file kept current by the kit's keeper, in process ([ADR 0009](./decisions/0009-thing-credentials-in-kit.md)); their own PocketBase | They never read the platform's database. What they need on it (Thing Types, operations, NATS roles) is each one's `contract/` folder, applied with `stone apply --template` ([Building an Application §9](./building-an-app.md#9-ship-a-contract-folder)). Each is versioned separately. |
-| **Stream processors, Telegraf, TSDB, Grafana/Perses** | NATS subjects only | Independent of the platform. The subject contract ([Thing Types](./thing-types.md)) is the only interface. |
+| **Applications** (access control, helpdesk, kiosk, services) | NATS subjects ([ADR 0008](./decisions/0008-application-namespace.md)); a creds file kept current by the kit's keeper, in process ([ADR 0009](./decisions/0009-thing-credentials-in-kit.md)); their own PocketBase | They never read the platform's database. What they need on it (Thing Types, operations, NATS roles) is each one's `contract/` folder, applied with `stone apply --template` ([Building an Application §9](./building-an-app.md#9-ship-a-contract-folder)). The history service also reads [`GET /api/me/inventory`](./api-reference.md#get-apimeinventory) as its own Thing ([ADR 0010](./decisions/0010-history-service.md)). Each is versioned separately. |
+| **Stream processors, Grafana/Perses** | NATS subjects, or the history stores | Independent of the platform. The subject contract ([Thing Types](./thing-types.md)) is the only interface. |
 | **`nats-server`** | The exported NATS Operator and resolver config ([Configuration §4.1](./configuration.md#41-what-init-runs)) | Needs JetStream and JWT/operator-mode auth. Some patterns in these docs need a minimum version: 2.11 for a TTL on one KV key, 2.12 for message scheduling ([Automation §3](./automation.md#3-patterns-built-from-existing-parts)). For an external server, use the same version as the one embedded for `serve --nats` ([Versions](./versions.md)) or a newer one. |
 | **`nebula`** | Certificates from the org CAs | Stock upstream. The platform issues standard Nebula certificates and configs. |
 

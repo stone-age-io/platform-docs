@@ -388,9 +388,12 @@ A scrapeable edge target means that `addr` is already off loopback. Set
 labels, but they show a named device's health, and `/metrics` is open when the
 token is empty.
 
-The default `metrics_path` is `/metrics`, where both binaries serve. Use the same
-stack as for [Layer 3](./observability.md). VictoriaMetrics speaks the
-Prometheus API, so this is a second `scrape_config`, not a second system.
+The default `metrics_path` is `/metrics`, where both binaries serve.
+VictoriaMetrics, the store that [Layer 3](./observability.md) uses for
+numbers, speaks the Prometheus API, so this is one `scrape_config`. Each
+organization's VictoriaMetrics holds that organization's history. On a
+platform that several organizations share, scrape the platform into a
+VictoriaMetrics of the operator's own.
 
 Suggested alerts:
 

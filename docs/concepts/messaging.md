@@ -22,7 +22,7 @@ flowchart LR
     P["Door controller<br/>(publisher)"] -->|"door.DOOR-1.opened"| N(("NATS"))
     N --> S1["Rule engine"]
     N --> S2["Console"]
-    N --> S3["Telegraf"]
+    N --> S3["History service"]
 ```
 
 This model has three results:
@@ -30,7 +30,7 @@ This model has three results:
 - **The publisher does not know the subscribers.** You can add a consumer, such
   as a dashboard or an alarm rule, with no change to the device.
 - **Each subscriber gets its own copy.** This is called *fan-out*. One message
-  from one door reaches the rule engine, the console and Telegraf.
+  from one door reaches the rule engine, the console and the history service.
 - **No subscriber means no delivery.** Core NATS does not store messages. If
   nothing listens when the door publishes, the message is lost. §5 explains
   how to store messages.
@@ -179,8 +179,8 @@ things:
 
 | Feature | What it does | Platform use |
 | :--- | :--- | :--- |
-| **Stream** | Stores the messages published to chosen subjects. | History for dashboards and for the TSDB writer. |
-| **Consumer** | Reads a stream from a position, and remembers how far it read. With acknowledgements, this gives at-least-once delivery. | Telegraf reads telemetry with no loss after an outage. |
+| **Stream** | Stores the messages published to chosen subjects. | History for dashboards, and what the history service reads. |
+| **Consumer** | Reads a stream from a position, and remembers how far it read. With acknowledgements, this gives at-least-once delivery. | The history service reads telemetry and events with no loss after an outage. |
 | **KV bucket** | Keeps the latest value for each key. | The digital twin, and rule state. |
 
 The publisher does not change. A device publishes to a subject as usual, and a

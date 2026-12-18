@@ -90,9 +90,10 @@ Write consumers so that a second copy of a message does no harm.
 **In Stone-Age.io:**
 
 - Dashboards read history from streams to fill a chart when you open it.
-- Telegraf reads telemetry through a durable consumer. When the TSDB is down,
-  the consumer keeps its position, and Telegraf continues from that position
-  when it reconnects. See [Observability §3](../observability.md#3-data-flow-architecture).
+- The history service reads telemetry and events through durable consumers.
+  When a store is down, the service acknowledges nothing for it, and the
+  server delivers the messages again until the store is back. See
+  [Observability §3](../observability.md#3-data-flow-architecture).
 
 ---
 
@@ -198,4 +199,4 @@ cannot read them unless an export and an import share them
 - Who can manage streams and buckets: [NATS Security](./nats-security.md)
 - The twin in detail: [Architecture §4](../architecture.md#4-the-digital-twin-concept-live-state)
 - Buckets across a leaf link: [Leaf Nodes §6](../leaf-nodes.md#6-offline-autonomy-and-kv-bucket-sync)
-- Telemetry into a TSDB: [Observability](../observability.md)
+- Telemetry and events into long-term storage: [Observability](../observability.md)

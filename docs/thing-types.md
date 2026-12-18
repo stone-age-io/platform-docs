@@ -114,16 +114,21 @@ When `subject_prefix` is empty, consumers use `{thing_type_code}.{thing}`
 ([ADR 0003](./decisions/0003-human-friendly-codes-and-default-subject.md)):
 
 - **The type comes first**, so one JetStream stream can capture every Thing of
-  one kind (for example a `SENSOR` stream on `sensor.>`). The stream filter has
-  no leading wildcard, so you never write `*.sensor.>`, and streams do not
-  overlap by accident.
+  one kind (for example a `SENSOR` stream on `sensor.*.telemetry.>` and
+  `sensor.*.evt.>`). The stream filter has no leading wildcard, so you never
+  write `*.sensor.>`, and streams do not overlap by accident. Do not use
+  `sensor.>`: a stream that captures `cmd` answers each request with its own
+  ack, ahead of the device.
 - **There is no location.** Things move, and a subject built from the current
   location would move with them (see the constraints below). A Thing code is
   unique in its organization, and the organization is the NATS account, so the
   subject is unique without the location.
 
 To put the location in a type's subjects, set an explicit prefix, such as
-`freezer.{location}.{thing}` for equipment fixed to a building.
+`freezer.{location}` for equipment fixed to a building, and keep the channel
+as token 2 with suffixes such as `evt.{thing}.door`. Access control builds its
+subjects this way. A prefix of `freezer.{location}.{thing}` puts the Thing's
+code in token 2, so the history service skips every message of that type.
 
 ### Subject layout past the default is guidance
 
@@ -137,7 +142,7 @@ does.
 
 A suggested starting layout:
 
-> Token 0 is a **kind**: a Thing Type code, `agents`, or an application's namespace. Token 1 is the **code** of the thing or instance. The kind owns everything after that, usually built from operation suffixes.
+> Token 0 is a **kind**: a Thing Type code, `agents`, or an application's namespace. Token 1 is the **code** of the thing or instance. Token 2 is the **channel**: `evt`, `cmd`, `heartbeat` or `telemetry` ([Message Design §2](./concepts/message-design.md#2-identity-in-the-subject-facts-in-the-payload)). The kind owns everything after that, usually built from operation suffixes. An organization's history service reads the channel from token 2, so a subject with anything else there has no history ([Observability §4](./observability.md#4-what-is-kept-and-where)).
 
 An application can use a bare `{app-identifier}.…`, the same shape as a Thing
 Type, or put every application under one root such as `app.{app}.…`. The demo
@@ -256,17 +261,18 @@ Given:
 ```
 thing_type.code:            camera
 thing_type.subject_prefix:  (empty, so the default {thing_type_code}.{thing})
-operation.subject_suffix:   motion
+operation.subject_suffix:   evt.motion
 thing.code:                 CA-9KD-4PX
 ```
 
-The subject is `camera.CA-9KD-4PX.motion`. `camera.*.motion` gives every
-camera's motion events. `camera.>` gives every camera event and is the filter
-for a `CAMERA` JetStream stream.
+The subject is `camera.CA-9KD-4PX.evt.motion`. `camera.*.evt.motion` gives
+every camera's motion events. `camera.*.evt.>` gives every camera event and is
+a filter for a `CAMERA` JetStream stream.
 
-With a prefix of `camera.{location}.{thing}` and the location `warehouse-a`,
-the same camera resolves to `camera.warehouse-a.CA-9KD-4PX.motion`, and
-`camera.warehouse-a.*.motion` selects one site.
+With a prefix of `camera.{location}`, a suffix of `evt.{thing}.motion` and the
+location `warehouse-a`, the same camera resolves to
+`camera.warehouse-a.evt.CA-9KD-4PX.motion`, and `camera.warehouse-a.evt.>`
+selects one site's events.
 
 ---
 
@@ -324,7 +330,7 @@ description:       Generic liveness heartbeat.
 
 name:              status
 capability:        publish
-subject_suffix:    status
+subject_suffix:    evt.status
 description:       Online/offline + status message.
 ```
 
@@ -333,15 +339,15 @@ description:       Online/offline + status message.
 ```
 name:              motion
 capability:        publish
-subject_suffix:    motion
+subject_suffix:    evt.motion
 
 name:              snapshot_request
 capability:        request
-subject_suffix:    snapshot
+subject_suffix:    cmd.snapshot
 
 name:              snapshot_reply
 capability:        reply
-subject_suffix:    snapshot
+subject_suffix:    cmd.snapshot
 
 name:              ptz
 capability:        subscribe
@@ -355,9 +361,10 @@ Type that *asks for* them links `snapshot_request`.
 **Every operation resolves in the Thing's own subjects.** The capability is
 read from the device's side, and the subject comes from that Thing's prefix and
 code. So `snapshot_reply` on the camera resolves to
-`camera.CA-9KD-4PX.snapshot`, where the camera answers. `snapshot_request` on a
-gateway resolves to `gateway.GW-1.snapshot`, where the gateway sends a request and a
-service that subscribes to `gateway.*.snapshot` answers. The two do not meet.
+`camera.CA-9KD-4PX.cmd.snapshot`, where the camera answers. `snapshot_request`
+on a gateway resolves to `gateway.GW-1.cmd.snapshot`, where the gateway sends a
+request and a service that subscribes to `gateway.*.cmd.snapshot` answers. The
+two do not meet.
 
 A `request` operation therefore describes a Thing that asks a service for
 something on its own subject. To call *another* Thing, a client sends a request
@@ -383,9 +390,9 @@ The Thing was saved without a code, so it got `CA-9KD-4PX`. Its type is
 | Operation | Capability | Resolved Subject |
 |---|---|---|
 | `heartbeat` | publish | `camera.CA-9KD-4PX.heartbeat` |
-| `status` | publish | `camera.CA-9KD-4PX.status` |
-| `motion` | publish | `camera.CA-9KD-4PX.motion` |
-| `snapshot_reply` | reply | `camera.CA-9KD-4PX.snapshot` |
+| `status` | publish | `camera.CA-9KD-4PX.evt.status` |
+| `motion` | publish | `camera.CA-9KD-4PX.evt.motion` |
+| `snapshot_reply` | reply | `camera.CA-9KD-4PX.cmd.snapshot` |
 | `ptz` | subscribe | `camera.CA-9KD-4PX.cmd.ptz` |
 
 If you move this camera to another building, none of these subjects change.
@@ -435,7 +442,7 @@ bound:
 With no binding, the widget has free-text subject and payload inputs.
 
 The Publisher widget is the direct consumer of Thing Types. You do not need to
-type `camera.CA-9KD-4PX.motion` by hand.
+type `camera.CA-9KD-4PX.evt.motion` by hand.
 
 ---
 
@@ -455,7 +462,8 @@ These do not belong in a Thing Type or its operations:
 - **Ownership, cost center, environment tags:** put them in the Thing's
   metadata.
 - **Alert thresholds, notification routing:** use rules.
-- **Retention and TSDB export:** use the observability config.
+- **Retention and history:** use the stream's `max_age` and the history
+  stores' retention ([Observability](./observability.md)).
 - **Inheritance or composition of types:** types are flat. Share behavior
   through shared operations.
 

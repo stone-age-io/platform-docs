@@ -87,8 +87,8 @@ stop the Data Plane. Add every other component when you need it.
 | **Agent** | Edge telemetry, service checks, remote exec | `agent` | Devices or servers to manage |
 | **Rule engine** | Layer 1 event logic (router, gateway, scheduler) | `rule-router` | Automation, webhooks, scheduled publishes |
 | **Stream processor** | Layer 2 windowed or stateful computation | eKuiper, Benthos, custom Go/Rust | Window aggregations, stream joins, anomaly detection |
-| **Telegraf** | Layer 3 bridge into the TSDB | `telegraf` | Long-term storage |
-| **TSDB** | Long-term time-series storage | VictoriaMetrics, InfluxDB, etc. | Long-term storage |
+| **History service** | Layer 3: writes an organization's streams to its stores, one per organization | `history`, from the services repository | Long-term storage |
+| **History stores** | Numbers and events, one pair per organization | VictoriaMetrics, VictoriaLogs | Long-term storage |
 | **Dashboards** | Historical charts and alerts | Grafana, Perses | Historical analysis |
 
 ### Bootstrapping the NATS Server from the Control Plane
@@ -126,7 +126,7 @@ and [Getting Started](./getting-started.md).
   `serve --nats`, a restart is a short outage of the whole bus.
 - **Every runtime component is a NATS client.** Agents publish telemetry. The
   rule engine subscribes and publishes derived events. Stream processors read
-  and write NATS. Telegraf subscribes and writes to the TSDB.
+  and write NATS. The history service reads streams and writes to its stores.
 - **Components can share a host or be spread out.** A small deployment can run
   the Control Plane, NATS, a Nebula lighthouse and the rule engine on one host.
   A large one can run them centrally, with NATS leaf nodes and rule engines at
@@ -143,8 +143,8 @@ flowchart LR
         NATSC["NATS Cluster"]
         NEB["Nebula Lighthouse"]
         RR["rule-router"]
-        TG["Telegraf"]
-        TSDB[("TSDB")]
+        HS["History service"]
+        ST[("VictoriaMetrics<br/>VictoriaLogs")]
     end
     
     subgraph Edge["Customer Site A"]
@@ -162,8 +162,8 @@ flowchart LR
     CP -.->|"provisions<br/>at create-time"| NEB
     
     RR <-->|"subscribe/publish"| NATSC
-    TG -->|"subscribe"| NATSC
-    TG --> TSDB
+    HS -->|"consume"| NATSC
+    HS --> ST
     
     LEAF <-->|"outbound NATS"| NATSC
     LEAF2 <-->|"outbound NATS"| NATSC

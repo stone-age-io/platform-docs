@@ -4,7 +4,7 @@ nav_order: 40
 ---
 # ADR 0004: Long-Term Data Carries Codes; Location Comes From Inventory
 
-**Status:** Accepted — implemented, except the live TSDB check in step 5. See [As implemented](#as-implemented).
+**Status:** Accepted. Rule 4 is replaced by [ADR 0010](./0010-history-service.md), whose steps ran the TSDB check of step 5. See the amendments below and [As implemented](#as-implemented).
 **Date:** 2026-09-25
 
 > This ADR follows from [ADR 0003](./0003-human-friendly-codes-and-default-subject.md), which takes location out of the default subject. It decides where long-term trending gets a Thing's location from once the subject no longer carries it. The platform's dashboard widgets are for short-term views and interaction and aren't affected. This is about the Time-Series Database behind [Layer 3](../observability.md).
@@ -12,6 +12,8 @@ nav_order: 40
 > The pipeline below uses the tenant's existing tools: nats-auth-manager and rule-router from the `rule-router` repo, and Telegraf. It is written so the demo doubles as a worked example of all three.
 
 ---
+
+> **Amended 2026-12-18 again: the feed is gone, and the join reads the inventory over a window** ([ADR 0010, Step 6 results](./0010-history-service.md#step-6-results)). The demo's feed (`demo/inventory`) and its Telegraf configs were removed when the history service shipped. The rule 5 query reads `default_rollup(stone_thing_info[2m] @ now())`. At a chart step shorter than the scrape interval, `stone_thing_info @ now()` finds no inventory, and `default_rollup` still counts a moved Thing once.
 
 > **Amended 2026-12-18: the join ran on VictoriaMetrics** ([ADR 0010, Step 1 results](./0010-history-service.md#step-1-results)). Two statements here were wrong. MetricsQL does not refuse the join after a move: it counts the moved Thing in both locations, with no error, while both info series answer. And `@ end()` does not always read the current inventory: with the response cache on, VictoriaMetrics rounds the end of a range down to a whole step. Use `@ now()` in the rule 5 query.
 
@@ -262,7 +264,7 @@ Shipped in the platform as `hooks/location_path.go`, `migrations/schema_update_l
 
 **Locations with no code.** Codes are never blank after ADR 0003, but older records can be. A code-less Location uses its record id as its segment, so two code-less siblings can't share a path and be rewritten together. The migration fills every path. A parent chain that loops, which the UI never offered but nothing below it prevented, is left without a path and named in the log. Nothing is guessed. The fix is to make one member a root and save the rest top-down.
 
-**The demo tags `thing` only, from the third token.** ADR 0003 kept `{location}` in the demo's fixed-equipment prefixes (`telemetry.{location}.{thing}`), and the demo's apps keep `app.{kind}.{thing}`. In every demo shape the Thing's code is the third token, so one parser reads it. That replaces the two blocks, and `location` and `app_kind` go with them. Token 0 there is a family (`telemetry`, `asset`), not a type, so there is no `kind` tag: `thing_type` comes from the join. On the platform default, `{thing_type_code}.{thing}`, the code is the second token. [Observability](../observability.md#4-example-telegraf-configuration) shows that pattern.
+**The demo tags `thing` only, from the third token.** ADR 0003 kept `{location}` in the demo's fixed-equipment prefixes (`telemetry.{location}.{thing}`), and the demo's apps keep `app.{kind}.{thing}`. In every demo shape the Thing's code is the third token, so one parser reads it. That replaces the two blocks, and `location` and `app_kind` go with them. Token 0 there is a family (`telemetry`, `asset`), not a type, so there is no `kind` tag: `thing_type` comes from the join. On the platform default, `{thing_type_code}.{thing}`, the code is the second token. [Observability](../observability.md) showed that pattern until ADR 0010 replaced Telegraf.
 
 **The feed is its own rule-router, in `demo/inventory`.** It needs KV and a PocketBase URL, and the telemetry rules need neither. With one process, anyone running only the telemetry demo would have had to set up nats-auth-manager first. The demo's rule-router config is where two defaults needed changing: `features.router: true`, because the fan-out and the guards are core-NATS triggers, and `forEach.maxIterations: 1000` (see [Limits](#limits-to-know)).
 

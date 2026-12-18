@@ -149,7 +149,7 @@ the versions the platform is built on.
 
 ## 4. Known gaps before 1.0
 
-Two. Neither changes a surface on this page, but each can surprise a
+One. It does not change a surface on this page, but it can surprise a
 deployment:
 
 - **Nothing checks a NATS role's JWT size.** nats-server refuses a connect
@@ -159,11 +159,14 @@ deployment:
   grants they need, or raise `max_control_line` in `nats.conf` and reload it
   ([Operations §2.2](./operations.md#22-reloading-natsconf)). See
   [ADR 0009, As implemented](./decisions/0009-thing-credentials-in-kit.md#as-implemented).
-- **The time-series half of the long-term data pipeline has not been run.**
-  The inventory half has. The Telegraf and VictoriaMetrics half, with its
-  series names and queries, is written from their documentation
-  ([Observability §5](./observability.md#5-where-things-are-joining-against-the-inventory),
-  [ADR 0004, As implemented](./decisions/0004-long-term-data-and-location-path.md#as-implemented)).
+
+The gap listed here until 2026-12-18 is resolved:
+
+- **The time-series half of the long-term data pipeline** has run. The history
+  service replaced Telegraf, and the join of
+  [Observability §5](./observability.md#5-where-things-are-joining-against-the-inventory)
+  ran on VictoriaMetrics and in Grafana
+  ([ADR 0010, Step 6 results](./decisions/0010-history-service.md#step-6-results)).
 
 The three gaps listed here until 2026-11-22 are resolved:
 

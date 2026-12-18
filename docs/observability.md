@@ -9,8 +9,11 @@ past, such as "what happened last Tuesday" or "how has this changed over the
 last month". Layers 0 to 2 handle the present. See
 [Platform Layers](./platform-layers.md).
 
-Stone-Age.io does not bundle a time-series database. You bring your own, and it
-reads your telemetry from NATS.
+Stone-Age.io does not bundle the databases. Each organization runs its own: a
+[history service](./vendor/services/docs/history.md) that reads the
+organization's streams, one VictoriaMetrics for numbers, and one VictoriaLogs
+for events. Why it works this way is in
+[ADR 0010](./decisions/0010-history-service.md).
 
 ---
 
@@ -18,182 +21,149 @@ reads your telemetry from NATS.
 
 - **Layers 0 to 2 (live path)** handle **present state** and reactions: "what
   is happening now, and what should I do about it?"
-- **Layer 3 (your choice)** handles **history and trends**: "what happened last
-  Tuesday, and how has it changed?"
+- **Layer 3 (your databases)** handles **history and trends**: "what happened
+  last Tuesday, and how has it changed?"
 
-All layers talk through NATS subjects, so Layer 3 **only reads**. You can stop,
-maintain or replace it, and Layers 0 to 2 keep running.
+Layer 3 **only reads** the bus. The history service reads streams and answers
+queries, and it publishes nothing else. You can stop, maintain or replace it,
+and Layers 0 to 2 keep running.
 
-> **This page is about your telemetry, not the platform's own health.** The binaries report their own health on `GET /api/ready` and `GET /metrics`, with no NATS connection. `/metrics` is open by default, with an optional `metrics.token`. The same Prometheus-compatible stack below can scrape them. See [Health & Metrics](./health-metrics.md).
+> **This page is about your telemetry and events, not the platform's own health.** The binaries report their own health on `GET /api/ready` and `GET /metrics`, with no NATS connection. `/metrics` is open by default, with an optional `metrics.token`. A VictoriaMetrics can scrape them: on a platform that several organizations share, the operator's own, not an organization's. See [Health & Metrics](./health-metrics.md).
 
-> **Administrative history is not here.** Who changed what in the platform is in the Control Plane's audit log and activity feed, not your TSDB ([Authorization §5](./authorization.md#5-two-histories-the-audit-log-and-the-activity-feed)).
+> **Administrative history is not here.** Who changed what in the platform is in the Control Plane's audit log and activity feed, not your databases ([Authorization §5](./authorization.md#5-two-histories-the-audit-log-and-the-activity-feed)).
 
 ---
 
 ## 2. The Suggested Stack
 
-If you have no observability stack yet, we suggest these tools. Each is its own
-binary. Deploy them beside your NATS cluster, and they connect as NATS clients.
+One set for each organization, because each organization is its own NATS
+account:
 
-### A. Telegraf
+| Part | What it does |
+|---|---|
+| **Streams** | Hold the organization's `telemetry` and `evt` messages. What no stream holds has no history. |
+| **The history service** | Reads the streams and the twin bucket, writes each message to the store that its channel picks (§4), answers queries over NATS (§7), and serves the inventory (§5). It is a Thing of the organization. |
+| **VictoriaMetrics** | Numbers: readings and numeric twin values. Keep 13 months, so that you can compare a year with the year before. |
+| **VictoriaLogs** | Events, and twin values that are not numbers. Keep 90 days: the applications that publish events keep their own records. |
+| **Grafana or Perses** | Charts and searches over both stores. The console's dashboards are for live operation. |
 
-**Telegraf** is a small agent that collects and reports metrics. Here it moves
-data from NATS into your database.
+- **To set up** the service, its Thing and its permissions, see
+  [History §2](./vendor/services/docs/history.md#2-run-it).
+- **A working example** is in the platform repository's `demo/history`:
+  Northwind's stream, both stores, the service, and a Grafana with two
+  dashboards.
+- **To remove an organization's history,** stop its stores and delete their
+  two data folders.
 
-- **NATS consumer:** Telegraf subscribes to your NATS subjects (for example
-  `telemetry.>`) as a normal NATS client, with a `.creds` file. Each
-  organization's account is one tenant, so run one Telegraf process per
-  organization.
-- **Parsing:** it converts JSON payloads into metrics.
-- **Output:** it writes the metrics to your storage.
-
-### B. VictoriaMetrics
-
-**VictoriaMetrics** is a time-series database compatible with the Prometheus
-API.
-
-- **Simple to run:** one binary, on modest hardware.
-- **Retention:** keeps months or years of history.
-- **vmalert:** runs recording and alerting rules on history, for example
-  *"alert if the 24-hour average temperature is 10% above last week's"*.
-
-### C. Perses.dev
-
-The console's dashboards are for live operation. **Perses** (or Grafana) is for
-historical analysis.
-
-- **Open standard:** Perses is an open-standard dashboard engine.
-- **Analysis:** build long-term trend reports, heatmaps and comparison charts
-  from VictoriaMetrics.
+Telegraf can still read telemetry from NATS for anyone who prefers it. It
+keeps numbers, not events.
 
 ---
 
 ## 3. Data Flow Architecture
 
-1. **Agent or device:** collects local metrics (CPU, temperature and so on) and
-   publishes to NATS.
-2. **NATS cluster:** sends the data to live widgets, and into a JetStream stream
-   if one covers the subject.
-3. **Telegraf:** subscribes to the subjects and parses each message into
-   metrics.
-4. **VictoriaMetrics:** receives the data from Telegraf as InfluxDB line
-   protocol.
-5. **Perses or Grafana:** queries VictoriaMetrics for historical graphs.
+1. **A Thing or an application** publishes on `{kind}.{code}.{channel}.…`, or
+   writes a value in the twin bucket.
+2. **NATS** sends the message to live widgets and rules, and into a stream if
+   one covers the subject.
+3. **The history service** reads the stream with a durable consumer and writes
+   each message to VictoriaMetrics or VictoriaLogs. It acknowledges a message
+   when the store has accepted it.
+4. **Grafana or Perses** queries the stores. A script, a rule or a wall screen
+   can ask the service over NATS instead (§7).
 
 **What happens in an outage:**
 
-- **The TSDB goes down.** Telegraf keeps collecting and holds a limited buffer
-  in memory (`metric_buffer_limit`), which it writes when the database returns.
-  Past that limit it drops the oldest metrics, so a long outage leaves a gap.
-- **Telegraf goes down.** A plain subscription, like the example below, misses
-  everything published while it was down, because core NATS stores nothing for
-  an absent subscriber. For history with no gaps, put a JetStream stream over
-  those subjects and read from the stream, so the stream's retention covers the
-  outage. Telegraf's `nats_consumer` plugin has JetStream options for this.
-  Check its documentation for your version before you rely on them.
-- **In both cases, the live path (dashboards, alerts, Layer 1 rules) is not
+- **A store goes down.** The service acknowledges nothing for that store, the
+  server delivers the messages again later, and the stream holds the rest. A
+  stream's `max_age` is how long a store can be down before the history has a
+  gap, so make it a week or more.
+- **The service goes down.** Its durable consumers keep their place, and it
+  continues from there when it comes back.
+- **A batch can be written twice** after a crash. VictoriaMetrics keeps one
+  copy when it runs with `-dedup.minScrapeInterval=1ms`. A query that counts
+  events drops the repeats by `msg_id` (§6).
+- **In every case, the live path (dashboards, alerts, Layer 1 rules) is not
   affected.**
 
 ```mermaid
 flowchart LR
-    Source["<b>Edge Device</b>"] 
-    
+    Source["<b>Edge Device</b>"]
+    PB["<b>Control Plane</b><br/>Inventory"]
+
     subgraph Platform ["Layers 0-2 (Live Path)"]
         Bus{"<b>NATS JetStream</b>"}
         UI["<b>Console UI</b><br/>Live Widgets"]
         KV[("<b>NATS KV</b><br/>Digital Twin")]
     end
 
-    subgraph BYO ["Layer 3 — BYO Observability"]
-        Telegraf["<b>Telegraf</b><br/>Consumer"]
-        TSDB[("<b>VictoriaMetrics</b><br/>History")]
+    subgraph BYO ["Layer 3 — Each Organization's History"]
+        History["<b>History service</b>"]
+        VM[("<b>VictoriaMetrics</b><br/>Numbers")]
+        VL[("<b>VictoriaLogs</b><br/>Events")]
         Grafana["<b>Grafana/Perses</b><br/>Analysis"]
     end
 
     %% Flow
     Source --> Bus
-    
+
     %% Hot Path
     Bus --> UI
     Bus --> KV
-    
+
     %% Cold Path
-    Bus --> Telegraf
-    Telegraf --> TSDB
-    TSDB --> Grafana
+    Bus --> History
+    History --> VM
+    History --> VL
+    VM --> Grafana
+    VL --> Grafana
+    PB -.->|"inventory"| History
 
     class Bus,UI,KV platform;
-    class Telegraf,TSDB,Grafana byo;
-    
+    class History,VM,VL,Grafana byo;
+
     %% Hot Path Styling (Red)
     linkStyle 1 stroke:#ef4444,stroke-width:2px;
     linkStyle 2 stroke:#ef4444,stroke-width:2px;
-    
+
     %% Cold Path Styling (Blue)
     linkStyle 3 stroke:#3b82f6,stroke-width:2px;
     linkStyle 4 stroke:#3b82f6,stroke-width:2px;
     linkStyle 5 stroke:#3b82f6,stroke-width:2px;
+    linkStyle 6 stroke:#3b82f6,stroke-width:2px;
+    linkStyle 7 stroke:#3b82f6,stroke-width:2px;
 ```
 
 ---
 
-## 4. Example Telegraf Configuration
+## 4. What Is Kept, and Where
 
-Configure Telegraf with a NATS input and a VictoriaMetrics output:
+The channel in the subject picks the store
+([Message Design §2](./concepts/message-design.md#2-identity-in-the-subject-facts-in-the-payload)):
 
-```toml
-## One Telegraf process serves one organization. This tag puts the
-## organization's code on every series, and the join in §5 uses it.
-[global_tags]
-  org = "acme"
+| Message | Store | Kept as |
+|---|---|---|
+| `{kind}.{code}.telemetry.…` | VictoriaMetrics | `thing_<field>{org, kind, thing}` for each top-level number or boolean in the payload |
+| `{kind}.{code}.evt.…` | VictoriaLogs | The payload, plus `kind`, `code`, `org`, `subject` and `msg_id` |
+| A twin value, `$KV.twin.thing.{code}.{prop}` or `$KV.twin.location.{code}.{prop}` | VictoriaMetrics if it is a number or a boolean, VictoriaLogs if not | `twin_<prop>{org, thing}` (or `location`), or a record for each change |
+| `heartbeat` and `cmd` | Nothing | |
 
-[[inputs.nats_consumer]]
-  ## NATS Servers to connect to
-  servers = ["nats://nats.acme.io:4222"]
+- **Token 2 must be the channel.** The service reads the kind from token 0,
+  the code from token 1 and the channel from token 2, and it skips a message
+  with anything else there. A Thing Type on the default prefix has this shape
+  when its operation suffixes start with a channel, such as `evt.motion`
+  ([Thing Types §3](./thing-types.md#3-subject-templates-and-resolution)).
+- **Text in telemetry is not kept.** A text field never becomes a label,
+  because nothing bounds it. Put a text fact in an event or in the twin.
+- **A stream must never hold `cmd`.** It would answer each request with its own
+  ack, ahead of the device. Give each kind two filters, `{kind}.*.telemetry.>`
+  and `{kind}.*.evt.>`, not `{kind}.>`.
+- **An event never holds a secret, and it names a person only by a code or an
+  id** ([Message Design §4](./concepts/message-design.md#leave-out-what-readers-must-not-see)).
+  The producer leaves the field out. The service's `DROP_FIELDS` removes named
+  fields before it writes, as a backstop. Its default is `cred`.
 
-  ## The server runs in operator mode, so Telegraf needs a credential.
-  ## Create a NATS user for it in the organization and download its .creds.
-  ## It only subscribes, so give it a role with no publish rights.
-  credentials = "/etc/telegraf/acme-telegraf.creds"
-
-  ## Subjects to consume. One input is one NATS connection, and connections
-  ## count against the organization's account limit, so list every reading
-  ## subject here rather than adding a second input.
-  subjects = ["temp-probe.*.temperature", "temp-probe.*.battery"]
-
-  ## Only matters if you run more than one Telegraf against this account:
-  ## instances sharing a queue group split the load instead of duplicating it.
-  ## It does not make the subscription durable.
-  queue_group = "telegraf-acme"
-
-  ## Data format to expect from your Things/Agents
-  data_format = "json"
-
-## The Thing's code, out of the subject. On the default layout,
-## {thing_type_code}.{thing}.{operation}, it is the second token.
-[[processors.regex]]
-  [[processors.regex.tags]]
-    key = "subject"
-    pattern = '^[^.]+\.(?P<thing>[^.]+)\.'
-
-[[outputs.http]]
-  ## VictoriaMetrics accepts InfluxDB line protocol and turns
-  ## `measurement,tags field=value` into `measurement_field{tags}`.
-  url = "http://victoria-metrics:8428/influx/write"
-  data_format = "influx"
-  tagexclude = ["subject"]
-```
-
-Use `outputs.http`, not `outputs.influxdb`. The InfluxDB output adds a `db=`
-parameter to every write, and VictoriaMetrics turns it into a constant `db`
-label on every series. The platform repository has a full working example in
-`demo/telegraf/`.
-
-**Readings have a `thing` tag and no location.** A code never changes, but a
-location can. A `location` tag written at ingestion would never change, so a
-moved Thing's history would stay at the old site, and a location fix would not
-reach stored readings. Instead, location comes from the inventory at query time
-(next section).
+The details are in [History §3](./vendor/services/docs/history.md#3-what-is-stored).
 
 ---
 
@@ -201,48 +171,29 @@ reach stored readings. Instead, location comes from the inventory at query time
 
 Long-term charts need a legend such as "Dock 3 camera", not `CA-9KD-4PX`, and
 they need to group by site. That data is in the platform, not in the reading.
-[ADR 0004](decisions/0004-long-term-data-and-location-path.md) puts it into the
-TSDB as two **info series**: one series per record, value `1`, with the
-record's details as labels.
+A reading carries only codes, which never change
+([ADR 0004](decisions/0004-long-term-data-and-location-path.md)). The history
+service puts the inventory into VictoriaMetrics as two **info series**: one
+series per record, value `1`, with the record's details as labels.
 
 | Series | Labels |
 |---|---|
-| `stone_thing_info` | `thing`, `name`, `thing_type`, `location`, `location_path` |
-| `stone_location_info` | `location`, `name`, `location_type`, `location_path` |
+| `stone_thing_info` | `org`, `thing`, `name`, `thing_type`, `location`, `location_path` |
+| `stone_location_info` | `org`, `location`, `name`, `location_type`, `location_path` |
 
 `location_path` is the Location's [path](platform-ui-entities.md#2-locations):
 its code and each ancestor's, from the root down, such as `/KC/BD-3/RM-204/`.
 
-::: note What has been run
-The inventory half of this pipeline has been run. The join below has been run on
-VictoriaMetrics, against an inventory that VictoriaMetrics scraped
-([ADR 0010, Step 1 results](./decisions/0010-history-service.md#step-1-results)).
-Telegraf has not been run, so the series names it produces are still from its
-documentation.
-:::
+**How they get there.** Each minute the service reads
+[`GET /api/me/inventory`](./api-reference.md#get-apimeinventory) as its own
+Thing, which an owner or admin has marked **Can read the inventory**. It serves
+the answer at `GET /inventory`, and VictoriaMetrics scrapes it.
 
-### The pipeline
-
-It runs inside the tenant's own account, with tools the tenant already runs. It
-needs no platform route and no new kind of credential:
-
-```
-nats-auth-manager ──► KV tokens.pocketbase           signs in as a viewer, keeps the token fresh
-rule-router, every minute:
-    GET the standard list API ──► inventory.things, inventory.locations
-rule-router, on each: forEach item, merge {"info": 1}
-    ──► inventory.thing.<code>, inventory.location.<code>
-Telegraf ──► VictoriaMetrics                           stone_thing_info, stone_location_info
-```
-
-- **One viewer service login per organization.** Every list rule scopes by the
-  current organization, so the poll needs no filter. The token can read the
-  inventory and change nothing.
-- **The whole inventory goes out every minute.** Nothing keeps state. The next
-  poll covers a missed one, and a moved Thing shows its new location within a
-  minute.
-- **The platform repository has a working copy** in `demo/inventory/`, with its
-  own README.
+- **Scrape exactly one history instance.** Two targets that serve the same
+  inventory give each Thing two info series, and every join then fails with a
+  duplicate-series error.
+- **A move takes up to two minutes to show:** up to a minute for the service to
+  read it, and up to a minute for the scrape.
 
 ### The join
 
@@ -250,64 +201,109 @@ Telegraf ──► VictoriaMetrics                           stone_thing_info, s
 avg by (location) (
   thing_celsius
     * on(org, thing) group_left(name, location, location_path)
-      (stone_thing_info @ now())
+      default_rollup(stone_thing_info[2m] @ now())
 )
 ```
 
-Join on `(org, thing)`, because a code is unique only in its organization. The
-`org` label comes from `[global_tags]` in each organization's Telegraf config
-(§4).
-`@ now()` reads the inventory as it is now, and applies it to every reading in
-the range:
-
-- **Moving a Thing loses no readings.** Only the place they are attributed to
-  follows the Thing.
-- **Corrections apply to the past.** Fix a wrong location, and every past
+- **Join on `(org, thing)`,** because a code is unique only in its
+  organization.
+- **`@ now()` reads the inventory as it is now,** and applies it to every
+  reading in the range. Moving a Thing loses no readings: only the place they
+  are attributed to follows the Thing. Fix a wrong location, and every past
   reading gets the right one.
-- **For a few minutes after a move, the Thing counts in both places.** The
-  pushed info series has no staleness marker, so the old one still answers
-  until it ages out, and MetricsQL joins the reading to both.
-  [ADR 0010](./decisions/0010-history-service.md) replaces this pipeline with a
-  scraped one, which does not have this problem.
+- **Keep the window,** at least twice the scrape interval. Without it, a chart
+  looks back one step from now, and at a step shorter than the scrape interval
+  it finds no inventory and draws nothing.
+- **Use `default_rollup`, not `last_over_time`.** When a Thing moves, the
+  scrape ends its old series with a staleness marker. `default_rollup` stops
+  there, so the Thing counts once. `last_over_time` counts it in both places
+  until the window has passed.
+- **`now()` is MetricsQL,** so the query needs VictoriaMetrics. Do not use
+  `@ end()`: with the response cache on, VictoriaMetrics rounds the end of a
+  range down to a whole step, so `@ end()` can read an older inventory.
 
-`now()` is MetricsQL, so the query needs VictoriaMetrics. Do not use `@ end()`:
-with the response cache on, VictoriaMetrics rounds the end of a range down to a
-whole step, so `@ end()` can read an older inventory.
-
-The default does not answer "where was it on Tuesday". If a Thing's past
-location matters, as for a trailer, it should report its location in its own
-payload, as data in the reading.
+The join does not answer "where was it on Tuesday". If a Thing's past location
+matters, as for a trailer, the Thing should report its location in its own
+payload.
 
 | Want | How |
 |---|---|
-| Everything under one place | `stone_thing_info{location_path=~".*/KC/.*"}` in the join. PromQL regexes match the whole value, so put `.*` at each end. |
+| Everything under one place | `default_rollup(stone_thing_info{location_path=~".*/KC/.*"}[2m] @ now())` in the join. PromQL regexes match the whole value, so put `.*` at each end. |
 | One line per location inside it | The same, inside `avg by (location)`. |
 | Buildings side by side | A variable from `label_values(stone_location_info{location_type="building"}, location)` and a repeated panel, each filtering by path. |
 
-### Limits to know
-
-- **A move takes up to a minute to show**, the poll interval.
-- **For a few minutes after a move, a panel whose range ends now can fail** with
-  a duplicate-series error. Until the old info series goes stale, two series
-  match the Thing. The error clears by itself.
-- **One poll returns at most 1000 records** (PocketBase's page limit). The demo's
-  guard rule publishes on `inventory.truncated` when an organization has more.
-  Beyond that, the feed needs paging.
-- **The token bucket holds a live PocketBase token.** Anything in the account
-  that can read KV can use it, so the login must be a viewer. A subject deny
-  does not fully stop a role that has `$JS.API.>`, because that role can source
-  the bucket into its own stream.
+**While the scrape fails** for longer than the window, location panels are
+empty. The readings are not affected, and the panels come back at the next
+good scrape. Alert on the scrape's `up` series.
 
 ---
 
-## 6. Alerts From Historical Analysis
+## 6. Events by Location
+
+VictoriaLogs cannot join. An event carries `kind` and `code`, and its code is a
+Thing's or a location's: access control's events carry the site's code. So
+filter in two steps:
+
+1. **List the codes under the place,** from the info series in
+   VictoriaMetrics, with the same window:
+   `default_rollup(stone_thing_info{location_path=~".*/KC/.*"}[2m] @ now())`
+   for Things, and the same on `stone_location_info` for locations.
+2. **Filter the events by them:** `code:in(...)` in LogsQL.
+
+In Grafana, the two lists are hidden query variables, and the events query is
+`code:in($things) or code:in($locations)`. The platform repository's
+`demo/history` has the dashboard.
+
+**Count each event once.** A redelivered event is stored twice, with the same
+`msg_id` and time. Count with `count_uniq(msg_id, _time)`. A twin record has
+no `msg_id`, and its time tells it apart.
+
+---
+
+## 7. Who Can Read History
+
+**Over NATS.** The service answers on three subjects, with the store's own
+answer, unchanged:
+
+| Subject | Request |
+|---|---|
+| `history.cmd.metrics.query` | The Prometheus `query` parameters, as JSON |
+| `history.cmd.metrics.query_range` | The Prometheus `query_range` parameters |
+| `history.cmd.events.query` | The LogsQL `query`, `start`, `end` and `limit` |
+
+```bash
+nats req history.cmd.metrics.query '{"query": "thing_celsius{thing=\"TP-001\"}"}'
+```
+
+The limits and errors are in [History §4](./vendor/services/docs/history.md#4-endpoints).
+The NATS role of the login decides who may ask, in two halves:
+
+| Permission | What it reads | Give it to |
+|---|---|---|
+| Publish on `history.cmd.metrics.>` | Numbers about things | Anything that draws a chart, such as wall screens and viewers |
+| Publish on `history.cmd.events.>` | Events, which often say who did what | Roles that you trust with that |
+
+The service checks nothing itself, and it cannot tell who asked.
+
+**In Grafana.** Grafana reads the stores over HTTP, so no NATS role limits it.
+Grafana's own users decide who sees a panel, and the network decides who
+reaches a store. Grafana's open-source edition gives a data source to a whole
+Grafana organization, not to some of its users. So put the VictoriaMetrics
+data source where every viewer can use it, and the VictoriaLogs data source in
+a second Grafana organization, or a second Grafana, for the people you would
+give `history.cmd.events.>`. If the stores run without a login, as in the
+demo, keep them where only Grafana and the history service can reach them.
+
+---
+
+## 8. Alerts From Historical Analysis
 
 Historical alerts (from vmalert or Grafana alerting) can publish back into
 NATS, usually by POSTing to the rule engine's gateway. Layer 1 rules then route
 them like any other event.
 
-1. Events go from devices (Layer 0) through Layer 1 rules and Layer 2 stream
-   processors to Telegraf and VictoriaMetrics (Layer 3).
+1. Events go from devices (Layer 0) through streams and the history service to
+   VictoriaMetrics and VictoriaLogs (Layer 3).
 2. vmalert or Grafana evaluates alert rules on the history.
 3. The alert is POSTed to the rule engine's gateway.
 4. A Layer 1 rule turns the webhook into a NATS event on a known subject.
@@ -319,9 +315,12 @@ system.
 
 ---
 
-## 7. Where to Go Next
+## 9. Where to Go Next
 
+- How to run the history service, what it stores and its endpoints:
+  [History](./vendor/services/docs/history.md)
+- Why history works this way: [ADR 0010](./decisions/0010-history-service.md)
 - The layer model: [Platform Layers](./platform-layers.md)
 - Layer 1 alert patterns: [Automation](./automation.md)
-- The platform's own readiness checks and metrics, a second `scrape_config` on
-  the same stack: [Health & Metrics](./health-metrics.md)
+- The platform's own readiness checks and metrics:
+  [Health & Metrics](./health-metrics.md)
