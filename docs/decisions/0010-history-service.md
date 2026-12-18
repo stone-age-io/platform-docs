@@ -4,7 +4,7 @@ nav_order: 100
 ---
 # ADR 0010: One History Service per Organization
 
-**Status:** Accepted, 2026-12-17. Not implemented. Step 1 of the [implementation order](#implementation-order), the check on VictoriaMetrics, ran on 2026-12-18 and changed rules 1, 3 and 4. See [Step 1 results](#step-1-results). Step 2, the platform route, is in the platform's Unreleased changes (2026-12-18) and changed rule 5: a suspended organization gets an answer, and a path is served as stored. Step 3, the service, is built in `stone-age-io/services` (2026-12-18) and changed no rule. [Step 3 notes](#step-3-notes) lists what it settled that the rules leave open.
+**Status:** Accepted, 2026-12-17. Not implemented. Step 1 of the [implementation order](#implementation-order), the check on VictoriaMetrics, ran on 2026-12-18 and changed rules 1, 3 and 4. See [Step 1 results](#step-1-results). Step 2, the platform route, is in the platform's Unreleased changes (2026-12-18) and changed rule 5: a suspended organization gets an answer, and a path is served as stored. Step 3, the service, is built in `stone-age-io/services` (2026-12-18) and changed no rule. [Step 3 notes](#step-3-notes) lists what it settled that the rules leave open. Step 4, the demo, is in the platform's Unreleased changes (2026-12-18) and changed no rule. [Step 4 notes](#step-4-notes) lists what it settled.
 **Date:** 2026-12-17
 
 > This ADR is ecosystem-scoped, like [ADR 0008](./0008-application-namespace.md). It decides how each organization keeps its telemetry and events for months, how the console and Grafana read them, and how stored data gets its place and name from the inventory. It adds one platform route, one service in [`stone-age-io/services`](https://github.com/stone-age-io/services), and rules for what an event may hold.
@@ -224,7 +224,7 @@ The producer enforces this by leaving the field out, as [Message Design](../conc
 1. **Check the join on VictoriaMetrics.** Done on 2026-12-18. See [Step 1 results](#step-1-results).
 2. **The platform.** `reads_inventory` and its rule, the route, Go tests, and a section in `scripts/test-authz.sh`. Update the CHANGELOG and Stability in the same change.
 3. **The service.** The writers, the routing, the drop list, `/inventory`, the query endpoints and health, with tests against a real `nats-server`, VictoriaMetrics and VictoriaLogs. A contract template with the `history` Thing Type and its NATS role, as the watchdog has. Built on 2026-12-18. See [Step 3 notes](#step-3-notes).
-4. **The demo.** Subjects that start with a channel, one VictoriaMetrics, one VictoriaLogs and one history service for Northwind, and the old feed and Telegraf configs removed.
+4. **The demo.** Subjects that start with a channel, one VictoriaMetrics, one VictoriaLogs and one history service for Northwind, and the old feed and Telegraf configs removed. Built on 2026-12-18. See [Step 4 notes](#step-4-notes).
 5. **The applications.** The field changes above, each in its own repository.
 6. **The console.** History on charts through `history.cmd.metrics.query_range`, and an events table through `history.cmd.events.query`, both filtered by location path through PocketBase.
 7. **The docs** in [What this changes](#what-this-changes).
@@ -268,6 +268,22 @@ Built on 2026-12-18 and tested against an embedded `nats-server`, VictoriaMetric
 | Fresh points | A plain instant query does not see a point newer than VictoriaMetrics' `-search.latencyOffset`, 30 seconds by default. A query `@ now()` does, so rule 1's join is not affected. |
 
 **Not covered:** write volume, VictoriaMetrics cluster, and Grafana itself.
+
+## Step 4 notes
+
+Built on 2026-12-18 in the platform's `internal/demoseed`, `demo/rules`, `demo/dashboards` and `demo/history`. The whole chain ran on a fresh seed: the Northwind rules, the stream, VictoriaMetrics v1.151.0 scraping `/inventory`, VictoriaLogs v1.56.0 and the service. Readings, the location join of rule 1, twin values and events all came back through `history.cmd.*`.
+
+| Point | As built |
+|---|---|
+| Prefixes | Every seeded Thing Type that no application owns has the platform default, `{thing_type_code}.{thing}`. Access control (`acc.{location}`) and the kiosk (`kiosk.{thing}`) keep their applications' prefixes. No demo subject carries a location. The join supplies it. |
+| Channels | Each operation's suffix starts with a channel. A reading is `telemetry`; a door, a shipment, a cycle, an alarm and a dispatch are `evt`. A setpoint, a mode, a curtailment ceiling, diagnostics, the two requests and the dock display's render are `cmd`. The three echoes of an instruction in force are events: `evt.setpoint`, `evt.mode` and `evt.curtail`. |
+| Roles | The seeded `device`, `gateway` and `application` roles name kinds (`temp-probe.>`), not subject roots. `application` sends commands on `*.*.cmd.>`. The `gateway` role carries every device kind, because the hub forwards to a leaf only what the uplink may subscribe to. |
+| Stream | One, `COLDCHAIN`, with two filters per kind: `{kind}.*.telemetry.>` and `{kind}.*.evt.>`. A filter such as `temp-probe.>` also captures `cmd`, and a stream that captures a request answers it with its own ack, ahead of the responder. |
+| Publishing | The rules publish core, with a UUIDv7 `Nats-Msg-Id` and a UTC `ts` (`{@timestamp()}`: rule-router's `{@timestamp.iso}` carries the local offset). A stream stores a core publish all the same. |
+| History Thing | Made with the services contract and `stone thing provision`, not by the seed, so the contract has one copy. An owner ticks **Can read the inventory** in the console. |
+| Volume | The Northwind rules put about 55 messages a minute in the stream, about 80 MB over seven days. |
+
+**Not covered:** Ironbridge and Galewind, which have no history in the demo, and the access-control and kiosk subjects, which are step 5.
 
 ---
 
