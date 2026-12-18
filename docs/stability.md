@@ -42,8 +42,9 @@ a record or a payload is an addition, not a break.
 
 | Surface | What is stable | Reference |
 | :--- | :--- | :--- |
-| The eleven platform routes | The path, the method, who can call it, the request fields and the response fields | [API Reference §1](./api-reference.md#1-the-whole-surface) |
+| The twelve platform routes | The path, the method, who can call it, the request fields and the response fields | [API Reference §1](./api-reference.md#1-the-whole-surface) |
 | `GET /api/me/leaf-config` | The eleven field names. The Agent reads them by name. | [Leaf Nodes §3](./leaf-nodes.md#3-get-apimeleaf-config) |
+| `GET /api/me/inventory` | The field names, that an empty optional field is left out, and `403` for a Thing without `reads_inventory`. The history service reads the fields by name. | [API Reference §3](./api-reference.md#get-apimeinventory) |
 | `POST /api/me/keys` | The body fields `nats_public_key` and `nebula_public_key`, the `enrolled` response, `200` for the key already enrolled and `409` for a different one. The Agent sends the fields by name and acts on the status. | [API Reference §3](./api-reference.md#post-apimekeys) |
 | `GET /api/ready` | The response fields, the four states, the check names, and `503` only on `fail` | [Health & Metrics §2](./health-metrics.md#2-get-apiready) |
 | `GET /metrics` | The metric names, types and labels | [Health & Metrics §3](./health-metrics.md#3-get-metrics) |

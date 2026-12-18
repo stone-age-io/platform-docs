@@ -4,7 +4,7 @@ nav_order: 100
 ---
 # ADR 0010: One History Service per Organization
 
-**Status:** Accepted, 2026-12-17. Not implemented. Step 1 of the [implementation order](#implementation-order), the check on VictoriaMetrics, ran on 2026-12-18 and changed rules 1, 3 and 4. See [Step 1 results](#step-1-results).
+**Status:** Accepted, 2026-12-17. Not implemented. Step 1 of the [implementation order](#implementation-order), the check on VictoriaMetrics, ran on 2026-12-18 and changed rules 1, 3 and 4. See [Step 1 results](#step-1-results). Step 2, the platform route, is in the platform's Unreleased changes (2026-12-18) and changed rule 5: a suspended organization gets an answer, and a path is served as stored.
 **Date:** 2026-12-17
 
 > This ADR is ecosystem-scoped, like [ADR 0008](./0008-application-namespace.md). It decides how each organization keeps its telemetry and events for months, how the console and Grafana read them, and how stored data gets its place and name from the inventory. It adds one platform route, one service in [`stone-age-io/services`](https://github.com/stone-age-io/services), and rules for what an event may hold.
@@ -142,7 +142,6 @@ The route is bound to `things` with no record id, like [`GET /api/me/leaf-config
 - The caller is a Thing session.
 - The Thing's `reads_inventory` is set.
 - The Thing is active.
-- Its organization is active.
 
 It returns the whole organization in one answer, with a fixed list of fields:
 
@@ -160,7 +159,11 @@ It returns the whole organization in one answer, with a fixed list of fields:
 }
 ```
 
-An empty optional field is left out. The route never returns a record id, `metadata`, a serial, or anything from `nats_*` or `nebula_*`. There is no paging.
+An empty optional field is left out. The route never returns a record id, `metadata`, a serial, or anything from `nats_*` or `nebula_*`. There is no paging. A Thing or Location with no code is left out, since nothing can address it.
+
+**A path is served as stored.** A location made before codes ([ADR 0003](./0003-human-friendly-codes-and-default-subject.md)) has its id as its path segment, so the path of everything under it carries that id. Leaving the path out would empty every path query on that subtree, which is worse.
+
+**A suspended organization still gets an answer.** Suspension withdraws the organization's NATS account and nothing else. Its members still read the inventory in the console, so a refusal here would protect nothing. The service loses NATS at the same moment, so it has nothing new to place.
 
 `reads_inventory` is a boolean on `things`, off by default. Only an owner or admin can set or clear it, when a Thing is created or edited, as for attaching a NATS user ([Authorization §2](../authorization.md#2-capability-matrix)). Members can create and edit Things, so the rules must refuse the field from a member. When an owner clears it, the service's next call is refused.
 

@@ -10,7 +10,7 @@ Most of the Stone-Age.io API is stock PocketBase REST on a collection, such as
 control it ([Authorization & Roles](./authorization.md)). The
 [PocketBase API docs](https://pocketbase.io/docs/api-records/) describe it.
 
-This page covers the **eleven endpoints the platform adds**: ten under `/api/`,
+This page covers the **twelve endpoints the platform adds**: eleven under `/api/`,
 and `/metrics`. Each application route exists because a PocketBase API rule
 cannot express what it does.
 
@@ -23,6 +23,7 @@ cannot express what it does.
 | [`/api/client-config`](#get-apiclient-config) | `GET` | any `users` session | Deployment settings the SPA cannot contain at build time |
 | [`/api/me/leaf-config`](#get-apimeleaf-config) | `GET` | any `things` session | Eleven fields an agent needs to run a NATS leaf server |
 | [`/api/me/account-jwt`](#get-apimeaccount-jwt) | `GET` | any `things` session | The caller's account JWT, so a gateway can tell when its leaf config is out of date |
+| [`/api/me/inventory`](#get-apimeinventory) | `GET` | a `things` session with `reads_inventory` | The organization's Things and Locations by code, for the history service |
 | [`/api/me/nats-creds/rotate`](#post-apimenats-credsrotate) | `POST` | any `users` or `things` session | Rotate the caller's own NATS credential |
 | [`/api/me/keys`](#post-apimekeys) | `POST` | any `things` session | Enroll the public keys of a device that holds its own keys |
 | [`/api/org/invites/accept`](#post-apiorginvitesaccept) | `POST` | any `users` session | Redeem an invitation token |
@@ -169,6 +170,40 @@ when something changed. See [Leaf Nodes §5](./leaf-nodes.md#5-deploy-flow).
 Both values are public trust material. The route makes the same lookup as
 `leaf-config`, so it always names the same account. The two field names are the
 same as in `leaf-config`.
+
+### `GET /api/me/inventory`
+
+Every Thing and Location in the caller's organization, by code, in one answer.
+The history service calls it to give stored readings a place and a name
+([ADR 0010](./decisions/0010-history-service.md)). It is bound to the `things`
+collection, and the organization is the caller's own.
+
+```json
+{
+  "organization": "northwind",
+  "things": [
+    {"code": "TP-003", "name": "Temperature Probe 003", "type": "temp-probe",
+     "location": "KC-DC1-CH1", "location_path": "/KC-DC1/KC-DC1-CH1/"}
+  ],
+  "locations": [
+    {"code": "KC-DC1-CH1", "name": "Chiller 1", "type": "zone",
+     "path": "/KC-DC1/KC-DC1-CH1/"}
+  ]
+}
+```
+
+- **Only a Thing marked `reads_inventory`.** An owner or admin sets it on the
+  Thing's edit form. Any other Thing gets `403`, and so does a `users` session.
+  When the flag is cleared, the next call is refused. A deactivated Thing
+  cannot sign in, and its old token is refused.
+- `organization` is the organization's code. `type` is the type's code and
+  `location` is the location's code. An empty optional field is left out.
+- **It never returns** a record id, `metadata`, or anything from a NATS or
+  Nebula identity. A Thing or Location with no code is left out. There is no
+  paging.
+- A path is as stored. Under a location made before codes, it carries that
+  location's id as a segment.
+- A suspended organization still gets an answer, as its console still works.
 
 ### `POST /api/me/nats-creds/rotate`
 

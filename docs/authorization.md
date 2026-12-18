@@ -67,6 +67,7 @@ owners.
 | Deactivate / reactivate a Thing (§4.2) | ✅ | ✅ | — | — | — | — | ✅ |
 | Reset a Thing's PocketBase password¹⁰ | ✅ | ✅ | — | — | — | — | ✅ |
 | Attach a NATS user / Nebula host to a Thing | ✅ | ✅ | — | — | — | — | ✅ |
+| Let a Thing read the inventory (`reads_inventory`, §6) | ✅ | ✅ | — | — | — | — | ✅ |
 | Read Thing Types, Operations | ✅ | ✅ | ✅ | ✅ | ✅³ | — | ✅ |
 | Manage Thing Types, Operations | ✅ | ✅ | — | — | — | — | ✅ |
 | **Read** NATS users, roles, imports, exports | ✅ | ✅ | — | — | — | — | ✅ |
@@ -520,6 +521,13 @@ host: no inventory, and nothing else in `nats_*` or `nebula_*`. What a leaf
 node needs beyond that (account, operator and `$SYS` JWTs) comes from
 `GET /api/me/leaf-config`, which returns eleven named fields and never a record
 ([Leaf Nodes §3](./leaf-nodes.md#3-get-apimeleaf-config)).
+
+**A Thing reads the inventory only through `GET /api/me/inventory`**, and only
+when an owner or admin set `reads_inventory` on it. The history service is such
+a Thing ([ADR 0010](./decisions/0010-history-service.md)). The route returns
+codes, names, type codes and paths, and never a record id or anything in
+`nats_*` or `nebula_*` ([API Reference §3](./api-reference.md#get-apimeinventory)).
+A member can create and edit Things but cannot set the flag.
 
 **Do not add a device read branch** to `nats_users` or `nats_accounts` for an
 edge feature. Extend the route, so the edge's exposure stays a fixed list of
