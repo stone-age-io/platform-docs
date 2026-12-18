@@ -4,7 +4,7 @@ nav_order: 100
 ---
 # ADR 0010: One History Service per Organization
 
-**Status:** Accepted, 2026-12-17. Not implemented. Step 1 of the [implementation order](#implementation-order), the check on VictoriaMetrics, ran on 2026-12-18 and changed rules 1, 3 and 4. See [Step 1 results](#step-1-results). Step 2, the platform route, is in the platform's Unreleased changes (2026-12-18) and changed rule 5: a suspended organization gets an answer, and a path is served as stored. Step 3, the service, is built in `stone-age-io/services` (2026-12-18) and changed no rule. [Step 3 notes](#step-3-notes) lists what it settled that the rules leave open. Step 4, the demo, is in the platform's Unreleased changes (2026-12-18) and changed no rule. [Step 4 notes](#step-4-notes) lists what it settled.
+**Status:** Accepted, 2026-12-17. Not implemented. Step 1 of the [implementation order](#implementation-order), the check on VictoriaMetrics, ran on 2026-12-18 and changed rules 1, 3 and 4. See [Step 1 results](#step-1-results). Step 2, the platform route, is in the platform's Unreleased changes (2026-12-18) and changed rule 5: a suspended organization gets an answer, and a path is served as stored. Step 3, the service, is built in `stone-age-io/services` (2026-12-18) and changed no rule. [Step 3 notes](#step-3-notes) lists what it settled that the rules leave open. Step 4, the demo, is in the platform's Unreleased changes (2026-12-18) and changed no rule. [Step 4 notes](#step-4-notes) lists what it settled. Step 5, the applications, is in each application's Unreleased changes (2026-12-18) and changed no rule. [Step 5 notes](#step-5-notes) lists what it settled, including a kiosk event the table missed.
 **Date:** 2026-12-17
 
 > This ADR is ecosystem-scoped, like [ADR 0008](./0008-application-namespace.md). It decides how each organization keeps its telemetry and events for months, how the console and Grafana read them, and how stored data gets its place and name from the inventory. It adds one platform route, one service in [`stone-age-io/services`](https://github.com/stone-age-io/services), and rules for what an event may hold.
@@ -212,10 +212,10 @@ The producer enforces this by leaving the field out, as [Message Design](../conc
 | [Observability](../observability.md) | Rewritten around rule 2 and the service. |
 | [Stability](../stability.md) | The route and its fields become 1.0 surfaces. |
 | Access control | `evt.*.tap` stops carrying `cred`. |
-| Kiosk | `evt.transaction.complete` and `evt.timeclock.punch` stop carrying `user_name`. `user_code` stays. |
+| Kiosk | `evt.transaction.complete` and `evt.timeclock.punch` stop carrying `user_name`. `user_code` stays. `evt.receipt.transaction` stops carrying the worker's name and email (step 5). |
 | rule-router | The face reader example rules (`rules/http/webhooks.yaml` and the `http-form-webhook` template) stop publishing `userName`. `userId` stays. |
 | `stone-esp32` | `atoms3-ble.yaml` publishes known tags by Thing code and a count of other devices, not every address it hears. |
-| Helpdesk | To decide in the helpdesk: its events carry ticket titles, which people write. |
+| Helpdesk | Decided in step 5: its events keep what its notifications need, and its outbound stream stays out of a history service. |
 
 ---
 
@@ -225,7 +225,7 @@ The producer enforces this by leaving the field out, as [Message Design](../conc
 2. **The platform.** `reads_inventory` and its rule, the route, Go tests, and a section in `scripts/test-authz.sh`. Update the CHANGELOG and Stability in the same change.
 3. **The service.** The writers, the routing, the drop list, `/inventory`, the query endpoints and health, with tests against a real `nats-server`, VictoriaMetrics and VictoriaLogs. A contract template with the `history` Thing Type and its NATS role, as the watchdog has. Built on 2026-12-18. See [Step 3 notes](#step-3-notes).
 4. **The demo.** Subjects that start with a channel, one VictoriaMetrics, one VictoriaLogs and one history service for Northwind, and the old feed and Telegraf configs removed. Built on 2026-12-18. See [Step 4 notes](#step-4-notes).
-5. **The applications.** The field changes above, each in its own repository.
+5. **The applications.** The field changes above, each in its own repository. Built on 2026-12-18. See [Step 5 notes](#step-5-notes).
 6. **The console.** History on charts through `history.cmd.metrics.query_range`, and an events table through `history.cmd.events.query`, both filtered by location path through PocketBase.
 7. **The docs** in [What this changes](#what-this-changes).
 
@@ -284,6 +284,22 @@ Built on 2026-12-18 in the platform's `internal/demoseed`, `demo/rules`, `demo/d
 | Volume | The Northwind rules put about 55 messages a minute in the stream, about 80 MB over seven days. |
 
 **Not covered:** Ironbridge and Galewind, which have no history in the demo, and the access-control and kiosk subjects, which are step 5.
+
+---
+
+## Step 5 notes
+
+Built on 2026-12-18. Each change is in its repository's Unreleased changes, except in `stone-esp32`, which has no changelog.
+
+| Repository | As built |
+|---|---|
+| access-control | The tap event names the cardholder by `user` and carries no `cred`. New `events` rows hold no credential, and an entry-disarm's audit row names the cardholder (`by_user`). The value stays on the controller, in its diagnostics page and its `tap decided` log line, which is where someone traces an unknown card. The disarm sink already required `allow_grant`, the one reason that proves the credential was checked. The demo's Telegraf config is gone: Northwind's history service reads `ACC_EVENTS` beside `COLDCHAIN`. |
+| kiosk | `evt.transaction.complete` and `evt.timeclock.punch` carry no `user_name`. The managed-mode receipt, `evt.receipt.transaction`, carried the worker's name and email, and the table above missed it. It now names the worker by id and code, and the controller fills in the name and email from its own users. Five fields hold free text that the controller needs: a punch's `note` and `reason`, an admin close's `notes`, and the `reason` of a stock adjustment and of a lifecycle change. They stay on the events, and a history service that reads `KIOSK_EVENTS` sets `DROP_FIELDS=cred,note,notes,reason`. |
+| rule-router | The form webhook example and its template publish `userId` and not `userName`. |
+| `stone-esp32` | A `known_tags` substitution of `address=code` pairs names the BLE tags that are Things. The summary on `evt.ble` is `{"tags":[{"code","rssi"}],"others":N}`. No address leaves the device. |
+| helpdesk | Its outbound events keep ticket titles, comment bodies, and people's names and email addresses. Its notifications need them, and the helpdesk is the system of record for tickets. Its Wire Protocol says that its outbound stream does not go to a history service. No code changed. |
+
+**A sharp edge:** `DROP_FIELDS` matches a name, not a meaning. The kiosk's free-text `reason` and access control's reason code share a name, so a service that reads both streams drops both. accessd's own audit keeps the code. An application that adds a free-text field should give it a name that no code uses, such as `note`.
 
 ---
 
