@@ -13,6 +13,8 @@ nav_order: 40
 
 ---
 
+> **Amended 2026-12-17: [ADR 0010](./0010-history-service.md) replaces rule 4.** A history service in each organization gets the inventory from a platform route and serves the two info series for VictoriaMetrics to scrape. The feed in rule 4 (nats-auth-manager, the token bucket, the poll rules and the Telegraf inventory inputs) goes when that service ships. Rules 1 to 3, 5 and 6 stand. ADR 0010 also stores twin values, which this ADR left out.
+
 > **Amended 2026-11-12: inventory events were tried and removed.** From v0.15.0 the platform could optionally publish Thing and Location changes in the operator organization's account and export them to each tenant. They were removed in v0.17.0. Publishing was best-effort, so a consumer that had to be correct still needed the poll this ADR describes, and the poll alone does the job. "The platform writes only to the system account" is true again.
 
 ---
