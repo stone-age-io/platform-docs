@@ -4,10 +4,10 @@ nav_order: 100
 ---
 # ADR 0010: One History Service per Organization
 
-**Status:** Accepted, 2026-12-17. Not implemented. Step 1 of the [implementation order](#implementation-order), the check on VictoriaMetrics, ran on 2026-12-18 and changed rules 1, 3 and 4. See [Step 1 results](#step-1-results). Step 2, the platform route, is in the platform's Unreleased changes (2026-12-18) and changed rule 5: a suspended organization gets an answer, and a path is served as stored. Step 3, the service, is built in `stone-age-io/services` (2026-12-18) and changed no rule. [Step 3 notes](#step-3-notes) lists what it settled that the rules leave open. Step 4, the demo, is in the platform's Unreleased changes (2026-12-18) and changed no rule. [Step 4 notes](#step-4-notes) lists what it settled. Step 5, the applications, is in each application's Unreleased changes (2026-12-18) and changed no rule. [Step 5 notes](#step-5-notes) lists what it settled, including a kiosk event the table missed.
+**Status:** Accepted, 2026-12-17. Not implemented. Step 1 of the [implementation order](#implementation-order), the check on VictoriaMetrics, ran on 2026-12-18 and changed rules 1, 3 and 4. See [Step 1 results](#step-1-results). Step 2, the platform route, is in the platform's Unreleased changes (2026-12-18) and changed rule 5: a suspended organization gets an answer, and a path is served as stored. Step 3, the service, is built in `stone-age-io/services` (2026-12-18) and changed no rule. [Step 3 notes](#step-3-notes) lists what it settled that the rules leave open. Step 4, the demo, is in the platform's Unreleased changes (2026-12-18) and changed no rule. [Step 4 notes](#step-4-notes) lists what it settled. Step 5, the applications, is in each application's Unreleased changes (2026-12-18) and changed no rule. [Step 5 notes](#step-5-notes) lists what it settled, including a kiosk event the table missed. Step 6 became a Grafana recipe in the platform's Unreleased changes (2026-12-18) instead of console code. It changed rule 1, whose join now reads the inventory over two scrapes, and rule 6, which now says who reads the stores without NATS. See [Step 6 results](#step-6-results).
 **Date:** 2026-12-17
 
-> This ADR is ecosystem-scoped, like [ADR 0008](./0008-application-namespace.md). It decides how each organization keeps its telemetry and events for months, how the console and Grafana read them, and how stored data gets its place and name from the inventory. It adds one platform route, one service in [`stone-age-io/services`](https://github.com/stone-age-io/services), and rules for what an event may hold.
+> This ADR is ecosystem-scoped, like [ADR 0008](./0008-application-namespace.md). It decides how each organization keeps its telemetry and events for months, how Grafana and NATS clients read them, and how stored data gets its place and name from the inventory. It adds one platform route, one service in [`stone-age-io/services`](https://github.com/stone-age-io/services), and rules for what an event may hold.
 >
 > It replaces rule 4 of [ADR 0004](./0004-long-term-data-and-location-path.md) and all of [ADR 0006](../vendor/services/docs/decisions/0006-history-services.md), and it reverses the demo's choice to leave the twin out of the TSDB. [What this changes](#what-this-changes) lists each part.
 
@@ -41,23 +41,25 @@ ADR 0004 rules 1, 2, 3, 5 and 6 stand. A stored reading carries codes that never
 
 | Reader | Where its context comes from |
 |---|---|
-| The console | PocketBase, which it already reads. "Everything under BD-3" is the filter `location.path ~ '/BD-3/'`. That gives a list of codes, the history query filters by them, and names come from the same records. The console needs no feed. |
-| Grafana, vmalert | `stone_thing_info` and `stone_location_info`, which the history service serves for VictoriaMetrics to scrape (rule 3). |
+| Grafana, vmalert | `stone_thing_info` and `stone_location_info`, which the history service serves for VictoriaMetrics to scrape (rule 3). VictoriaLogs cannot join, so a Grafana variable lists the codes under a path from those series, and the events query filters by them. |
+| The console | Nothing for now: the console draws no history (step 6, amended 2026-12-18). If it does one day, PocketBase, which it already reads. "Everything under BD-3" is the filter `location.path ~ '/BD-3/'`. That gives a list of codes, the history query filters by them, and names come from the same records. |
 | rule-router | The subject or the payload. Fixed equipment may carry its location in its subject, as ADR 0003 allows. A Thing that moves reports its location in its payload. |
 
 There is no copy of the inventory in KV. Build one when a rule needs a fact that is in neither the subject nor the payload, and not before.
 
-**A dashboard reads the inventory `@ now()`.** This is the query of ADR 0004 rule 5, with one change:
+**A dashboard reads the inventory `@ now()`, over a window of two scrapes.** This is the query of ADR 0004 rule 5, with two changes:
 
 ```
 avg by (location) (
   thing_celsius
     * on(org, thing) group_left(name, location, location_path)
-      (stone_thing_info @ now())
+      default_rollup(stone_thing_info[2m] @ now())
 )
 ```
 
 ADR 0004 used `@ end()` to mean "the inventory as it is now", and it does not always mean that. With the response cache on, VictoriaMetrics rounds the end of a range down to a whole step, so `@ end()` can read the inventory from more than a step before ([Step 1 results](#step-1-results)). `now()` is MetricsQL and not PromQL. That is acceptable, because VictoriaMetrics is the store.
+
+The window is at least twice the inventory's scrape interval: `[2m]` for a scrape each minute, as in the demo. Without it, a chart looks back one step from now, and at a step shorter than the scrape interval it usually finds no inventory and draws nothing ([Step 6 results](#step-6-results)). `default_rollup` reads the last value, as a bare series name does. Unlike `last_over_time`, it stops at the staleness marker that ends a moved Thing's old series, so the Thing counts once.
 
 ### 2. The channel picks the store
 
@@ -94,7 +96,7 @@ The service reads the kind from token 0, the code from token 1 and the channel f
 
 A request mirrors the backend's own API, with the limits and errors that [ADR 0006 §3 to §5](../vendor/services/docs/decisions/0006-history-services.md#3-requests-mirror-the-backends-own-api) designed: a limit on range and points, a timeout, a limit on concurrent queries, and a reply over the NATS payload limit refused, never cut short. For events, `limit` is required and has a maximum.
 
-The subjects have no scope token, because an account runs one history service. The helpdesk has no scope inside a tenant account for the same reason (ADR 0008 rule 1). So the console needs no lookup to find the service. A second instance joins the same queue group, and VictoriaMetrics scrapes only one of them (below).
+The subjects have no scope token, because an account runs one history service. The helpdesk has no scope inside a tenant account for the same reason (ADR 0008 rule 1). So a client needs no lookup to find the service. A second instance joins the same queue group, and VictoriaMetrics scrapes only one of them (below).
 
 **It serves the inventory.** Each minute it calls `GET /api/me/inventory` (rule 5). It serves the answer at `GET /inventory` on its HTTP port, as `stone_thing_info` and `stone_location_info` with the labels that ADR 0004 rule 3 lists, and the organization's VictoriaMetrics scrapes it. When a Thing moves, the scrape that first shows its new location also ends the old series with a staleness marker. So the Thing never has two info series, which ADR 0004's pushed series did for minutes after a move ([ADR 0004, Limits](./0004-long-term-data-and-location-path.md#limits-to-know)). Step 1 confirmed this. If the service cannot reach the platform, it keeps serving the last answer, and `history_inventory_age_seconds` says how old that answer is.
 
@@ -176,9 +178,11 @@ An empty optional field is left out. The route never returns a record id, `metad
 | Publish on `history.cmd.metrics.>` | Numbers about things | Anything that draws a chart, such as wall screens and viewers |
 | Publish on `history.cmd.events.>` | Events, which often say who did what | Roles that you trust with that |
 
-The NATS role linked to a login decides, as it decides every other read on the bus ([Authorization §1](../authorization.md#1-the-five-tenant-roles)). The service checks nothing. The demo seed's `console-readonly` role gets `history.cmd.metrics.>`. `console-operator` already allows both.
+The NATS role linked to a login decides, as it decides every other read on the bus ([Authorization §1](../authorization.md#1-the-five-tenant-roles)). The service checks nothing. The demo seed gives `console-readonly` neither, because the console draws no history (step 6). `console-operator` already allows both.
 
 A request does not identify its sender, so the service cannot tell who asked. A record of who ran which report would need its own decision.
+
+**A reader that skips NATS.** Grafana and the stores' own UIs read VictoriaMetrics and VictoriaLogs over HTTP, so no NATS role limits them. The network decides who reaches a store, and Grafana's own users decide who sees a panel. Give the VictoriaLogs data source only to the people you would give `history.cmd.events.>`. Grafana's open-source edition cannot limit a data source to some users of one Grafana organization. So put the VictoriaMetrics data source where every viewer of the organization can use it, and the VictoriaLogs data source in a separate Grafana organization, or a separate Grafana, for the people you trust with events.
 
 ### 7. What an event may hold
 
@@ -226,7 +230,7 @@ The producer enforces this by leaving the field out, as [Message Design](../conc
 3. **The service.** The writers, the routing, the drop list, `/inventory`, the query endpoints and health, with tests against a real `nats-server`, VictoriaMetrics and VictoriaLogs. A contract template with the `history` Thing Type and its NATS role, as the watchdog has. Built on 2026-12-18. See [Step 3 notes](#step-3-notes).
 4. **The demo.** Subjects that start with a channel, one VictoriaMetrics, one VictoriaLogs and one history service for Northwind, and the old feed and Telegraf configs removed. Built on 2026-12-18. See [Step 4 notes](#step-4-notes).
 5. **The applications.** The field changes above, each in its own repository. Built on 2026-12-18. See [Step 5 notes](#step-5-notes).
-6. **The console.** History on charts through `history.cmd.metrics.query_range`, and an events table through `history.cmd.events.query`, both filtered by location path through PocketBase.
+6. **Grafana, not the console.** Amended on 2026-12-18. The step first planned history on the console's charts and an events table there. Grafana already charts both stores and joins the inventory, so the console keeps to inventory, provisioning and live operations. The platform demo gets a Grafana recipe instead: data sources for one organization's VictoriaMetrics and VictoriaLogs, a dashboard of readings by location (the join of rule 1), and a dashboard of events filtered by location. Built on 2026-12-18. See [Step 6 results](#step-6-results).
 7. **The docs** in [What this changes](#what-this-changes).
 
 ---
@@ -303,6 +307,25 @@ Built on 2026-12-18. Each change is in its repository's Unreleased changes, exce
 
 ---
 
+## Step 6 results
+
+Run on 2026-12-18 with Grafana OSS 13.4.0 and the VictoriaLogs data source plugin v0.36.1 (both hashes checked against their releases), against the step 4 demo: the Northwind rules, the service, VictoriaMetrics v1.151.0 scraping `/inventory` each minute, and VictoriaLogs v1.56.0. The recipe is `demo/history/grafana` in the platform repository: two data sources and two dashboards, loaded by Grafana's provisioning.
+
+| Question | Result |
+|---|---|
+| Does rule 1's join draw a chart? | Not as first written. In a range query, `stone_thing_info @ now()` looks back one step from now. At a 15-second step, which Grafana uses for a 30-minute panel, it found no inventory five times in six. At 30 seconds or more it answered. Step 1 scraped every 5 seconds, so it did not see this. |
+| What fixes it? | A window of two scrapes. `default_rollup(stone_thing_info[2m] @ now())` answered six times in six, and rule 1 now uses it. |
+| Does the window count a moved Thing twice? | Not with `default_rollup`. A Thing moved and moved back. Each move ended the old series with a staleness marker, and the Thing had one info series at every check. `last_over_time` over the same window gave it two for about 80 seconds. |
+| How long does a move take to show? | Up to two minutes. The service reads the inventory each minute, and VictoriaMetrics scrapes it each minute. |
+| Can a dashboard filter events by location? | Yes. Two hidden variables list the Things and the locations under the picked path, each from one instant query of the info series over the same window. The events query is `code:in($things) or code:in($locations)`. Neither variable has a custom all value, so "All" is the full list of codes. Under Trailer 1180, only REEFER-1180's events showed. Under Kansas City, a Springfield door sensor's events did not. An empty list matches nothing. |
+| How does a panel count events? | `count_uniq(msg_id, _time)`. A redelivered event is stored twice with the same `msg_id` and time ([sharp edges](#sharp-edges)). A twin record has no `msg_id`, and its time tells it apart. No event was redelivered during the run, so on the demo's data the count equalled `count()`. |
+
+**What this changed:** rule 1's join reads the inventory over two scrapes, rule 6 says who reads the stores without NATS, and the console draws no history.
+
+**Not covered:** the split into two Grafana organizations that rule 6 describes, Grafana's alerting, and Perses.
+
+---
+
 ## Consequences
 
 ### Good
@@ -312,7 +335,7 @@ Built on 2026-12-18. Each change is in its repository's Unreleased changes, exce
 - Events keep who and why, and LogsQL can still count and group them.
 - ESPHome devices get history from the twin that they already write.
 - The inventory reaches the TSDB without a viewer login, a token in KV, a poll limit or a duplicate-series window.
-- The console joins against the inventory that it already reads, so it needs nothing from the TSDB to show names and places.
+- The console draws no history, so it has no charting or paging of its own to keep. Grafana does that, against the same stores.
 
 ### Costs we are accepting
 
@@ -322,6 +345,7 @@ Built on 2026-12-18. Each change is in its repository's Unreleased changes, exce
 - **Telemetry stores numbers and booleans only.** A text fact goes in an event or in the twin.
 - **People appear by reference** wherever their own application is not the reader.
 - **Dashboards still show where a Thing is now,** not where it was (ADR 0004).
+- **History is in Grafana,** with its own logins for each organization, apart from the console's.
 
 ### Sharp edges
 
@@ -330,7 +354,7 @@ Built on 2026-12-18. Each change is in its repository's Unreleased changes, exce
 - **The service cannot tell who asked** for a report.
 - **A stream's `max_age` is the outage budget.** A store that is down for longer leaves a gap.
 - **One scrape target only.** A second scrape of the same inventory breaks every join.
-- **Location panels are empty while the inventory scrape fails.** Do not fix this with `last_over_time`: it counts a Thing that moved in both places.
+- **Location panels are empty while the inventory scrape fails** for longer than rule 1's two-minute window. Do not fix this with `last_over_time`: it counts a Thing that moved in both places.
 
 ---
 
@@ -341,6 +365,7 @@ Built on 2026-12-18. Each change is in its repository's Unreleased changes, exce
 - **Logs must be stored.** Add a `log` channel to ADR 0008 rule 2. It takes the events path, unless its volume needs a different one.
 - **History as it happened** is needed for Things that cannot report their own location (ADR 0004).
 - **Another reader needs the route** to return fields that it does not return.
+- **People want history in the console,** beside the Thing or the location, more than they want Grafana. Rule 1's console row says how the console would filter.
 
 ---
 
@@ -359,3 +384,4 @@ Built on 2026-12-18. Each change is in its repository's Unreleased changes, exce
 - **ADR 0006's two read services, plus a writer.** Three processes per organization for one job.
 - **Hashing `cred`.** Anyone can reverse it without a key, and a key means a secret for each organization to keep.
 - **Storing names and removing them later.** A log store is not built to find and remove one person's records.
+- **History on the console's charts and in an events table there** (step 6 as first planned). A second charting tool to build and keep, while Grafana already reads both stores. The console's charts work on live messages; history needs ranges, steps, paging and its own errors.
