@@ -4,7 +4,7 @@ nav_order: 100
 ---
 # ADR 0010: One History Service per Organization
 
-**Status:** Accepted, 2026-12-17. Not implemented. Step 1 of the [implementation order](#implementation-order), the check on VictoriaMetrics, ran on 2026-12-18 and changed rules 1, 3 and 4. See [Step 1 results](#step-1-results). Step 2, the platform route, is in the platform's Unreleased changes (2026-12-18) and changed rule 5: a suspended organization gets an answer, and a path is served as stored.
+**Status:** Accepted, 2026-12-17. Not implemented. Step 1 of the [implementation order](#implementation-order), the check on VictoriaMetrics, ran on 2026-12-18 and changed rules 1, 3 and 4. See [Step 1 results](#step-1-results). Step 2, the platform route, is in the platform's Unreleased changes (2026-12-18) and changed rule 5: a suspended organization gets an answer, and a path is served as stored. Step 3, the service, is built in `stone-age-io/services` (2026-12-18) and changed no rule. [Step 3 notes](#step-3-notes) lists what it settled that the rules leave open.
 **Date:** 2026-12-17
 
 > This ADR is ecosystem-scoped, like [ADR 0008](./0008-application-namespace.md). It decides how each organization keeps its telemetry and events for months, how the console and Grafana read them, and how stored data gets its place and name from the inventory. It adds one platform route, one service in [`stone-age-io/services`](https://github.com/stone-age-io/services), and rules for what an event may hold.
@@ -223,7 +223,7 @@ The producer enforces this by leaving the field out, as [Message Design](../conc
 
 1. **Check the join on VictoriaMetrics.** Done on 2026-12-18. See [Step 1 results](#step-1-results).
 2. **The platform.** `reads_inventory` and its rule, the route, Go tests, and a section in `scripts/test-authz.sh`. Update the CHANGELOG and Stability in the same change.
-3. **The service.** The writers, the routing, the drop list, `/inventory`, the query endpoints and health, with tests against a real `nats-server`, VictoriaMetrics and VictoriaLogs. A contract template with the `history` Thing Type and its NATS role, as the watchdog has.
+3. **The service.** The writers, the routing, the drop list, `/inventory`, the query endpoints and health, with tests against a real `nats-server`, VictoriaMetrics and VictoriaLogs. A contract template with the `history` Thing Type and its NATS role, as the watchdog has. Built on 2026-12-18. See [Step 3 notes](#step-3-notes).
 4. **The demo.** Subjects that start with a channel, one VictoriaMetrics, one VictoriaLogs and one history service for Northwind, and the old feed and Telegraf configs removed.
 5. **The applications.** The field changes above, each in its own repository.
 6. **The console.** History on charts through `history.cmd.metrics.query_range`, and an events table through `history.cmd.events.query`, both filtered by location path through PocketBase.
@@ -249,6 +249,25 @@ Run on 2026-12-18, on single-node VictoriaMetrics v1.151.0 (the official Windows
 **What this changed:** rule 1 reads the inventory `@ now()`, rule 3 has one scrape target and an alert on `up`, and rule 4 gives the deduplication value.
 
 **Not covered:** Grafana itself (variables and repeated panels), VictoriaMetrics cluster, the real service, write volume and retention.
+
+---
+
+## Step 3 notes
+
+Built on 2026-12-18 and tested against an embedded `nats-server`, VictoriaMetrics v1.151.0 and VictoriaLogs v1.56.0. The service's documentation is [history](../vendor/services/docs/history.md). These are the points that the rules leave open, as built:
+
+| Point | As built |
+|---|---|
+| Event records | They also carry `org`, as every series does (rule 4). A payload field named like one of the service's own fields is kept as `payload.<name>`. |
+| Twin records | `kind` is `twin`, and `code` is the key's code, so the stream fields of rule 2 work for them too. A delete or a purge stores nothing. A property named in `DROP_FIELDS` is not stored. |
+| `ts` | A `ts` that is not an RFC 3339 string falls back to the stored time, as a missing one does. |
+| Consumers | One durable consumer named `history` on each stream. The contract role grants that name on any stream and nothing else, so `STREAMS` changes with no role change. A new consumer starts at the stream's first message, so a first start writes the history the stream already holds. Samples are stored once (rule 4). Events are written again, as rule 3 already allows. |
+| Redelivery | After 30 seconds, then 1, 2 and 5 minutes, then every 5 minutes, while the stream keeps the message. |
+| Events queries | `start` is required as well as `limit`, so `MAX_RANGE` bounds every query. `MAX_EVENTS` is 1000 by default. |
+| `/inventory` | It asks for `METRICS_TOKEN` when that is set, as `/metrics` does: it is the organization's layout. |
+| Fresh points | A plain instant query does not see a point newer than VictoriaMetrics' `-search.latencyOffset`, 30 seconds by default. A query `@ now()` does, so rule 1's join is not affected. |
+
+**Not covered:** write volume, VictoriaMetrics cluster, and Grafana itself.
 
 ---
 
