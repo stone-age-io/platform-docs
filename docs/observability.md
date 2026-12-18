@@ -213,11 +213,12 @@ record's details as labels.
 `location_path` is the Location's [path](platform-ui-entities.md#2-locations):
 its code and each ancestor's, from the root down, such as `/KC/BD-3/RM-204/`.
 
-::: note Not yet run end to end
-The inventory half of this pipeline has been run. The Telegraf and
-VictoriaMetrics half, including the `@ end()` queries and the series names, is
-written from their documentation and has not been run yet
-([ADR 0004, As implemented](./decisions/0004-long-term-data-and-location-path.md#as-implemented)).
+::: note What has been run
+The inventory half of this pipeline has been run. The join below has been run on
+VictoriaMetrics, against an inventory that VictoriaMetrics scraped
+([ADR 0010, Step 1 results](./decisions/0010-history-service.md#step-1-results)).
+Telegraf has not been run, so the series names it produces are still from its
+documentation.
 :::
 
 ### The pipeline
@@ -249,20 +250,29 @@ Telegraf ──► VictoriaMetrics                           stone_thing_info, s
 avg by (location) (
   thing_celsius
     * on(org, thing) group_left(name, location, location_path)
-      (stone_thing_info @ end())
+      (stone_thing_info @ now())
 )
 ```
 
 Join on `(org, thing)`, because a code is unique only in its organization. The
 `org` label comes from `[global_tags]` in each organization's Telegraf config
 (§4).
-`@ end()` reads the inventory once, at the end of the range, and applies it to
-every reading in the range:
+`@ now()` reads the inventory as it is now, and applies it to every reading in
+the range:
 
 - **Moving a Thing loses no readings.** Only the place they are attributed to
   follows the Thing.
 - **Corrections apply to the past.** Fix a wrong location, and every past
   reading gets the right one.
+- **For a few minutes after a move, the Thing counts in both places.** The
+  pushed info series has no staleness marker, so the old one still answers
+  until it ages out, and MetricsQL joins the reading to both.
+  [ADR 0010](./decisions/0010-history-service.md) replaces this pipeline with a
+  scraped one, which does not have this problem.
+
+`now()` is MetricsQL, so the query needs VictoriaMetrics. Do not use `@ end()`:
+with the response cache on, VictoriaMetrics rounds the end of a range down to a
+whole step, so `@ end()` can read an older inventory.
 
 The default does not answer "where was it on Tuesday". If a Thing's past
 location matters, as for a trailer, it should report its location in its own

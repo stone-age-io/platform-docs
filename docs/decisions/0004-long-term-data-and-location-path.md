@@ -13,6 +13,8 @@ nav_order: 40
 
 ---
 
+> **Amended 2026-12-18: the join ran on VictoriaMetrics** ([ADR 0010, Step 1 results](./0010-history-service.md#step-1-results)). Two statements here were wrong. MetricsQL does not refuse the join after a move: it counts the moved Thing in both locations, with no error, while both info series answer. And `@ end()` does not always read the current inventory: with the response cache on, VictoriaMetrics rounds the end of a range down to a whole step. Use `@ now()` in the rule 5 query.
+
 > **Amended 2026-12-17: [ADR 0010](./0010-history-service.md) replaces rule 4.** A history service in each organization gets the inventory from a platform route and serves the two info series for VictoriaMetrics to scrape. The feed in rule 4 (nats-auth-manager, the token bucket, the poll rules and the Telegraf inventory inputs) goes when that service ships. Rules 1 to 3, 5 and 6 stand. ADR 0010 also stores twin values, which this ADR left out.
 
 > **Amended 2026-11-12: inventory events were tried and removed.** From v0.15.0 the platform could optionally publish Thing and Location changes in the operator organization's account and export them to each tenant. They were removed in v0.17.0. Publishing was best-effort, so a consumer that had to be correct still needed the poll this ADR describes, and the poll alone does the job. "The platform writes only to the system account" is true again.

@@ -4,7 +4,7 @@ nav_order: 100
 ---
 # ADR 0010: One History Service per Organization
 
-**Status:** Accepted, 2026-12-17. Not implemented. Step 1 of the [implementation order](#implementation-order) is a check that every later step depends on.
+**Status:** Accepted, 2026-12-17. Not implemented. Step 1 of the [implementation order](#implementation-order), the check on VictoriaMetrics, ran on 2026-12-18 and changed rules 1, 3 and 4. See [Step 1 results](#step-1-results).
 **Date:** 2026-12-17
 
 > This ADR is ecosystem-scoped, like [ADR 0008](./0008-application-namespace.md). It decides how each organization keeps its telemetry and events for months, how the console and Grafana read them, and how stored data gets its place and name from the inventory. It adds one platform route, one service in [`stone-age-io/services`](https://github.com/stone-age-io/services), and rules for what an event may hold.
@@ -47,6 +47,18 @@ ADR 0004 rules 1, 2, 3, 5 and 6 stand. A stored reading carries codes that never
 
 There is no copy of the inventory in KV. Build one when a rule needs a fact that is in neither the subject nor the payload, and not before.
 
+**A dashboard reads the inventory `@ now()`.** This is the query of ADR 0004 rule 5, with one change:
+
+```
+avg by (location) (
+  thing_celsius
+    * on(org, thing) group_left(name, location, location_path)
+      (stone_thing_info @ now())
+)
+```
+
+ADR 0004 used `@ end()` to mean "the inventory as it is now", and it does not always mean that. With the response cache on, VictoriaMetrics rounds the end of a range down to a whole step, so `@ end()` can read the inventory from more than a step before ([Step 1 results](#step-1-results)). `now()` is MetricsQL and not PromQL. That is acceptable, because VictoriaMetrics is the store.
+
 ### 2. The channel picks the store
 
 | Message | Store | Stored as |
@@ -82,9 +94,12 @@ The service reads the kind from token 0, the code from token 1 and the channel f
 
 A request mirrors the backend's own API, with the limits and errors that [ADR 0006 §3 to §5](../vendor/services/docs/decisions/0006-history-services.md#3-requests-mirror-the-backends-own-api) designed: a limit on range and points, a timeout, a limit on concurrent queries, and a reply over the NATS payload limit refused, never cut short. For events, `limit` is required and has a maximum.
 
-The subjects have no scope token, because an account runs one history service. The helpdesk has no scope inside a tenant account for the same reason (ADR 0008 rule 1). So the console needs no lookup to find the service. A second instance joins the same queue group.
+The subjects have no scope token, because an account runs one history service. The helpdesk has no scope inside a tenant account for the same reason (ADR 0008 rule 1). So the console needs no lookup to find the service. A second instance joins the same queue group, and VictoriaMetrics scrapes only one of them (below).
 
-**It serves the inventory.** Each minute it calls `GET /api/me/inventory` (rule 5). It serves the answer at `GET /inventory` on its HTTP port, as `stone_thing_info` and `stone_location_info` with the labels that ADR 0004 rule 3 lists, and the organization's VictoriaMetrics scrapes it. A scraper marks a series stale when it disappears, so a moved Thing no longer has two info series ([ADR 0004, Limits](./0004-long-term-data-and-location-path.md#limits-to-know)). Step 1 checks this. If the service cannot reach the platform, it keeps serving the last answer, and `history_inventory_age_seconds` says how old that answer is.
+**It serves the inventory.** Each minute it calls `GET /api/me/inventory` (rule 5). It serves the answer at `GET /inventory` on its HTTP port, as `stone_thing_info` and `stone_location_info` with the labels that ADR 0004 rule 3 lists, and the organization's VictoriaMetrics scrapes it. When a Thing moves, the scrape that first shows its new location also ends the old series with a staleness marker. So the Thing never has two info series, which ADR 0004's pushed series did for minutes after a move ([ADR 0004, Limits](./0004-long-term-data-and-location-path.md#limits-to-know)). Step 1 confirmed this. If the service cannot reach the platform, it keeps serving the last answer, and `history_inventory_age_seconds` says how old that answer is.
+
+- **VictoriaMetrics scrapes exactly one history instance.** Two targets that serve the same inventory give each Thing two info series, and every join then fails with a duplicate-series error.
+- **While the scrape fails, location panels are empty.** VictoriaMetrics marks every series from a failed target stale at once. The readings are not affected, and the panels come back at the next good scrape. Alert on the scrape's `up` series.
 
 Its configuration names no Thing Type, no field and no subject:
 
@@ -114,7 +129,7 @@ Each organization gets its own database processes and data folders. There are no
 
 Retention is a setting of each organization's databases. Events default to a shorter time because the history store is not their system of record. accessd's audit and the helpdesk's tickets are. The history store is for reports, and for questions that cross applications.
 
-Every series keeps its `org` label, so a dashboard still works if organizations share a database later. Turn on VictoriaMetrics' deduplication (`-dedup.minScrapeInterval`) for the repeated samples in rule 3.
+Every series keeps its `org` label, so a dashboard still works if organizations share a database later. Run VictoriaMetrics with `-dedup.minScrapeInterval=1ms`. A batch that rule 3 writes twice is then stored once, and readings a second apart are all kept. Do not use a larger value. VictoriaMetrics keeps one sample in each interval, so a larger value also drops real readings.
 
 Grafana or Perses reads the organization's VictoriaMetrics directly. Its own logins then decide who sees the data, not NATS roles. That is the same as today.
 
@@ -184,7 +199,7 @@ The producer enforces this by leaving the field out, as [Message Design](../conc
 
 | Where | Change |
 |---|---|
-| ADR 0004 | Rule 3 here replaces rule 4. The feed goes when the service ships: the nats-auth-manager config, the token bucket, the poll rules in `demo/inventory` and the two Telegraf inventory inputs. Rules 1 to 3, 5 and 6 stand. |
+| ADR 0004 | Rule 3 here replaces rule 4. The feed goes when the service ships: the nats-auth-manager config, the token bucket, the poll rules in `demo/inventory` and the two Telegraf inventory inputs. Rules 1 to 3, 5 and 6 stand, and rule 5's query uses `@ now()` (rule 1). |
 | ADR 0006 (services) | Superseded. Its read design continues in rule 3, as one service that also writes. Its status changes in the services repository. |
 | `demo/telegraf` | Removed when the service ships, with its choice to leave out `$KV.twin.>`. Observability keeps one sentence: Telegraf can still read telemetry for anyone who prefers it. |
 | The demo rules | Subjects move to `{kind}.{code}.telemetry.…` and `{kind}.{code}.evt.…`. Today their token 2 is a Thing's code. |
@@ -203,13 +218,34 @@ The producer enforces this by leaving the field out, as [Message Design](../conc
 
 ## Implementation order
 
-1. **Check the join on VictoriaMetrics**, with the demo as it is: `@ end()` in MetricsQL, the series names, and that a scraped info series goes stale after a move. This is ADR 0004 step 5, which is still open, and every later step assumes that it works.
+1. **Check the join on VictoriaMetrics.** Done on 2026-12-18. See [Step 1 results](#step-1-results).
 2. **The platform.** `reads_inventory` and its rule, the route, Go tests, and a section in `scripts/test-authz.sh`. Update the CHANGELOG and Stability in the same change.
 3. **The service.** The writers, the routing, the drop list, `/inventory`, the query endpoints and health, with tests against a real `nats-server`, VictoriaMetrics and VictoriaLogs. A contract template with the `history` Thing Type and its NATS role, as the watchdog has.
 4. **The demo.** Subjects that start with a channel, one VictoriaMetrics, one VictoriaLogs and one history service for Northwind, and the old feed and Telegraf configs removed.
 5. **The applications.** The field changes above, each in its own repository.
 6. **The console.** History on charts through `history.cmd.metrics.query_range`, and an events table through `history.cmd.events.query`, both filtered by location path through PocketBase.
 7. **The docs** in [What this changes](#what-this-changes).
+
+---
+
+## Step 1 results
+
+Run on 2026-12-18, on single-node VictoriaMetrics v1.151.0 (the official Windows release, its hash checked against the GitHub release). A small HTTP server stood in for the service's `/inventory`, and VictoriaMetrics scraped it every 5 seconds. Six hours of readings, one a minute, went in through `/api/v1/import`, in the shape that rule 2 gives them. Each Thing's reading was a constant, so each average had one correct answer. The test scripts are not kept in a repository.
+
+| Question | Result |
+|---|---|
+| Does MetricsQL run the join? | Yes, with `@ end()` and with `@ now()`. Every point in the six hours joined, though the inventory had been scraped for only a few minutes. A reading from another organization with the same code joined nothing. The path filter and `label_values` of ADR 0004 rule 6 worked. A name with a quote, a backslash and a non-ASCII letter came through the scrape unchanged. |
+| Does a scraped inventory stop the duplicate after a move? | Yes. The scrape that first showed TP-002 in its new location ended the old series with a staleness marker. Over 3 minutes at 1-second steps, no Thing had two info series. The move applied to all six hours, with the response cache on and off. |
+| What does a pushed inventory do after a move? (ADR 0004 today) | Both series answered instant queries for about 4 minutes. MetricsQL did not refuse the join, as ADR 0004 says it would. It counted the Thing in both locations, with no error. |
+| When does MetricsQL refuse a duplicate? | Only when the two copies agree on every label that the join copies. With two scrape targets that served the same inventory, every join failed with a 422 error. |
+| What is `end()` with the response cache on? | For queries of 73 points or more, the end of the range rounded down to a whole step, and sometimes one step more: 5 minutes 34 seconds early at a 5-minute step. Queries of 7 and 13 points were not rounded. With a 5-minute step, a move took more than 5 minutes to appear. With `@ now()` it appeared after the next scrape, with the cache on and off. |
+| What happens while the scrape fails? | Every info series went stale at once, and every location join that ended now came back empty. `last_over_time(stone_thing_info[10m])` kept the panels drawing, but it counted a Thing that had moved in those 10 minutes in both places. |
+| Does `-dedup.minScrapeInterval=1ms` handle a batch written twice? | Yes. The same batch, written twice, was stored once, and three readings a second apart were all kept. Without the flag, every count doubled. |
+| What does the scrape add? | The labels `job` and `instance`. The join ignores them. |
+
+**What this changed:** rule 1 reads the inventory `@ now()`, rule 3 has one scrape target and an alert on `up`, and rule 4 gives the deduplication value.
+
+**Not covered:** Grafana itself (variables and repeated panels), VictoriaMetrics cluster, the real service, write volume and retention.
 
 ---
 
@@ -239,6 +275,8 @@ The producer enforces this by leaving the field out, as [Message Design](../conc
 - **Grafana reads the database directly,** so NATS roles do not limit it.
 - **The service cannot tell who asked** for a report.
 - **A stream's `max_age` is the outage budget.** A store that is down for longer leaves a gap.
+- **One scrape target only.** A second scrape of the same inventory breaks every join.
+- **Location panels are empty while the inventory scrape fails.** Do not fix this with `last_over_time`: it counts a Thing that moved in both places.
 
 ---
 
