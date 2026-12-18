@@ -262,6 +262,12 @@ transition. `ticket_events` is the complete record.
 - **Best-effort.** If the creds lack publish or stream-management permission,
   or the stream cannot be ensured at boot, the helpdesk logs once and email
   keeps working. NATS publishes become silent no-ops.
+- **Not for a history service.** The envelope carries text people write and
+  names people: the ticket title, comment bodies, visit notes, and the names
+  and email addresses of the assignee and comment authors. The consumers need
+  them to send a notification, and the helpdesk is the system of record for
+  tickets. Do not put this stream in a history service's `STREAMS`
+  (ADR 0010 rule 7 in platform-docs). A report on tickets reads the helpdesk.
 
 ---
 

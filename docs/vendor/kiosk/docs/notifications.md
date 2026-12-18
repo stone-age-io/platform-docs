@@ -70,7 +70,7 @@ configurable `nats.subject_prefix`.
 
 | Subject | Payload | Duplicate rule |
 | :--- | :--- | :--- |
-| `kiosk.{code}.evt.receipt.transaction` | `ReceiptContext`: kiosk, user, transaction, lines | The controller removes duplicates on `transaction_id` through `notification_dedupe`. A JetStream redelivery never sends twice. |
+| `kiosk.{code}.evt.receipt.transaction` | `ReceiptContext`: kiosk, the user's `ID` and `Code`, transaction, lines | The controller removes duplicates on `transaction_id` through `notification_dedupe`. A JetStream redelivery never sends twice. The controller fills in the user's `Name` and `Email` from its own users, by `Code`. |
 | `kiosk.{code}.evt.alert.lowstock` | `LowStockContext` | Scoped to the day, on purpose. It means "tell me once per item per day", not only a redelivery guard. |
 | `kiosk.{code}.evt.alert.maintenance` | `MaintenanceContext` | One email per transaction. The controller removes duplicates on the transaction id (`Ref`), so a redelivery gives one send. |
 

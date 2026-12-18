@@ -108,7 +108,6 @@ transaction.
   "user_id": "...",
   "user_code": "...",
   "user_group": "optional",
-  "user_name": "optional",
   "started_at": "RFC3339",
   "completed_at": "RFC3339",
   "ts": "RFC3339 UTC, same instant as completed_at",
@@ -301,14 +300,13 @@ idempotent replay of a command punch does **not** publish again.
   "location_code": "...",
   "user_id": "kiosk-local users.id",
   "user_code": "EMP-2",
-  "user_name": "Bob",
   "direction": "in" | "out",
   "ts": "RFC 3339 UTC, the business time (an admin can backdate it)",
   "source": "self" | "foreman" | "admin" | "controller_admin",
   "recorded_by_user_code": "foreman's code (source=foreman)",
   "admin_id": "kiosk admins.id (source=admin)",
   "controller_admin_id": "controller admin id (source=controller_admin)",
-  "reason": "...",
+  "reason": "free text, required for admin and controller_admin",
   "force": false,
   "command_id": "...",
   "job_code": "optional job or work-order tag, supplied on a clock-in",
@@ -347,6 +345,10 @@ The stream keeps it for future drift detection and analytics.
 A managed node publishes this event beside `evt.transaction.complete`. It
 carries the receipt context, and the controller's notifier fills in the
 template and sends it. See [Notifications](notifications.md).
+
+The context names the worker by `ID` and `Code` only. The controller finds the
+worker's `Name` and `Email` in its own users by `Code`. A code it does not know
+keeps what the event carried.
 
 ### `evt.alert.lowstock` (managed mode only)
 
@@ -1139,6 +1141,15 @@ The controller reads the stream with one durable consumer:
 | Filters | `transaction.complete`, `item.*`, `inventory.adjust`, `integrity.rebuild`, `checkout.admin_close`, `instance.lifecycle`, `receipt.transaction`, `alert.lowstock`, `alert.maintenance`, `timeclock.punch`, each under `kiosk.*.evt.` |
 
 `evt.scan.rfid.observed` is in the stream, but no consumer filter selects it.
+
+**A history service** may read `KIOSK_EVENTS` (ADR 0010 in platform-docs).
+The events name a person only by `user_id` and `user_code`. Five fields hold
+text people write, and the controller needs them: a punch's `note` and
+`reason`, an admin close's `notes`, and the `reason` of a stock adjustment and
+of a unit's lifecycle change. Give the history service
+`DROP_FIELDS=cred,note,notes,reason`, so it keeps none of them. The list
+applies to every stream the service reads, so it also drops access control's
+tap `reason`.
 
 ### KV buckets
 
