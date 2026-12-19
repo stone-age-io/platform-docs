@@ -98,6 +98,8 @@ A request mirrors the backend's own API, with the limits and errors that [ADR 00
 
 The subjects have no scope token, because an account runs one history service. The helpdesk has no scope inside a tenant account for the same reason (ADR 0008 rule 1). So a client needs no lookup to find the service. A second instance joins the same queue group, and VictoriaMetrics scrapes only one of them (below).
 
+*(Amended 2026-12-19: the subjects are `history.{code}.cmd.metrics.query`, `.metrics.query_range` and `.events.query`, under the instance's Thing code, and rule 6's permissions are `history.*.cmd.metrics.>` and `history.*.cmd.events.>`. The watchdog had moved to `watchdog.{code}.cmd.*` for the same one-per-account case ([services ADR 0005, As implemented, item 4](../vendor/services/docs/decisions/0005-watchdog-service.md#as-implemented)), and the two account services should not read ADR 0008 rule 1 opposite ways. The scope token is the Thing code, as the Agent's, so the console can join the endpoints to the Thing. A client knows the code, or finds it with `$SRV.INFO.history`. There is still one instance per account. Shipped in the services release after v0.6.0.)*
+
 **It serves the inventory.** Each minute it calls `GET /api/me/inventory` (rule 5). It serves the answer at `GET /inventory` on its HTTP port, as `stone_thing_info` and `stone_location_info` with the labels that ADR 0004 rule 3 lists, and the organization's VictoriaMetrics scrapes it. When a Thing moves, the scrape that first shows its new location also ends the old series with a staleness marker. So the Thing never has two info series, which ADR 0004's pushed series did for minutes after a move ([ADR 0004, Limits](./0004-long-term-data-and-location-path.md#limits-to-know)). Step 1 confirmed this. If the service cannot reach the platform, it keeps serving the last answer, and `history_inventory_age_seconds` says how old that answer is.
 
 - **VictoriaMetrics scrapes exactly one history instance.** Two targets that serve the same inventory give each Thing two info series, and every join then fails with a duplicate-series error.
@@ -177,6 +179,8 @@ An empty optional field is left out. The route never returns a record id, `metad
 |---|---|---|
 | Publish on `history.cmd.metrics.>` | Numbers about things | Anything that draws a chart, such as wall screens and viewers |
 | Publish on `history.cmd.events.>` | Events, which often say who did what | Roles that you trust with that |
+
+*(Amended 2026-12-19: `history.*.cmd.metrics.>` and `history.*.cmd.events.>`, now that the subjects carry the Thing code; see rule 3.)*
 
 The NATS role linked to a login decides, as it decides every other read on the bus ([Authorization §1](../authorization.md#1-the-five-tenant-roles)). The service checks nothing. The demo seed gives `console-readonly` neither, because the console draws no history (step 6). `console-operator` already allows both.
 

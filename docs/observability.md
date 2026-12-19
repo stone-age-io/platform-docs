@@ -262,26 +262,30 @@ no `msg_id`, and its time tells it apart.
 
 ## 7. Who Can Read History
 
-**Over NATS.** The service answers on three subjects, with the store's own
-answer, unchanged:
+**Over NATS.** The service answers on three subjects under its Thing code,
+with the store's own answer, unchanged:
 
 | Subject | Request |
 |---|---|
-| `history.cmd.metrics.query` | The Prometheus `query` parameters, as JSON |
-| `history.cmd.metrics.query_range` | The Prometheus `query_range` parameters |
-| `history.cmd.events.query` | The LogsQL `query`, `start`, `end` and `limit` |
+| `history.{code}.cmd.metrics.query` | The Prometheus `query` parameters, as JSON |
+| `history.{code}.cmd.metrics.query_range` | The Prometheus `query_range` parameters |
+| `history.{code}.cmd.events.query` | The LogsQL `query`, `start`, `end` and `limit` |
 
 ```bash
-nats req history.cmd.metrics.query '{"query": "thing_celsius{thing=\"TP-001\"}"}'
+nats req history.HIST-01.cmd.metrics.query '{"query": "thing_celsius{thing=\"TP-001\"}"}'
 ```
+
+An organization runs one history service, so a client can be configured with
+its code, or find it with `$SRV.INFO.history`, whose metadata carries `code`.
+Services v0.6.0 and earlier answered on `history.cmd.*`, with no code.
 
 The limits and errors are in [History §4](./vendor/services/docs/history.md#4-endpoints).
 The NATS role of the login decides who may ask, in two halves:
 
 | Permission | What it reads | Give it to |
 |---|---|---|
-| Publish on `history.cmd.metrics.>` | Numbers about things | Anything that draws a chart, such as wall screens and viewers |
-| Publish on `history.cmd.events.>` | Events, which often say who did what | Roles that you trust with that |
+| Publish on `history.*.cmd.metrics.>` | Numbers about things | Anything that draws a chart, such as wall screens and viewers |
+| Publish on `history.*.cmd.events.>` | Events, which often say who did what | Roles that you trust with that |
 
 The service checks nothing itself, and it cannot tell who asked.
 
@@ -291,7 +295,7 @@ reaches a store. Grafana's open-source edition gives a data source to a whole
 Grafana organization, not to some of its users. So put the VictoriaMetrics
 data source where every viewer can use it, and the VictoriaLogs data source in
 a second Grafana organization, or a second Grafana, for the people you would
-give `history.cmd.events.>`. If the stores run without a login, as in the
+give `history.*.cmd.events.>`. If the stores run without a login, as in the
 demo, keep them where only Grafana and the history service can reach them.
 
 ---
