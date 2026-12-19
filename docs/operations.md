@@ -572,6 +572,15 @@ other's code.
   optional. Each process needs a Thing provisioned from its application's
   `contract/`, and keeps its credential files outside its PocketBase data
   directory. A Thing with a device-held NATS key needs platform v0.21.0.
+- **The history service needs platform v0.27.0**, for
+  `GET /api/me/inventory` and `things.reads_inventory` (ADR 0010). Upgrade the
+  Control Plane first. Then an owner or admin ticks **Can read the inventory**
+  on the service's Thing. Services v0.6.0 also moves the watchdog's endpoints
+  under its Thing code and changes its Thing Type's prefix: follow the steps in
+  the services CHANGELOG. Access control v0.5.0 and kiosk v0.3.0 change wire
+  fields. A rule or dashboard that reads `cred` or `user_name` from an event
+  must change, and so must a client or payroll import that reads a punch's
+  `occurred_at`. Upgrade every process of one application together.
 
 ---
 
