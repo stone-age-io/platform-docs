@@ -18,7 +18,7 @@ version says so.
 | Helpdesk | v0.4.0 | [Helpdesk docs](./vendor/helpdesk/README.md). [CHANGELOG](https://github.com/stone-age-io/helpdesk/blob/main/CHANGELOG.md) |
 | Kiosk | v0.4.0 | [Kiosk docs](./vendor/kiosk/README.md). [CHANGELOG](https://github.com/stone-age-io/kiosk/blob/main/CHANGELOG.md) |
 | Application kit (`stone-age-io/kit`) | v0.3.0 | [README](https://github.com/stone-age-io/kit#readme). A Go library the applications build on, not something you run |
-| `stone-esp32` (an ESP32 as a Thing) | v0.3.1 | [Firmware docs](./vendor/stone-esp32/README.md). A device can get its credential from the platform (`stone_platform_bootstrap()`, and `web_config` in ESPHome). It pins nats-esp32 v3.0.0 |
+| `stone-esp32` (an ESP32 as a Thing) | v0.3.2 | [Firmware docs](./vendor/stone-esp32/README.md). A device can get its credential from the platform (`stone_platform_bootstrap()`, and `web_config` in ESPHome). It pins nats-esp32 v3.0.0 |
 | `nats-esp32` (the NATS client it uses) | v3.0.0 | [nats-esp32 docs](./vendor/nats-esp32/README.md). v3.0.0 drops libsodium |
 
 Platform v0.28.0 is built on these upstream versions:
