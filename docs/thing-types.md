@@ -152,14 +152,14 @@ then be token 2 and the channel token 3, and the history service skips every
 such message.
 
 The `app.` root is still fine on the Thing Type of a central process that
-declares no operations, such as `app.acc.{thing}` for accessd or
-`app.kiosk.{thing}` for the kiosk controller in their contract folders. A type
-with no operations resolves no subjects, so its prefix is only a label. What
-it must not be is `kiosk.{thing}`: that is the kiosk nodes' own tree, whose
-second token is a node's code, and a role granting the nodes `kiosk.*.>` would
-match the controller too. The demo gives the kiosk controller the default
-prefix, `kiosk-controller.{thing}`, which keeps it out of that tree the same
-way. Thing Type codes and application namespaces share token 0, and the same
+declares no operations, such as `app.acc.{thing}` for accessd and
+`app.helpdesk.{thing}` for the helpdesk in their contract folders. A type
+with no operations resolves no subjects, so its prefix is only a label. The
+default works as well, and is what the kiosk controller uses, in its contract
+and in the demo: `kiosk-controller.{thing}`. What its prefix must not be is
+`kiosk.{thing}`: that is the kiosk nodes' own tree, whose second token is a
+node's code, and a role granting the nodes `kiosk.*.>` would match the
+controller too. Thing Type codes and application namespaces share token 0, and the same
 organization admin controls both, so the platform does not check for a clash.
 
 ### What a code may contain
