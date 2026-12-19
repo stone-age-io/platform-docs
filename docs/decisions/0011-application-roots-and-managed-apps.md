@@ -4,7 +4,7 @@ nav_order: 110
 ---
 # ADR 0011: One Owner per Root Token, Server Names, and Managed Applications
 
-**Status:** Accepted, 2026-12-19. Not yet implemented; see [Implementation order](#implementation-order).
+**Status:** Accepted, 2026-12-19. Implemented, 2026-12-19, and not yet released: step 1 in platform `2f6fa1c`, step 2 in helpdesk `49825b4`, step 3 in access control `7064a5c`, kiosk `e2908fc` and platform `569c31f`, which also stops the demo's `application` role writing the imported helpdesk shape. Step 4 is these docs.
 **Date:** 2026-12-19
 
 > This ADR is ecosystem-scoped, like [ADR 0008](./0008-application-namespace.md). It decides who may use a subject's first token, what the central process of an application is called, and how an application that serves several organizations reads its subjects. It adds one validation to the platform and one setting to the helpdesk, and renames three Thing Types.

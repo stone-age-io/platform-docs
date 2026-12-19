@@ -23,7 +23,15 @@ it does not name. See `stone apply --help` (TEMPLATES).
 |---|---|---|
 | `tool-kiosk` | each kiosk node (`cmd/kiosk`) | `kiosk-node` |
 | `timeclock-terminal` | each timeclock terminal (`cmd/timeclock`) | `kiosk-timeclock` |
-| `kiosk-controller` | the controller (`cmd/controller`) | `kiosk-controller` |
+| `kiosk-server` | the controller (`cmd/controller`) | `kiosk-controller` |
+
+The controller's Thing Type was `kiosk-controller` before ADR 0011 in
+platform-docs named every central process `{app}-server`: "controller" means
+door hardware in access control. The binary and its role keep their names. A
+Thing's type can't change, and a type's prefix can't change while a Thing uses
+it, so an organization that already runs the controller recreates its Thing
+with the same code under `kiosk-server`, gives it a NATS user, and then
+deletes the old type.
 
 Give each process's NATS user the role in its row. The role is shared by every
 Thing of that kind, so its subjects use `*` for the kiosk code; pb-nats has no

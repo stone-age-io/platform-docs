@@ -151,16 +151,22 @@ Do not put them under a shared root such as `app.{app}.…`: the code would
 then be token 2 and the channel token 3, and the history service skips every
 such message.
 
-The `app.` root is still fine on the Thing Type of a central process that
-declares no operations, such as `app.acc.{thing}` for accessd in its
-contract folder. A type with no operations resolves no subjects, so its prefix
-is only a label. The default works as well, and is what the kiosk controller
-(`kiosk-controller.{thing}`) and the helpdesk (`helpdesk-server.{thing}`) use.
-[ADR 0011](./decisions/0011-application-roots-and-managed-apps.md) moves
-every central process to `{app}-server` with the default prefix. What its prefix must not be is
-`kiosk.{thing}`: that is the kiosk nodes' own tree, whose second token is a
-node's code, and a role granting the nodes `kiosk.*.>` would match the
-controller too. Thing Type codes and application namespaces share token 0, and the same
+**Token 0 has exactly one owner**
+([ADR 0011](./decisions/0011-application-roots-and-managed-apps.md)): a Thing
+Type whose Things publish under it, or an application that defines the
+subjects under it. They can be the same, when an application's Things are its
+scope: the `watchdog` and `history` types, and `tool-kiosk`, whose prefix
+`kiosk.{thing}` puts each node at token 1 of the kiosk tree. **A Thing Type
+never takes a root it does not own.**
+
+So the central process of an application with other Thing Types gets a type
+of its own, `{app}-server`, with the default prefix: `access-server`,
+`kiosk-server` and `helpdesk-server` in their contracts. It declares no
+operations, so its prefix is only a label, but the label must not land in its
+application's tree. `kiosk.{thing}` would put the kiosk server among the
+nodes, where a role granting them `kiosk.*.>` would match it too, and
+`helpdesk.{thing}` would read as a managed organization. There is no `app.`
+root. Thing Type codes and application namespaces share token 0, and the same
 organization admin controls both, so the platform does not check for a clash.
 
 ### What a code may contain

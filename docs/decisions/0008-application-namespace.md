@@ -77,7 +77,12 @@ Five rules.
   code come after the channel, in `{rest}`.
   The helpdesk has no scope inside a tenant account, and at the hub the
   organization code is its scope. An application states its count once, in
-  its protocol document.
+  its protocol document. *(Amended 2026-12-19: the helpdesk sentence is
+  replaced by [ADR 0011 rule 3](./0011-application-roots-and-managed-apps.md#3-a-managed-application-reads-both-shapes-with-no-mode-setting).
+  A managed application's scope count is fixed, and the import puts
+  `{org}` in front of it at the hub. Clients publish the relative subject in
+  every account, and the server reads both, filing the relative one under its
+  own organization.)*
 - **`{channel}`** is the kind of message, from the list in rule 2.
 - **`{rest}`** belongs to the application, as ADR 0003 rule 6 says of
   everything after the code.
