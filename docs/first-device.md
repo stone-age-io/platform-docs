@@ -108,9 +108,14 @@ button. The file holds the device's private key, so keep it like a password.
 Publish as the probe, with its file:
 
 ```bash
-nats --creds ./probe.creds pub "temp-probe.$CODE.temperature" \
+nats --creds ./probe.creds pub "temp-probe.$CODE.telemetry.temperature" \
   '{"celsius":-18.2,"ts":"2026-11-11T01:00:00Z"}'
 ```
+
+`telemetry` is the channel: it says what kind of message this is, so a
+stream and the [history service](./observability.md) can tell a reading from
+an event or a command
+([Thing Types §3](./thing-types.md#3-subject-templates-and-resolution)).
 
 The server accepts it. A publish outside the role fails, which shows that the
 credential carries the permissions:
@@ -155,13 +160,19 @@ it is connected.
 
 ## 7. Keep the readings
 
-To read history, put a JetStream stream over the subjects. In the console, an
-Owner or Admin creates one under **NATS → Streams** with the subject
-`temp-probe.>`. From a terminal:
+To read history, put a JetStream stream over the readings and events. In the
+console, an Owner or Admin creates one under **NATS → Streams** with the
+subjects `temp-probe.*.telemetry.>` and `temp-probe.*.evt.>`. From a terminal:
 
 ```bash
-stone js stream create TEMP_PROBE --subject 'temp-probe.>' --max-age 720h --storage file
+stone js stream create TEMP_PROBE \
+  --subject 'temp-probe.*.telemetry.>' --subject 'temp-probe.*.evt.>' \
+  --max-age 720h --storage file
 ```
+
+Do not use `temp-probe.>`. It would also hold the probe's commands, and the
+stream would answer each request with its own acknowledgement, ahead of the
+device ([Observability §4](./observability.md#4-what-is-kept-and-where)).
 
 A **Chart** widget with **Use JetStream (History)** then shows the stored
 readings when you open the dashboard ([Dashboards §3](./dashboards.md#3-data-sources)).
