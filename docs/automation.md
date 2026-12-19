@@ -29,7 +29,9 @@ it:
   it a Thing of its own and run the
   [creds-keeper](./vendor/services/docs/creds-keeper.md) binary beside it, so
   Regenerate, Revoke and deactivation reach it
-  ([ADR 0009 §3](./decisions/0009-thing-credentials-in-kit.md#3-the-creds-keeper-binary-stays-for-programs-that-are-not-ours));
+  ([ADR 0009 §3](./decisions/0009-thing-credentials-in-kit.md#3-the-creds-keeper-binary-stays-for-programs-that-are-not-ours)).
+  Set its [`code`](./vendor/rule-router/docs/11-configuration.md#code--thing-code)
+  to the Thing's code, so the console shows the running process on it;
 - **at the edge**, beside a site's leaf node, so local rules keep running
   during a WAN outage. There it can use the gateway's creds file, which the
   Agent keeps current ([Leaf Nodes §5](./leaf-nodes.md#5-deploy-flow));
