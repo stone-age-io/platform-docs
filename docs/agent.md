@@ -298,10 +298,10 @@ nats micro stats stone-agent       # requests, errors and timings per command
   `$SRV.>` on publish, which the seeded `console-operator` role has and
   `console-readonly` does not.
 - **The Agent's NATS role needs `$SRV.>` on subscribe.** The demo seed's `device`
-  and `gateway` roles have it. They do not cover the Agent's own subjects
-  under the default `subject_prefix: agents`, so either set the prefix to a
-  subtree the role allows or add `agents.>` to the role. Without it, commands still work, but the Agent is
-  not in the list and its `nats_permissions` check warns.
+  and `gateway` roles have it, and `agents.>` for the Agent's own subjects
+  under the default `subject_prefix: agents`. Platform v0.27.0 and earlier
+  seeded the roles without `agents.>`: add it to the role, or re-run the seed
+  after upgrading. A role of your own needs both.
 - **Behind a leaf, the uplink needs it too.** A request from the hub crosses the
   leaf connection only if the leaf's own credential allows `$SRV.>` ([Leaf
   Nodes](./leaf-nodes.md)).
