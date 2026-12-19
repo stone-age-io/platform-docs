@@ -36,6 +36,9 @@ Organizations.
     set**. Creation refuses a
     code that is already in use and does not invent `acme-2`, because the code
     goes into signed account JWTs and printed labels.
+  - It can't be a channel name: `cmd`, `evt`, `heartbeat` or `telemetry`. A
+    name that derives to one, such as "Telemetry", needs an explicit code
+    ([ADR 0011](./decisions/0011-application-roots-and-managed-apps.md#4-a-code-is-never-a-channel-name)).
   - See [ADR 0002](./decisions/0002-organization-code-namespace.md).
 - **Ownership:** an Organization has an **Owner** field. The field grants
   nothing by itself: setting it gives that user an `owner` membership, and the
@@ -99,7 +102,8 @@ Locations are the physical or logical hierarchy of your sites. They answer
 - **Location code:** an identifier such as `CHI-W-A`, unique within the
   Organization (ignoring case).
   - It must match `^[A-Za-z0-9][A-Za-z0-9_-]{0,62}$`: no dots, NATS wildcards
-    or spaces ([why](./thing-types.md#what-a-code-may-contain)).
+    or spaces, and it can't be a channel name such as `cmd`
+    ([why](./thing-types.md#what-a-code-may-contain)).
   - Use the name already on the door or drawing (`RM-204`). A Location saved
     with no code gets a [generated one](./thing-types.md#generated-codes) under
     its type's prefix.

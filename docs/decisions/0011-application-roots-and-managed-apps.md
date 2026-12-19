@@ -163,10 +163,13 @@ words everywhere.
 
 ## Implementation order
 
-1. **The platform validation (rule 4).** A migration lists any organization,
-   Thing or Location whose code is a channel name and refuses to run if it
-   finds one, as the code backfill in ADR 0002 does. It does not pick a new
-   code.
+1. **The platform validation (rule 4).** The create hooks refuse the four
+   names. A migration lists any organization, Thing or Location that already
+   has one, and warns. *(Amended 2026-12-19, before it was built: this step
+   first had the migration refuse to run, as the code backfill in ADR 0002
+   did. A code is frozen, and an organization's code can never change, so a
+   refusal would stop a deployment nobody could repair. A Thing or Location
+   can be recreated with another code.)*
 2. **The helpdesk (rule 3).**
    - `org_code` (`HELPDESK_ORG_CODE`) is required; startup refuses without it.
    - The intake stream and consumer take `helpdesk.cmd.tickets.>` beside

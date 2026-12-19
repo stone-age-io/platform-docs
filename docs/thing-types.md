@@ -173,6 +173,14 @@ hardware (`DOOR-1`, `KC-DC1`, `GW-KC-01`), so lowercasing them would make the
 label and the record disagree. An Organization code is different: the platform
 makes it from a name and nobody types it on site, so it is lowercase only.
 
+**Four words are never a code.** An Organization, Thing or Location can't
+have the code `cmd`, `evt`, `heartbeat` or `telemetry`, in any case. They are
+the channel names, and an application that serves several organizations tells
+its two subject shapes apart by where the channel sits
+([ADR 0011 rule 4](./decisions/0011-application-roots-and-managed-apps.md#4-a-code-is-never-a-channel-name)).
+A generated code never is one. A code like `cmd-1` is fine. Thing Type and
+Location Type codes are not affected.
+
 **A code is stored as typed, but uniqueness ignores case.** `cam-1` and
 `CAM-1` cannot both exist in one organization, and subjects use the stored
 spelling exactly, because NATS is case-sensitive. A lookup a person makes can
