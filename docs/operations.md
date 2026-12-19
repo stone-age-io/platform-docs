@@ -575,7 +575,8 @@ other's code.
 - **The history service needs platform v0.27.0**, for
   `GET /api/me/inventory` and `things.reads_inventory` (ADR 0010). Upgrade the
   Control Plane first. Then an owner or admin ticks **Can read the inventory**
-  on the service's Thing. Services v0.6.0 also moves the watchdog's endpoints
+  on the service's Thing, or runs `stone thing update <code> --reads-inventory`
+  ([Stone CLI](./stone-cli.md)). Services v0.6.0 also moves the watchdog's endpoints
   under its Thing code and changes its Thing Type's prefix: follow the steps in
   the services CHANGELOG. Access control v0.5.0 and kiosk v0.3.0 change wire
   fields. A rule or dashboard that reads `cred` or `user_name` from an event

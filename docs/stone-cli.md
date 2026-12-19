@@ -66,7 +66,7 @@ graph TB
 Every release has binaries for linux, darwin and windows, on amd64 and arm64:
 
 ```sh
-VERSION=0.13.0  # the stone version on the Versions page
+VERSION=0.14.0  # the stone version on the Versions page
 curl -sSLO https://github.com/stone-age-io/stone-cli/releases/download/v${VERSION}/stone_${VERSION}_linux_amd64.tar.gz
 tar xzf stone_${VERSION}_linux_amd64.tar.gz     # unpacks ./stone, LICENSE, README.md, SKILLS.md
 ./stone --version
@@ -334,6 +334,16 @@ stone nebula-host update gw-01 --public-key @host.pub
 The choice is made at provision and cannot be changed. A key can be set only
 while the identity has none. See
 [NATS Security §4](./concepts/nats-security.md#device-held-keys).
+
+**Reading the inventory** (stone 0.14.0, platform v0.27.0). A Thing that runs
+the history service needs `reads_inventory` before
+[`GET /api/me/inventory`](./api-reference.md#get-apimeinventory) answers it.
+`provision` cannot set it, because the route takes no such field, so grant it
+afterwards. Only owners and admins can:
+
+```sh
+stone thing update hist-01 --reads-inventory         # --reads-inventory=false withdraws it
+```
 
 ### Lookup by id or natural key
 

@@ -193,7 +193,7 @@ collection, and the organization is the caller's own.
 ```
 
 - **Only a Thing marked `reads_inventory`.** An owner or admin sets it on the
-  Thing's edit form. Any other Thing gets `403`, and so does a `users` session.
+  Thing's edit form, or with `stone thing update <code> --reads-inventory`. Any other Thing gets `403`, and so does a `users` session.
   When the flag is cleared, the next call is refused. A deactivated Thing
   cannot sign in, and its old token is refused.
 - `organization` is the organization's code. `type` is the type's code and
