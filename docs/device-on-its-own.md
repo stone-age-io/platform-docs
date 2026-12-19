@@ -80,7 +80,7 @@ does.
 shows how to get the `.creds` file out of the platform. A device can also
 fetch it itself: it signs in as its Thing with the Thing's email and password,
 as the Agent does, and takes the credential its NATS identity carries.
-stone-esp32 does this from its next release
+stone-esp32 does this from v0.3.0
 ([Firmware](./vendor/stone-esp32/README.md#from-the-platform)).
 
 ---
