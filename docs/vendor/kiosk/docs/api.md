@@ -32,7 +32,8 @@ The **Auth** column in each table uses three values:
   terminal only ([§7](#7-virtual-timeclock-terminal)).
 
 The checkout routes are anonymous. They assume that the kiosk node is
-physically secured and bound to `127.0.0.1`. The application identifies the
+physically secured and bound to `127.0.0.1`, or, when it drives several
+terminals, to an isolated LAN that only those terminals share. The application identifies the
 worker by a badge scan: the scanned `code` resolves to a `users` record.
 
 ---

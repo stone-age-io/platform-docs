@@ -403,6 +403,12 @@ emails each active worker their own timesheet. See
 ::: warning Never expose `kiosk-app` this way
 The API of a kiosk node is anonymous by design. Its trust boundary is the box
 and its `127.0.0.1` bind. Only the timeclock terminal authenticates each user.
+
+A node that drives several terminals binds beyond localhost, so its trust
+boundary is the LAN those terminals share. Anything on that LAN can check
+out, return or punch as any user code. Keep the node and its terminals on a
+segment of their own, bind `server.bind` to that segment's address, and
+firewall the port to the terminals.
 :::
 
 ---

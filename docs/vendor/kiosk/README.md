@@ -99,7 +99,12 @@ contract between the binaries.
   that value on `transactions.terminal_id`. The value is descriptive only and
   never an auth boundary. A kiosk node with more than one RFID reader also
   adds `?reader={reader_id}` per screen. One screen with one reader needs
-  neither parameter.
+  neither parameter. **The LAN is then the trust boundary.** The other screens
+  reach the node over the network, so it binds beyond `127.0.0.1`, and its
+  checkout and punch routes are anonymous: anything that can reach the port
+  can check out, return or clock in and out as any user code. Give the node
+  and its terminals a network segment of their own, and firewall the port to
+  the terminals' addresses ([Operations](docs/operations.md#harden-a-public-host)).
 - **Ready for a fleet.** Every transaction carries `kiosk_code` and
   `location_code`, and optionally `terminal_id` and `enclosure_id`. Every state
   change goes through `events.Publish`, which always logs through slog. When

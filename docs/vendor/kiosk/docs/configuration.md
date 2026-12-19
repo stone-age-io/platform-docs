@@ -105,7 +105,7 @@ definition.
 | `kiosk.code` | string | required | The stable identity of the kiosk node. Every transaction carries it. Not used on the controller. |
 | `kiosk.location_code` | string | required | Site or yard identifier. Not used on the controller. |
 | `server.port` | int | `8090` | HTTP port. `controller.yaml.example` sets `8091`. |
-| `server.bind` | string | `"127.0.0.1"` | Bind address. Keep localhost on a kiosk node, because the touchscreen is the only client. |
+| `server.bind` | string | `"127.0.0.1"` | Bind address. Keep localhost on a kiosk node with one touchscreen, the only client. A node that drives several terminals binds the address of the isolated LAN they share, not `0.0.0.0`: its checkout routes are anonymous, so that LAN is its trust boundary ([Operations](operations.md#harden-a-public-host)). |
 | `session.idle_timeout` | duration | `5m` | How long an in-memory cart lives with no activity. A zero or negative value counts as unset, because it would expire every cart the instant it was created. |
 | `scanning.user_qr_prefix` | string | `""` | Optional. A scan that starts with this prefix resolves as a user only. The example config sets `"U:"`. |
 | `scanning.item_barcode_prefix` | string | `""` | Optional. The same rule for items. |
