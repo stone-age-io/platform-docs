@@ -18,8 +18,10 @@ are in [Hardware & Readers](hardware.md); every config key is in
 
 The controller is one Go binary
 ([`cmd/access-controller`](https://github.com/stone-age-io/access-control/blob/main/cmd/access-controller/main.go)) with its runtime
-in [`internal/controller`](https://github.com/stone-age-io/access-control/blob/main/internal/controller). It talks to the rest of the
-system only over NATS.
+in [`internal/controller`](https://github.com/stone-age-io/access-control/blob/main/internal/controller) and the pure rules that
+runtime applies (the policy model, the door state machine, aux points and fire,
+the reconcile steps) in [`internal/core`](https://github.com/stone-age-io/access-control/blob/main/internal/core). It talks to the
+rest of the system only over NATS.
 
 - **Identity is `controller.code`.** It must match a `controllers` record.
   Local config holds only identity and hardware selection: the code, the
@@ -102,8 +104,9 @@ accessd. See [Controller](configuration.md#11-controller) for every key.
 
 ::: warning An empty `controller.code` drives nothing
 The box logs `no controller code configured; no portals will be armed`, arms
-no portal or aux point, writes no area shadow and publishes no heartbeat. It
-still runs, so the mistake is easy to miss without the status page.
+no portal or aux point, writes no area shadow, publishes no heartbeat and
+answers no health requests. It still runs, so the mistake is easy to miss
+without the status page.
 :::
 
 ### Devices
@@ -620,8 +623,8 @@ Notes for scripts:
 - `policy.state` is `synced`, `cached` or `loading`. `policy.synced` is true
   only for `synced`. `syncedAt` is the cache's freshness time and is the zero
   time unless the state is `cached`.
-- `portals` and `fire` are `null` when empty. `fire` lists only active
-  locations.
+- `portals` and `fire` are `null` when empty, and `decisions` is left out.
+  `fire` lists only active locations.
 - For a portal with `armed: false`, the live fields (`posture`, `source`,
   `door`, `held`, `override`, `authOpen`) are empty or false. The binding
   fields are still filled.
@@ -677,7 +680,10 @@ The binaries share one metrics package. accessd's labelled counters
 (`audit_writes_total`, `notify_sends_total`, `webhook_posts_total`,
 `disarm_sink_total`, `controller_heartbeats_received_total`) are registered
 but never incremented here, so they do not appear. The registry carries no
-Go runtime or process collectors beyond the two gauges above.
+Go runtime or process collectors beyond the two gauges above. With
+`platform.url` set, the kit's credential keeper adds
+`creds_keeper_last_sync_timestamp_seconds`, `creds_keeper_sync_errors_total`
+and `creds_keeper_credential_changes_total`.
 
 For alerting on connectivity, use `nats_connection_status`. The watch-state
 gauge drops to `0` only when the watcher is being rebuilt, not for the whole
@@ -689,9 +695,10 @@ Logs are JSON on stdout by default (`logging.*`). Every line carries
 `app: access-controller`, `controller` and `location`, and most carry a
 `component`: `natsx`, `policystore`, `policycache`, `statuswriter`, `runtime`,
 `portal-manager`, `aux-manager`, `area-manager`, `commands`, `heartbeat`,
-`nats-reader`, `osdp-reader`, `osdp-bus`, `multi-reader`, `gpio`, `i2c` or
-`diagnostics`. The time key is `timestamp` (ISO 8601). The logger samples:
-after the first 100 identical messages in a second, it keeps every 100th.
+`nats-reader`, `osdp-reader`, `osdp-bus`, `multi-reader`, `gpio`, `i2c`,
+`health`, `credskeeper` or `diagnostics`. The time key is `timestamp` (ISO
+8601). The logger samples: after the first 100 identical messages in a second,
+it keeps every 100th.
 
 Lines worth searching for:
 
@@ -728,8 +735,8 @@ its version and start time. See
 The service has one read-only endpoint, `health`, on
 `acc.{location}.cmd.ctrl.{code}.health`. It answers with the
 [status page](#5-the-local-status-page)'s report without the recent decisions,
-which carry raw credential values. It is always on, and nothing can be
-controlled through it:
+which carry raw credential values. It is always on (given a `controller.code`
+and `controller.location`), and nothing can be controlled through it:
 
 ```
 nats req acc.hq.cmd.ctrl.ctrl-hq-1.health ''
@@ -745,6 +752,7 @@ Read `policy.state` first: `synced`, `cached` or `loading`. See
 | | Direction | Port | When |
 | :--- | :--- | :--- | :--- |
 | NATS: policy watch, events, status, heartbeat, commands, taps, discovery, health | **outbound** | 4222 (or your hub's) | always |
+| Platform (credential keeper) | **outbound** | `platform.url` | only when `platform.url` is set |
 | OSDP readers | local RS485 | the model's serial port | `reader: osdp` or `both` |
 | Status page (`/status`, `/status.json`) | **listens** | `127.0.0.1:2115` | only when `diagnostics.enabled` |
 | Prometheus `/metrics` | **listens** | `metrics.address` (`:2114` in the example config, all interfaces) | only when `metrics.enabled` |

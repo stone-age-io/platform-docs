@@ -72,16 +72,24 @@ which writes rows of the same shape.
    - It writes one `transaction_lines` row.
    - It applies the side effect of the action:
      - `checkout` inserts N rows into `open_checkouts`.
-     - `return` deletes up to N rows. If fewer rows match, it marks the line
-       `uncorrelated=true`. For a serialized item, `item_instance` identifies
-       the row. For a non-serialized item, only rows of the
+     - `return` deletes up to N rows. For a serialized item, `item_instance`
+       identifies the row. Before it writes the line, commit finds the
+       unit's current holder on the server and sets
+       `original_checkout_user` to that holder when it is not the cart user.
+       For a non-serialized item, only rows of the
        `original_checkout_user` are eligible, or of the cart user if that
        field is empty. The resolver never takes rows from another user.
+       If fewer rows match, the return is uncorrelated. Commit then rejects
+       the whole cart, unless `returns.allow_uncorrelated` is true and the
+       cart user is a foreman. Only in that case does it mark the line
+       `uncorrelated=true`.
      - `consume` decrements `items.quantity_on_hand`. It writes nothing to
        `open_checkouts`.
 4. It commits the database transaction.
 5. **After** the commit succeeds, it publishes one `transaction.complete`
    event and one `item.{action}` event per line through `events.Publish`.
+   It also publishes one `instance.lifecycle` event for each serialized unit
+   that a return sent to maintenance.
    That always writes a slog line, and it publishes to NATS when NATS is
    configured.
 
@@ -93,9 +101,9 @@ which writes rows of the same shape.
   delete a line.
 - **`open_checkouts` is a function of the ledger.** Each row in
   `open_checkouts` has a `transaction_line` FK behind it. If you delete the
-  table and replay the ledger, you get the same content. `commit.Commit` is the
-  only writer of the table, and the `open_checkouts` collection rules are
-  closed too.
+  table and replay the ledger, you get the same content. Only the commit
+  package (`commit.Commit` and `commit.AdminClose`) and the integrity rebuild
+  write the table, and the `open_checkouts` collection rules are closed too.
 - **Events fire only after the database commit succeeds.** If the database
   transaction rolls back, nothing is published. No event can announce
   something that did not happen.
@@ -164,9 +172,8 @@ The design has costs:
   v1. We keep the whole ledger on purpose.
 - **Hot-path validation is in the commit code, not in the schema.** Rules such
   as "a serialized line must carry an instance" or "consume applies only to
-  consumables" live in Go, not in collection rules. The same code path runs
-  interactive commits and ledger replays, and a replay does not validate
-  again.
+  consumables" live in Go, not in collection rules. A ledger replay trusts the
+  stored rows and does not run commit's validation again.
 
 ---
 
@@ -194,10 +201,12 @@ Both the integrity *check*
 on `admin_close`. So an admin force-close shows no false drift, and the
 rebuild does not restore the closed row.
 
-Returns and admin closes reduce the holder's rows **only**. When a return
-subtracts more than the holder has, the replay takes nothing from another
-user. The other users' rows stay, and the line is stamped `uncorrelated`. The
-replay matches `commit.candidateOpenRows` exactly on this point.
+For a non-serialized item, returns and admin closes reduce the holder's rows
+**only**. When a return subtracts more than the holder has, the replay takes
+nothing from another user. The other users' rows stay. Commit already
+stamped such a line `uncorrelated` when it wrote it, and the replay does not
+change the line. A serialized line removes the row of its instance. The
+replay matches `commit.candidateOpenRows` exactly on these points.
 
 ### The integrity check
 
@@ -214,7 +223,8 @@ A healthy result has both arrays empty and `expected_open == actual_open`.
 
 `POST /api/kiosk/integrity/rebuild` deletes the table and inserts it again
 from the replay, inside one database transaction. Each rebuilt row gets the
-source line's `completed_at` as `checked_out_at`, and an FK to the
+`completed_at` of the source line's transaction as `checked_out_at`, and an
+FK to the
 `transaction_line` it came from. So aging and audit reports stay correct
 after a rebuild.
 
@@ -229,19 +239,27 @@ Every ledger write produces events on NATS. Subjects follow
 
 - `kiosk.{code}.evt.transaction.complete`: one per commit.
 - `kiosk.{code}.evt.item.{action}`: one per line. `{action}` is `checkout`,
-  `return`, `consume` or `admin_close`.
+  `return` or `consume`.
+- `kiosk.{code}.evt.checkout.admin_close`: one per admin force-close, from
+  `commit.AdminClose`. An admin close publishes this subject instead of
+  `transaction.complete` and `item.{action}`.
 
-Two more event subjects travel beside them but start outside the commit path:
+Other event subjects travel beside them. These two carry ledger-adjacent
+changes:
 
 - `kiosk.{code}.evt.inventory.adjust` comes from admin stock adjustments
   ([`stock_adjust.go`](https://github.com/stone-age-io/kiosk/blob/main/internal/handlers/stock_adjust.go)). It is also the
   quantity side effect of a `lost` or `damaged` admin close of a
   **quantity-tracked** item. A serialized close does not emit it. The unit's
   removal travels on `evt.instance.lifecycle`, and the derived quantity
-  follows the count of active instances.
+  follows the count of non-retired instances.
 - `kiosk.{code}.evt.instance.lifecycle` comes from the `item_instances`
-  PocketBase record hooks, and from `commit.AdminClose` when it retires a
-  serialized unit.
+  PocketBase record hooks and from `instances.PerformSetStatus`. It also
+  comes from `commit.Commit` when a return sends a unit to maintenance, and
+  from `commit.AdminClose` when it retires a serialized unit.
+
+The rest (`integrity.rebuild`, `timeclock.punch`, the notification subjects
+and `scan.rfid.observed`) are in the [Wire Reference](protocol.md).
 
 The controller's JetStream stream binds `kiosk.*.evt.>`. Commands (`cmd`) and
 heartbeats (`heartbeat`) use core NATS. They stay outside the stream by
@@ -264,17 +282,18 @@ NATS broadcast is best-effort transport for consumers downstream.
 
 The controller binary embeds the same migrations as the kiosk node, plus a
 small set of controller-only collections. Its `transactions` and
-`transaction_lines` collections each get extra fields, used as idempotency
+`transaction_lines` collections each get extra fields. Most are idempotency
 keys:
 
 | Field | On | Purpose |
 | :--- | :--- | :--- |
 | `source_kiosk_code` + `source_transaction_id` | `transactions` (unique pair index) | One row per originating kiosk node and transaction. A redelivery is a no-op. |
 | `source_line_id` | `transaction_lines` (unique-when-non-empty) | The same idea, for lines. |
+| `source_item_instance_id` | `transaction_lines` (text) | The kiosk-side `item_instances.id` of a serialized line. Instances live only on the kiosk node, so the `item_instance` relation cannot resolve on the controller. The replay uses this column to pair a serialized checkout with its return. |
 
 A JetStream durable consumer named `controller-aggregator`
 ([`internal/controller/consumer.go`](https://github.com/stone-age-io/kiosk/blob/main/internal/controller/consumer.go))
-binds the `evt` channel and projects each event:
+reads an explicit list of `evt` subjects and projects each event:
 
 | Event | Projection |
 | :--- | :--- |
@@ -282,8 +301,10 @@ binds the `evt` channel and projects each event:
 | `evt.item.{action}` | One `transaction_lines` row. Then the aggregator recomputes the worker's open set for the fleet and writes it to the `open` family of `KIOSK_STATE` (see below). |
 | `evt.inventory.adjust` | One `inventory_audit` row, idempotent on `source_adjustment_id`. |
 | `evt.instance.lifecycle` | One `instance_lifecycle_audit` row, idempotent on `source_audit_id`. |
-| `evt.checkout.admin_close` | One `transactions` row and one `admin_close` line (`ProjectAdminCloseToLedger`), the same writes as `commit.AdminClose` makes locally. |
+| `evt.checkout.admin_close` | One `transactions` row and one `admin_close` line (`ProjectAdminCloseToLedger`), the same shape as the rows `commit.AdminClose` writes locally, with `closure_reason` and `notes`. `closed_by_admin` is set only for a close made from the controller. |
 | `evt.integrity.rebuild` | Acknowledged and logged, as an audit hook for a future operations view. The controller stores no `open_checkouts`, so it has nothing to rebuild. |
+| `evt.timeclock.punch` | One `time_punches` row, idempotent on `source_punch_id`. Then the aggregator writes the worker's state to the `punch` family of `KIOSK_STATE`. |
+| `evt.receipt.transaction`, `evt.alert.lowstock`, `evt.alert.maintenance` | Not projected. The controller renders and emails them ([Central Controller §4](controller.md#notifications)). |
 
 ### Open checkouts on the controller
 
@@ -315,7 +336,7 @@ The projection only adds rows. The controller never writes back to a kiosk
 node's ledger. Ledger data flows one way, from the kiosk node to the
 controller.
 
-`users` and `items` flow the other way, from the controller to the kiosk node
+`users`, `groups` and `items` flow the other way, from the controller to the kiosk node
 over JetStream KV. Those are catalog records, not ledger records. We split
 them on purpose. The controller manages the catalog and distributes it. The
 kiosk nodes generate the ledger at the edge, and the controller collects it.
@@ -337,9 +358,15 @@ storage layer enforces a unique, stable key:
 | Remote `inventory.adjust` command | unique-when-non-empty `command_id` on `stock_adjustments` | On the kiosk node: a retried command finds the earlier row and replies with the earlier result. It does not apply twice. |
 | Remote `checkout.close` command | unique-when-non-empty `command_id` on `transactions` | The same pattern, at transaction scope. |
 | Remote `instance.{create,set_status}` | unique-when-non-empty `command_id` on `instance_audit` | The same. |
+| `time_punches` projection | unique-when-non-empty `source_punch_id` | The same as the audit projections. |
+| Remote `timeclock.punch` command | unique-when-non-empty `command_id` on `time_punches` | On the kiosk node, the same pattern as `inventory.adjust`. |
 
 JetStream delivers at least once, so the consumer can see one event twice.
 The unique indexes make the second delivery a no-op, not a second write.
+
+There is also a first layer in the stream. The kiosk node publishes each
+event with a `Nats-Msg-Id` header, so the stream stores a repeated publish
+only once within its duplicate window.
 
 ---
 
@@ -407,18 +434,23 @@ The controller is not a database upgrade for the kiosk node. It is a
 projection target that uses the same row shapes for the ledger. It also has
 its own audit collections for the event families outside the ledger.
 
-You can delete the controller's `pb_data_controller/` and rebuild it with a
-`ledger.republish` on every kiosk node. That gives back the transaction and
-line data, and so the open-checkouts view that the controller derives from it.
-The exception is events older than the JetStream retention window. The next
-manual export pass would have to cover those.
+`pb_data_controller/` also holds the catalog (`items`, `users`, `groups` and
+`kiosk_items`), which is the source of truth for the fleet. So to rebuild a
+lost controller database, restore or re-seed the catalog first. The
+projection acknowledges and drops an event whose user or item it does not
+know. Then a `ledger.republish` on every kiosk node gives back the transaction
+and line data, and so the open-checkouts view that the controller derives
+from it. A `timeclock.republish` gives back `time_punches`. The
+`inventory_audit` and `instance_lifecycle_audit` projections have no
+republish command, so you cannot rebuild them.
 
 A republish reproduces admin force-closes exactly. It detects an admin-close
 transaction by its single `admin_close` line, and sends the same
 `checkout.admin_close` event as the live path. It does *not* send the
 `transaction.complete` and `item.{action}` pair of the regular walk. The
-controller projects that event into the same ledger rows that the kiosk node
-holds: a completed transaction and one `admin_close` line. So a replay drops
+controller projects that event into ledger rows of the same shape as the
+kiosk node holds: a completed transaction and one `admin_close` line, without
+`closure_reason`, `notes` or `closed_by_admin`. So a replay drops
 the holder's open row. Both projections are idempotent on
 `source_transaction_id` and `source_line_id`, so a second republish changes
 nothing.

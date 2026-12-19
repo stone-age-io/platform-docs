@@ -247,13 +247,13 @@ The node publishes this event on every `item_instances` status transition:
 | `action` | Transition |
 | :--- | :--- |
 | `create` | a new unit |
-| `to_maintenance` | in_service → maintenance |
+| `to_maintenance` | in_service or retired → maintenance |
 | `return_to_service` | maintenance → in_service |
 | `retire` | in_service or maintenance → retired |
 | `unretire` | retired → in_service |
 
-Cosmetic edits (code, serial, rfid_epc, notes) and updates that leave the
-status unchanged do **not** publish.
+Cosmetic edits (code, serial, rfid_epc, notes, enclosure_id) and updates that
+leave the status unchanged do **not** publish.
 
 ```json
 {
@@ -284,8 +284,12 @@ status unchanged do **not** publish.
   event into `instance_lifecycle_audit`.
 - `rfid_epc` keeps the controller's `instance_epc_index` current. That index is
   the map from EPC to owning unit that the sighting ingest resolves against
-  (location/sightings L3). A cosmetic EPC change alone publishes no event, so
-  the index refreshes on the next create or status transition.
+  (location/sightings L3). Every status transition carries the unit's current
+  tag, including the `to_maintenance` a cart commit's return sends and the
+  `retire` a lost or damaged admin close sends. It is empty only for an
+  untagged unit, and the controller skips an empty `rfid_epc`. A cosmetic EPC
+  change alone publishes no event, so the index picks up a new tag at the
+  unit's next lifecycle event.
 
 ### `evt.timeclock.punch`
 
@@ -352,9 +356,11 @@ keeps what the event carried.
 
 ### `evt.alert.lowstock` (managed mode only)
 
-A managed node publishes this event when an item's count crosses its
-`reorder_threshold` downward. It carries the low-stock context for the
-controller's notifier. See [Notifications](notifications.md).
+A managed node publishes this event at cart commit, when the cart's `consume`
+lines take an item's available count from above its `reorder_threshold` to at
+or below it. A threshold of 0 turns the alert off. Checkouts, stock
+adjustments and admin closes do not publish it. It carries the low-stock
+context for the controller's notifier. See [Notifications](notifications.md).
 
 ### `evt.alert.maintenance` (managed mode only)
 
@@ -463,7 +469,10 @@ comes from the count of units that are not retired. A serialized item gets
 ```
 
 **Idempotency.** `command_id` has a unique index on `stock_adjustments`. A retry
-returns the earlier result and does not apply the change again.
+returns the earlier result and does not apply the change again. A retry does
+publish `evt.inventory.adjust` again, with the same `adjustment_id`. The
+stream's `Nats-Msg-Id` and the controller's `adjustment_id` dedupe make that
+second event change nothing.
 
 **Errors.** A missing required field, an item that is not found, an unknown
 mode.
@@ -541,7 +550,7 @@ uses it to fill the Inventory tab before and after an adjust.
       "item_name": "Widget",
       "quantity_on_hand": 12,
       "reorder_threshold": 5,
-      "tracking_mode": "quantity" | "serialized" | "consumable",
+      "tracking_mode": "quantity" | "serialized",
       "active": true,
       "maintenance": 0,
       "out": 3
@@ -720,7 +729,7 @@ send it:
 
 | prev → target | action |
 | :--- | :--- |
-| in_service → maintenance | `to_maintenance` |
+| in_service or retired → maintenance | `to_maintenance` |
 | maintenance → in_service | `return_to_service` |
 | in_service or maintenance → retired | `retire` |
 | retired → in_service | `unretire` |
@@ -1070,8 +1079,9 @@ The field names match the access-control application's heartbeat shape
 (`{code, location, ts}`), so fleet tooling can read both. The controller still
 accepts the old `kiosk_code` and `location_code` names from older node builds.
 
-The first beat from an unknown node also registers a `kiosks` row on the
-controller. This runs in parallel with the aggregator's `touchKiosk` path.
+The first beat from an unknown node or timeclock terminal also registers a
+`kiosks` row on the controller. This runs in parallel with the aggregator's
+`touchKiosk` path.
 
 ---
 
@@ -1110,9 +1120,9 @@ data for advisory asset location (see
 }
 ```
 
-`zone`, `lat`, `lon` and `rssi` are optional. A roaming gateway sends GPS and
-no zone. A static gateway sends a zone and no GPS. If `observed_at` is missing,
-the subscriber uses the time of ingest.
+`gateway_id`, `zone`, `lat`, `lon` and `rssi` are optional. A roaming gateway
+sends GPS and no zone. A static gateway sends a zone and no GPS. If
+`observed_at` is missing, the subscriber uses the time of ingest.
 
 ---
 
@@ -1164,6 +1174,13 @@ the kiosk `KC-DC1-CRIB`.
 - **`KIOSK_STATE`**: fleet state, which the controller projects from
   `KIOSK_EVENTS`.
 
+::: warning The NATS roles assume the default names
+The roles in [`contract/`](../contract/README.md) are written for the prefix
+`kiosk`, the stream `KIOSK_EVENTS` and the bucket `KIOSK_CATALOG`. If you change
+`nats.subject_prefix`, `nats.stream_name` or `controller.catalog_bucket`, edit
+the roles to match.
+:::
+
 | Bucket | Key | Value | Watched by |
 | :--- | :--- | :--- | :--- |
 | `KIOSK_CATALOG` | `items.{code}.{item_code}` | `{code, name, type, unit?, tracking_mode, category?, active, notes?, requires_maintenance_on_return}` | Managed nodes and timeclock terminals, each on its own slice (`items.{code}.>`) |
@@ -1193,7 +1210,8 @@ more grants, so a timeclock terminal can also read the advisory `seen` family.
     - It fails open when the replica is absent.
     - A worker can bypass it with "clock out anyway" (`acknowledge:true`, which
       becomes `force` on the punch).
-- **The catalog buckets** are described in [Controller](controller.md).
+- **The catalog families** (`items`, `users` and `groups` in `KIOSK_CATALOG`)
+  are described in [Controller](controller.md).
 
 ---
 

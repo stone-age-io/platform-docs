@@ -33,7 +33,11 @@ systemd, runit, OpenRC or a Windows service. The binary needs:
 
 - A working directory that contains `kiosk.yaml`, or
   `KIOSK_CONFIG=/path/to/yaml`.
-- Write access to that directory, for `pb_data/`.
+- Write access to the directory that holds `kiosk-app`. The kiosk binary
+  creates `pb_data/` beside the executable, not in the working directory. The
+  controller (`pb_data_controller/`) and the timeclock terminal
+  (`pb_data_timeclock/`) create theirs in the working directory. The `--dir`
+  flag overrides either.
 - A reachable port. The default is `8090`, bound to `127.0.0.1`.
 
 ---
@@ -41,21 +45,30 @@ systemd, runit, OpenRC or a Windows service. The binary needs:
 ## 2. Make Backups
 
 The SQLite file at `pb_data/data.db` holds the whole state of a kiosk node.
+The controller's is `pb_data_controller/data.db`, and the timeclock terminal's
+is `pb_data_timeclock/data.db`. Back them up the same way.
 
-A hot copy is safe enough for a system with this few writes:
-
-```bash
-cp /opt/kiosk/pb_data/data.db /backups/data-$(date +%Y%m%d-%H).db
-```
-
-For more safety, use the SQLite online backup:
+PocketBase runs SQLite in WAL mode, so recent commits can sit in `data.db-wal`
+and not yet in `data.db`. A plain `cp` of `data.db` while the binary runs can
+miss them or give an inconsistent copy. Use the SQLite online backup instead:
 
 ```bash
 sqlite3 /opt/kiosk/pb_data/data.db ".backup /backups/data-$(date +%Y%m%d-%H).db"
 ```
 
-Schedule it with your host's scheduler. Hourly is enough for a tool crib,
-because people make every write.
+Copy the file with `cp` only while the binary is stopped. PocketBase's own
+backups (superuser UI → Settings → Backups) archive the whole data directory,
+and are another option.
+
+Schedule the backup with your host's scheduler. Hourly is enough for a tool
+crib, because people make every write.
+
+To restore:
+
+1. Stop the binary.
+2. Replace `pb_data/data.db` with the backup, and delete any `data.db-wal` and
+   `data.db-shm` left beside it.
+3. Start the binary.
 
 ---
 
@@ -119,13 +132,16 @@ curl -X POST \
 The controller can start the same work on a remote kiosk node with
 `POST /api/controller/kiosks/{code}/ledger/republish`.
 
+`from` and `to` must be RFC3339 timestamps. Any other format returns `400`.
+
 The endpoint walks the completed transactions in `completed_at` order. For
 each transaction, it publishes one `transaction.complete` event, plus one
 `item.{action}` event per line. For example, the first goes to
 `kiosk.{code}.evt.transaction.complete`, where `kiosk` is the configurable
-`nats.subject_prefix`. The endpoint rebuilds each payload from the stored
-records. It uses the `kiosk_code` and `location_code` stamped at the original
-commit.
+`nats.subject_prefix`. An admin force-close transaction is the exception: it
+goes out as one `checkout.admin_close` event, the shape the live close
+publishes. The endpoint rebuilds each payload from the stored records. It uses
+the `kiosk_code` and `location_code` stamped at the original commit.
 
 It is safe to run again. The controller's aggregator removes duplicates:
 
@@ -134,7 +150,15 @@ It is safe to run again. The controller's aggregator removes duplicates:
 
 Publishing the whole history is the brute-force recovery. A `{from, to}`
 window is better for routine work. The response is
-`{ transactions_published, lines_published, skipped }`.
+`{ transactions_published, lines_published, admin_closes_published, skipped }`,
+plus `from` and `to` when you sent them. `admin_closes_published` is left out
+when it is zero.
+
+This endpoint covers the tool ledger only:
+
+- **Punches** have their own walk: `POST /api/kiosk/timeclock/republish`, or
+  `POST /api/controller/kiosks/{code}/timeclock/republish` from the controller.
+- **`inventory_audit` and `instance_lifecycle_audit`** have no republish.
 
 ---
 
@@ -146,10 +170,10 @@ monitor.
 
 | Scenario | Kiosk node | Controller |
 | :--- | :--- | :--- |
-| Broker unreachable when the kiosk node starts | Boots normally. `events.Connect` returns a buffering connection that dials in the background. The local ledger is authoritative, and checkouts work without NATS. Catalog sync, if enabled, logs a warning and waits for the broker. | Not applicable. |
+| Broker unreachable when the kiosk node starts | Boots normally. `events.Connect` returns a buffering connection that dials in the background. The local ledger is authoritative, and checkouts work without NATS. Catalog sync, if enabled, logs a warning and waits for the broker. With a `platform:` block, the start first waits up to 30 s for a credentials file. Without one, the node serves without NATS until the keeper writes one. | Not applicable. |
 | Broker unreachable when the controller starts | Not applicable. | Does not start, because it requires NATS. Start the broker first. |
 | Broker stops during a publish, kiosk node to controller | The NATS client keeps the event in its in-memory buffer. If the buffer overflows, or the kiosk node restarts before it reconnects, the controller **loses** the event. The local ledger still has the transaction. Publish the history again as in [§4](#4-resync-a-kiosk-nodes-ledger-to-the-controller), with an optional `{from, to}` window. The controller's projection is idempotent, admin force-closes included. | Misses the event, and its projected ledger drifts from the kiosk node's without a warning. Find it by comparing aggregate counts on both sides. |
-| Broker stops during a publish, controller to catalog KV | No loss. A kiosk node that was offline syncs again from the bucket's current value when it reconnects. `Watch` replays the latest value of each key. | The `Put` call fails, and the controller logs a warning. The database record is already saved, so the controller's state is correct. Only the KV update failed. Save the record again (any edit) to retry, or restart the controller to publish again. |
+| Broker stops during a publish, controller to catalog KV | No loss. A kiosk node that was offline syncs again from the bucket's current value when it reconnects. `Watch` replays the latest value of each key. | The `Put` call fails, and the controller logs a warning. The database record is already saved, so the controller's state is correct. Only the KV update failed. Save the record again (any edit) to retry, or click **Catalog sync → Push DB → KV** (`POST /api/kiosk/catalog/reconcile`) to push every record again. A restart does not publish again. |
 | Broker recovers after an outage | Buffered events flush. KV watchers attach again and project each key that changed during the outage. | The durable consumer continues from the last acknowledged sequence, with no replay storm. |
 | Controller restarts | Not applicable. | The durable consumer `controller-aggregator` continues from the last acknowledged sequence. KV `CreateOrUpdateKeyValue` is idempotent. Hooks bind again on the next save. No event is lost: events that arrived during the outage are still in the JetStream stream (7 days of retention by default). |
 | Kiosk node restarts | The in-memory cart is lost. The NATS publisher reconnects. A managed node's watcher projects the current KV snapshot again. The local ledger is intact on disk. | Not applicable. |
@@ -164,6 +188,24 @@ Two rules follow:
    flight.** Today an operator finds drift by hand, by checking aggregate
    counts. A drift-detection job, which compares `transactions.count` per
    kiosk node on both sides, is on the [roadmap](roadmap.md#2-deferred).
+
+### Monitor the binaries
+
+Every binary serves two process endpoints with no auth:
+
+- **`GET /health`** returns `{status: "ok"}`. Use it as a liveness probe.
+- **`GET /api/ready`** is the readiness contract. Its checks are `database`,
+  `schema` (the binary's own collections exist), `schema_version` and `nats`.
+  - On a kiosk node and the timeclock terminal, `nats` only **warns** when the
+    broker is unreachable, because they keep working against the local ledger.
+    It is skipped when NATS is off.
+  - On the controller, `nats` **fails**, because the controller does nothing
+    without the bus.
+  - With a `platform:` block, `credentials` and `platform` are added. They show
+    the credential keeper's state. See
+    [Configuration Reference](configuration.md#51-credentials-from-the-platform).
+
+See also [API Reference](api.md#8-process-endpoints).
 
 ---
 
@@ -187,14 +229,20 @@ instances or move them through their lifecycle ([§8](#8-manage-serialized-units
 The `/adjust` endpoint and the controller's `inventory.adjust` command both
 reject serialized items.
 
-The **Low Stock** tab on Reports shows every active item whose available
-quantity is at or below its `reorder_threshold`. "Available" means:
+The **Low Stock** tab on Reports shows every active item with a
+`reorder_threshold` above 0 whose available quantity is at or below that
+threshold. "Available" means:
 
 | Item type | Available |
 | :--- | :--- |
-| Serialized | active instance count − instances currently out |
+| Serialized | `quantity_on_hand` (non-retired instances: in service plus maintenance) − maintenance units − instances currently out |
 | Quantity-tracked | `quantity_on_hand` − `count(open_checkouts)` |
 | Consumable | `quantity_on_hand` |
+
+Maintenance units are owned, so they count toward `quantity_on_hand`, but they
+cannot be checked out, so they come off available. The Low Stock tab, its CSV
+(which has a `maintenance` column), the controller's low-stock report and the
+Items list all use this same formula.
 
 ---
 
@@ -278,9 +326,16 @@ timeclock stack of the kiosk node. It registers **only**:
 
 - The authenticated `/api/self/timeclock/*` routes.
 - Identity and branding.
+- The admin-gated timeclock routes the admin SPA needs:
+  `/api/kiosk/timeclock/now`, `/api/kiosk/timeclock/history`,
+  `/api/kiosk/timeclock/admin-punch` and `/api/kiosk/reports/timeclock.csv`.
+- The admin-gated notification-template routes (`/api/kiosk/notifications`).
 - An admin user import.
+- `/health` and `/api/ready`.
 
-None of the anonymous `/api/kiosk/*` checkout routes exist in it.
+None of the anonymous `/api/kiosk/*` checkout, cart or inventory routes exist
+in it. In standalone mode it also runs the scheduler, for the timeclock
+digests. It refuses to start unless `timeclock.virtual` is `true`.
 
 ```bash
 # Build. Build the SPA first, because the binary embeds it, as the kiosk node does.

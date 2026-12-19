@@ -7,8 +7,9 @@ nav_order: 60
 The helpdesk has two configuration surfaces, split by when they are needed:
 
 1. **`helpdesk.yaml` plus `HELPDESK_*` environment variables.** Infrastructure
-   the process needs before PocketBase is up: the data directory, NATS and its
-   credentials from the platform, and the inbound-email webhook.
+   the process needs before PocketBase is up: the data directory, the branding
+   overlay, the auto-close window, NATS and its credentials from the platform,
+   the inbound-email webhook, and the readiness and metrics endpoints.
 2. **PocketBase settings** (dashboard at `/_`, then Settings). Operator
    concerns stored in the database: SMTP, the application URL, OAuth2.
 
@@ -51,6 +52,7 @@ nats:
   stream: HELPDESK_EVENTS        # helpdesk-owned inbox stream (hub account)
   durable: helpdesk-ingest       # durable consumer name; stable across restarts
   notify_stream: HELPDESK_NOTIFICATIONS  # helpdesk-owned OUTBOUND event stream
+  code: ""                       # this helpdesk's Thing code (service discovery)
 
 # Keep nats.creds_file current from the platform, as the helpdesk's Thing.
 # Leave url empty to provide the creds file yourself. See "NATS credentials".
@@ -68,6 +70,16 @@ inbound:
   secret: ""                     # webhook Basic-auth password; empty ⇒ disabled
   allowed_ips: []                # optional: restrict to the provider's egress ranges (IPs or CIDRs)
   # reply_to: ""                 # reserved: read but NOT wired in v1 — replies thread via the PB sender address
+
+# GET /api/ready is always on; these only pace its background prober.
+readiness:
+  interval_seconds: 30
+  timeout_seconds: 10            # per check; the checks run concurrently
+
+# GET /metrics (Prometheus).
+metrics:
+  enabled: true
+  token: ""                      # Bearer token, or Basic-auth password; empty ⇒ open
 ```
 
 ---
@@ -104,21 +116,21 @@ spaces.
 | `auto_close_resolved_days` | int | `7` | Days a ticket stays `resolved` before a daily cron closes it. Measured from `resolved_at`, so an unrelated edit while resolved does not reset the clock. The window is the grace period in which a requester reply reopens the ticket. `0` disables it, and tickets then close only when staff close them by hand. |
 | `nats.urls` | string list | `[]` | The platform operator's hub, e.g. `["nats://hub.example.com:4222"]`. Empty runs without NATS, and tickets then arrive only via portal, agent or webhook. |
 | `nats.creds_file` | string | `""` | The hub-account `.creds` file. Required when `nats.urls` is set. See [NATS credentials](#nats-credentials). |
-| `nats.stream` | string | `"HELPDESK_EVENTS"` | The helpdesk-owned inbox stream in the hub account. |
+| `nats.stream` | string | `"HELPDESK_EVENTS"` | The helpdesk-owned inbox stream in the hub account. The `helpdesk` role in `contract/` names it in its JetStream grants, so renaming it means editing the role too. |
 | `nats.durable` | string | `"helpdesk-ingest"` | Durable consumer name. Stable across restarts. |
-| `nats.notify_stream` | string | `"HELPDESK_NOTIFICATIONS"` | The helpdesk-owned outbound event stream. |
+| `nats.notify_stream` | string | `"HELPDESK_NOTIFICATIONS"` | The helpdesk-owned outbound event stream. Named in the `contract/` role like `nats.stream`. |
 | `nats.code` | string | `""` | This helpdesk's Thing code on the platform (ADR 0008). It goes into the NATS service discovery metadata as `code`. Empty skips discovery registration and changes nothing else. |
 | `platform.url` | string | `""` | The platform's base URL. Set, the helpdesk keeps `nats.creds_file` current as its Thing, and `nats.creds_file` must be outside `data_dir`. Empty means you provide the creds file. See [NATS credentials](#nats-credentials). |
 | `platform.identity` | string | `""` | The helpdesk Thing's login email, shown once when the Thing is provisioned. |
 | `platform.password` | string | `""` | The Thing's password. Needed only until the first sync has saved a session. Set it as `HELPDESK_PLATFORM_PASSWORD`, not in the file, and remove it after the first start. |
 | `platform.session_file` | string | `""` | Where the platform session is kept. Defaults to `platform-session.json` beside `nats.creds_file`. Must be outside `data_dir`. |
-| `platform.sync_interval` | duration | `"5m"` | How often the platform is asked whether the credential changed. A failed sync is retried after 30s. |
+| `platform.sync_interval` | duration | `"5m"` | How often the platform is asked whether the credential changed. A failed sync is retried after 30s. Must be positive, or startup fails. |
 | `platform.allow_insecure` | bool | `false` | Lets `platform.url` be `http://`. Development only: the first sync sends the password and receives a private key. |
 | `inbound.secret` | string | `""` | Basic-auth password for the email webhook. Empty disables inbound email, and mail then arrives only via portal, agent, webhook or NATS. See [Inbound email](#inbound-email). |
 | `inbound.allowed_ips` | string list | `[]` | Optional. Restricts the email webhook to the provider's egress ranges (IPs or CIDRs). |
 | `inbound.reply_to` | string | `""` | Reserved. Read but **not** wired in v1. Replies thread via the PocketBase sender address. |
 | `readiness.interval_seconds` | int | `30` | How often the background prober runs the readiness checks. The endpoint serves the last result, so this is how stale an answer may be, not what a probe costs. |
-| `readiness.timeout_seconds` | int | `10` | Bounds one probe. The checks run concurrently, so a slow dependency cannot stall the loop or hold up the others. |
+| `readiness.timeout_seconds` | int | `10` | Bounds each check. The checks run concurrently, so a slow dependency cannot stall the loop or hold up the others. |
 | `metrics.enabled` | bool | `true` | Registers `GET /metrics`. `false` removes the route rather than serving one that 401s. |
 | `metrics.token` | string | `""` | Required as `Authorization: Bearer <token>`, or as the **password** half of Basic auth (the username is ignored). Empty leaves the endpoint open. |
 
@@ -151,8 +163,9 @@ failed and never fails, since the file already held still works.
 
 `/metrics` publishes the same readiness report as a state set
 (`helpdesk_check_state{name,state}`), plus `helpdesk_ready`,
-`helpdesk_build_info`, row counts per collection, tickets by status, and the
-database size, and with `platform.url` set the `creds_keeper_*` series
+`helpdesk_build_info`, row counts per collection, tickets by status, the
+database size and `helpdesk_collector_errors` (collectors that failed during
+the scrape), and with `platform.url` set the `creds_keeper_*` series
 (last sync time, sync errors, credential changes). **No series carries a customer label**, because the endpoint is
 open unless a token is set and a tenant's name must not appear beside a ticket
 count. Alert on `helpdesk_check_timestamp_seconds` going stale: it is the only
@@ -249,9 +262,10 @@ creds file from the platform and point `nats.creds_file` at it. A Regenerate
 or a Revoke then means copying the new file and restarting.
 
 Either way, on first serve the helpdesk creates `HELPDESK_EVENTS` (subjects
-`helpdesk.*.cmd.tickets.>`) and begins consuming. If publish is granted, it
-also creates `HELPDESK_NOTIFICATIONS` (subjects `helpdesk.*.evt.>`) for the
-outbound channel. If not, that setup fails softly and email still sends. What
+`helpdesk.*.cmd.tickets.>`) and begins consuming, and creates
+`HELPDESK_NOTIFICATIONS` (subjects `helpdesk.*.evt.>`) for the outbound
+channel. The `contract/` role grants both. A hand-made credential without the
+outbound grants makes that second setup fail softly, and email still sends. What
 the role grants, and why, is in [Wire Protocol](protocol.md#1-the-whole-surface).
 
 Setting `nats.urls` without `nats.creds_file` is a startup error, and so is

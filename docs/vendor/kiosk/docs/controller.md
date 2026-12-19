@@ -34,7 +34,7 @@ change in its own database.
 
 | Concern | `kiosk-controller` | Kiosk node |
 | :--- | :--- | :--- |
-| Catalog (`items`, `users`, `groups`) | Owns it. Publishes it to the catalog KV bucket | Watches its slice of the `items` family and all of `users` into its local tables. Hides catalog edits in its admin SPA |
+| Catalog (`items`, `users`, `groups`) | Owns it. Publishes it to the catalog KV bucket | Watches its slice of the `items` family and all of `users` and `groups` into its local tables. Hides catalog edits in its admin SPA |
 | Stocking (`kiosk_items` membership) | Owns it | Receives only the items it stocks |
 | Local state (`quantity_on_hand`, `reorder_threshold`, `item_instances`) | Never syncs it. Changes it only through commands | Owns it. Catalog updates leave it alone |
 | Ledger (`transactions`, `transaction_lines`) | Projects a fleet copy from events | Writes it through the single write path. Authoritative |
@@ -73,10 +73,15 @@ Type and its NATS role come from the repository's
    `nats.credentials_file` itself as the Thing
    ([Configuration §5.1](configuration.md#51-credentials-from-the-platform)),
    or export the file from the platform and set `nats.credentials_file` to
-   its path.
+   its path. With the platform set, `serve` waits up to 30 s for the first
+   creds file before it connects. Until the file arrives, NATS cannot
+   connect. Keep `nats.credentials_file` outside `pb_data_controller/`: the
+   controller refuses a creds file inside the data directory, because
+   PocketBase backups archive that directory.
 4. **Set `nats.code` to the Thing's code.** The controller registers on NATS
    service discovery as `kiosk-controller` and puts this value in the metadata
-   as `code`. With `nats.code` empty, it skips the registration.
+   as `code`. With `nats.code` empty, it uses `kiosk.code`. With both empty,
+   it skips the registration.
 
 The connection reconnects forever and keeps trying through auth errors.
 nats.go reads the creds file again on each reconnect. So a file that
@@ -112,6 +117,12 @@ cp controller.yaml.example controller.yaml      # set nats.url and the creds
 
 The controller reads `controller.yaml`, or the path in `KIOSK_CONFIG`.
 [Seeding from CSV](#seeding-from-csv) describes `seed-catalog`.
+
+`./kiosk-controller demo-seed --confirm` seeds the demo estate. Add
+`--remote` to also set up each running kiosk node's local state over the
+command bus. Add `--no-publish` to seed the database only. This is demo
+tooling: it writes an admin login with a well-known password, so never run it
+on a customer install. See [Demo plan](https://github.com/stone-age-io/kiosk/blob/main/docs/demo-plan.md).
 
 ### Migrations and data directory
 
@@ -164,9 +175,10 @@ cursor that survives a restart, apart from the stream-level PubAck.
 
 The names above are defaults. On a shared NATS where `kiosk.>` or
 `KIOSK_EVENTS` is already in use, set `nats.subject_prefix`,
-`nats.stream_name` and the `controller.catalog_*_bucket` keys. The kiosk nodes
-and the controller must use the same subject prefix. Only the controller reads
-the stream name. Put your names into the commands above.
+`nats.stream_name` and `controller.catalog_bucket`. The name of the
+`KIOSK_STATE` bucket is fixed. The kiosk nodes and the controller must use
+the same subject prefix and catalog bucket. Only the controller reads the
+stream name. Put your names into the commands above.
 
 ::: warning Run exactly one controller per stream
 The durable consumer is named `controller-aggregator`, a constant in
@@ -203,16 +215,19 @@ to open the detail page at `/admin/kiosks/{code}`. It has these tabs:
 - **Timeclock.** Shown when `timeclock.enabled` is true. It records a punch at
   the kiosk node through `timeclock.punch`.
 
-On the Inventory tab, on-hand and the threshold come from the kiosk node. The
-controller derives "out" from the projected ledger (`ReplayOpenRows`). The SPA
-computes available and low-stock from those values with the shared
+On the Inventory tab, on-hand, out and the threshold come from the kiosk
+node's snapshot. The kiosk node reads "out" from its own `open_checkouts`. The
+controller adds each item's `type` from its catalog. It replays the projected
+ledger (`ReplayOpenRows`) only for an older kiosk node whose snapshot has no
+`out`. The SPA computes available and low-stock from those values with the shared
 `ui/src/lib/inventory.ts` helper. Click the "Reorder ≤" value to set the
 threshold. Each quantity-tracked row has an Adjust button that sends
 `inventory.adjust`. A serialized row shows a "serialized" marker instead,
 because its count is derived and you manage it on the Instances tab.
 
-On the Instances tab, the out-status ("currently out" or "available") comes
-from the same ledger replay. Create and edit map to their own commands.
+On the Instances tab, the out-status ("currently out" or "available") also
+comes from the kiosk node's snapshot. The controller replays the projected
+ledger only for an older kiosk node whose snapshot has no out-status. Create and edit map to their own commands.
 Every lifecycle change goes through `instance.set_status` and needs a reason,
 which goes into the audit log.
 
@@ -225,7 +240,7 @@ stock the item, so assign SKUs first (§3). Each item's edit dialog shows a
 
 ## 3. Catalog Down to Kiosk Nodes
 
-The controller is the source of truth for `items` and `users`. The controller
+The controller is the source of truth for `items`, `users` and `groups`. The controller
 **does not broadcast items**. Explicit `kiosk_items` membership rows on the
 controller decide what each kiosk node stocks:
 
@@ -236,8 +251,10 @@ controller decide what each kiosk node stocks:
 
 The `items` family of `KIOSK_CATALOG` uses keys `items.{kiosk_code}.{item_code}`.
 Each kiosk node watches only its own prefix (`items.KIOSK01.>`), so the wire
-never carries an item that the kiosk node must not see. Users stay
-organization-wide in the `users` family.
+never carries an item that the kiosk node must not see. Users and groups
+stay organization-wide in the `users` and `groups` families. When a group
+changes, the controller publishes each of its users again, so the kiosk nodes
+pick up the change.
 
 ### What crosses the wire
 
@@ -333,9 +350,10 @@ controller:
 
 Restart the kiosk node. It then does these things:
 
-1. It connects to NATS and watches its slice of the items bucket
-   (`items.{kiosk_code}.>`) and the whole `users` family. It
-   writes the snapshot into its local `items` and `users`, matched by `code`.
+1. It connects to NATS and watches its slice of the `items` family
+   (`items.{kiosk_code}.>`) and the whole `users` and `groups` families. It
+   writes the snapshot into its local `items`, `users` and `groups`, matched
+   by `code`.
    An item without a membership row never arrives.
 2. It publishes its transaction events as before. The controller's consumer
    receives them, and the kiosk node appears in the controller's `kiosks`
@@ -359,7 +377,7 @@ assign items in the "Stocked items" panel. The controller now publishes into
 
 ### Reconciling catalog drift
 
-The controller's PocketBase record hooks `Put` to the catalog buckets after
+The controller's PocketBase record hooks `Put` to the catalog bucket after
 each save. If the broker is unreachable during a save, the database row
 commits but the `Put` fails. The controller logs the failure at warn level and
 continues. Over time, KV can drift from the controller's database. Two other
@@ -382,7 +400,8 @@ Two admin endpoints help.
     "missing_in_kv": [],
     "extra_in_kv": ["KIOSK-OLD.OBSOLETE-SKU"]
   },
-  "users": { ... }
+  "users": { ... },
+  "groups": { ... }
 }
 ```
 
@@ -443,8 +462,11 @@ transactions, and `source_line_id` on lines. So a redelivery is safe.
 
 An admin close publishes only `evt.checkout.admin_close`, never
 `transaction.complete` or `item.*`. So the aggregator projects it on its own.
-`ProjectAdminCloseToLedger` writes the same rows that the kiosk node records:
-one completed `transactions` row and one `admin_close` line. It is idempotent
+`ProjectAdminCloseToLedger` writes rows of the same shape as the kiosk node
+records: one completed `transactions` row and one `admin_close` line, with the
+event's `closure_reason` and `notes`. The line's `closed_by_admin` is set only
+for a close made from this controller; a kiosk-local admin has no record here,
+so its id stays in the kiosk's own ledger. It is idempotent
 on `source_transaction_id` and `source_line_id`. The controller computes
 "what is out" by replaying `transaction_lines`, so the projected line removes
 the holder's row. There is no separate `open_checkouts` change.
@@ -524,17 +546,20 @@ stops it from painting the fleet red while the beats arrive.
 
 - **Inventory adjustments.** The aggregator projects every `inventory.adjust`
   event into `inventory_audit`, with copied fields: `kiosk_code`,
-  `item_code`, `item_name`, `delta`, `prev_quantity`, `new_quantity`,
-  `reason`, `source` and `admin_id`. A unique-when-non-empty
+  `item_code`, `item_name`, `mode`, `delta`, `prev_quantity`,
+  `new_quantity`, `reason`, `source`, `admin_id`, `command_id` and
+  `occurred_at`. A unique-when-non-empty
   `source_adjustment_id` index makes a JetStream redelivery a no-op. The
   Reports → Adjustment audit tab reads it. Operators can then see every stock
   change at every kiosk node, who made it and when, from one page.
 - **Instance lifecycle.** The aggregator projects every `instance.lifecycle`
   event into `instance_lifecycle_audit`, with copied fields: `kiosk_code`,
-  `item_code`, `instance_id`, `instance_code`, `action`, `prev_status`,
-  `new_status`, `reason`, `source` and `admin_id`. A unique-when-non-empty
+  `item_code`, `item_name`, `instance_id`, `instance_code`, `action`,
+  `prev_status`, `new_status`, `reason`, `source`, `admin_id`, `command_id`
+  and `occurred_at`. A unique-when-non-empty
   `source_audit_id` index holds the kiosk-side `instance_audit.id` of the row
-  that made the event. The Reports → Instance lifecycle tab reads it. A
+  that made the event. An event without `source_audit_id`, from an older
+  kiosk node, is acknowledged with a warning and writes no audit row. The Reports → Instance lifecycle tab reads it. A
   stand-alone kiosk node shows the same tab from its local `instance_audit`,
   so managed and unmanaged deployments have the same feature.
 
@@ -553,13 +578,30 @@ renders with the controller's `notification_templates` rows for the fleet,
 sends through the controller's PocketBase SMTP, and writes to the controller's
 `notification_send_log`.
 
+A receipt names the worker by ID and code only. Before it renders, the
+controller fills in the worker's name and email from its own `users`, matched
+by code (`fillReceiptUser`). If the controller does not know the code, the
+receipt keeps what the event carried. From a current kiosk node that is no
+name and no address, so the receipt goes only to its other recipients. With
+no other recipients, the send log records it as skipped. Upgrade the
+controller before the kiosk nodes, or together with them.
+
 Scheduled digests do not use NATS in managed mode. The controller owns the
 `scheduled_reports` rows and the scheduler. The kiosk node's scheduler stays
 off.
 
 - **Items in maintenance** (`digest.maintenance`) sends `instance.snapshot` to
-  every online kiosk node, filtered to `status=maintenance`. It lists offline
-  kiosk nodes as excluded.
+  every online kiosk node, filtered to `status=maintenance`. For an offline
+  kiosk node, it rebuilds the last-known status of each unit from
+  `instance_lifecycle_audit` and marks that kiosk node as last-known. A kiosk
+  node that looks online but does not answer is marked unavailable.
+- **Currently out** (the `open_checkouts` digest) uses the same gather as the
+  Currently out report: online kiosk nodes answer live, and offline kiosk
+  nodes come from a replay of the projected ledger. The digest marks the
+  source of each kiosk node's rows, so it never drops an offline kiosk node
+  without notice.
+- **Reconciliation** needs no fan-out. It reads the controller's own
+  database: the projected ledger and `instance_location`.
 - **Timeclock digests** need no fan-out, because the controller projects the
   whole punch ledger. `digest.timeclock` (one admin email) and
   `digest.timeclock_self` (one private email per active worker) read only the
@@ -616,14 +658,20 @@ a local action, and the aggregator projects it as usual. The payloads are in
 | `GET /api/controller/kiosks/{code}/config` | `config.snapshot` |
 | `GET /api/controller/kiosks/{code}/metrics` | `metrics.snapshot` |
 
-**Idempotency is on the server.** For a change, the controller generates a
-UUID `command_id`. The kiosk node keeps it in a unique column, so a retried
-command returns the earlier result and does not apply twice.
+**Idempotency is on the server.** For `inventory.adjust`, `instance.create`,
+`instance.set_status`, `checkout.close` and `timeclock.punch`, the controller
+generates a new UUID `command_id` for each request. The kiosk node keeps it in
+a unique column, so a duplicate delivery of that command returns the earlier
+result and does not apply twice. A second click in the SPA is a new request
+with a new `command_id`. `inventory.set_threshold` and `instance.edit` set an
+absolute value and carry no `command_id`. For `integrity.rebuild` and
+`ledger.republish`, the `command_id` is only for log correlation.
 
 **An offline kiosk node fails fast.** When the kiosk node's heartbeat is
 stale, the endpoint returns **503 `{error: "kiosk_offline", kiosk_code,
 command_id}`** at once. The SPA then shows "offline" without a 5 s wait for a
-NATS timeout.
+NATS timeout. The endpoint returns the same 503 when the 5 s request times
+out or no kiosk node answers.
 
 ### Inventory
 
@@ -719,11 +767,16 @@ server endpoints are `/api/kiosk/reports/{name}.csv`, or
 ### The fleet low-stock report
 
 `GET /api/controller/reports/low-stock` sends `inventory.snapshot` to every
-online managed kiosk node in parallel. It joins each reply with `out` counts
-from a replay of the projected `transaction_lines` (`ledger.ReplayOpenRows`).
-It returns the rows where `available ≤ reorder_threshold`.
+online managed kiosk node in parallel. It uses the `out` count that each
+kiosk node returns in its snapshot, read from its own `open_checkouts`. For an
+older kiosk node whose snapshot has no `out`, it replays the projected
+`transaction_lines` (`ledger.ReplayOpenRows`) instead. Available is
+`quantity_on_hand − maintenance − out`, the same formula as the kiosk node's
+own report. It returns the active items with a threshold above 0 where
+`available ≤ reorder_threshold`.
 
-Offline kiosk nodes appear under `errors`. The SPA can then show "partial
+Offline kiosk nodes, and online ones that do not answer, appear under
+`errors`. The SPA can then show "partial
 result: N kiosks excluded" and does not hide the limit. The report honors
 `?kiosk_code=`, so the kiosk filter on the page sends the fan-out to one
 kiosk node only.

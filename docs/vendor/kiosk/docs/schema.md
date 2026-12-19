@@ -34,7 +34,7 @@ controller packages, so the shared collections exist in its database too.
 | Collection | Where | Purpose |
 | :--- | :--- | :--- |
 | [`users`](#users) | All | Workers (badge holders). |
-| [`admins`](#admins) | All | Foremen and admins who sign in to the admin SPA. |
+| [`admins`](#admins) | All | Admins who sign in to the admin SPA. Foremen are `users` with `role=foreman`. |
 | [`groups`](#groups) | All | Sub-contractors and trades. |
 | [`items`](#items) | All | Tools and consumables: the SKU. |
 | [`item_instances`](#item_instances) | All | One physical unit of a serialized SKU. |
@@ -75,6 +75,9 @@ controller packages, so the shared collections exist in its database too.
 - `notification_templates` has no create or delete rule. Migrations seed the
   rows, and admins edit them.
 - On the controller, `kiosks` has no delete rule.
+- `users` and `admins` also have a `ManageRule` set to the admins rule
+  (`1788000000_auth_manage_rules.go`). Admins can change the email and
+  password of other records in these collections.
 
 ---
 
@@ -84,12 +87,12 @@ controller packages, so the shared collections exist in its database too.
 
 Workers (badge holders). This is the default PocketBase auth collection,
 changed in place. It keeps real emails, for notifications such as receipts.
-Workers do not sign in, except on the timeclock terminal
+Workers sign in only on the timeclock terminal
 ([§7](#7-timeclock-terminal-only-schema)).
 
 | Field | Type | Meaning |
 | :--- | :--- | :--- |
-| `email` | email, required | The worker's real email. |
+| `email` | email, required, unique | The worker's real email. PocketBase adds the unique index. |
 | `name` | text | Display name. |
 | `code` | text, required, unique | The worker's badge code. A scan resolves to it, and CSV import matches on it. |
 | `role` | select, required | `worker` or `foreman`. |
@@ -100,8 +103,9 @@ Workers do not sign in, except on the timeclock terminal
 
 ### `admins`
 
-Foremen and admins. A separate PocketBase auth collection. Admins sign in
-with email and password.
+Admins. A separate PocketBase auth collection. Admins sign in with email and
+password. Foremen are not in this collection. A foreman is a `users` row with
+`role=foreman`.
 
 | Field | Type | Meaning |
 | :--- | :--- | :--- |
@@ -209,8 +213,10 @@ Append-only log of `item_instances` lifecycle changes. It has the same role as
 | `source` | select, required | `local` or `controller`. |
 | `command_id` | text, unique when set | Idempotency anchor for remote commands. |
 
-Two writers add rows: PocketBase record hooks (the REST path) and
-`instances.SetStatusInTx` (the commit and command-bus path). There is one row
+Three writers add rows: PocketBase record hooks (the REST path),
+`instances.SetStatusInTx` (status changes from commit and the command bus),
+and `instances.PerformCreate` (a create from the command bus, through
+`status.WriteAudit`). There is one row
 per lifecycle action. Cosmetic edits (code, serial, notes) do not write a row,
 on purpose. `commit.AdminClose` also writes a `retire` row when
 `closure_reason` is `lost` or `damaged` and so retires a serialized instance.
@@ -218,9 +224,12 @@ on purpose. `commit.AdminClose` also writes a `retire` row when
 ### `stock_adjustments`
 
 Append-only log of changes to a **quantity-tracked** item's
-`quantity_on_hand`. Two paths write it: `/api/kiosk/items/{id}/adjust` (local)
-and the controller's `inventory.adjust` command bus (remote). Both paths reject
-serialized items, because their quantity is derived.
+`quantity_on_hand`. Three paths write it: `/api/kiosk/items/{id}/adjust`
+(local), the controller's `inventory.adjust` command bus (remote), and
+`commit.AdminClose`, which writes a `-1` row with the reason
+`admin_close: <reason>` when it closes a quantity-tracked item as `lost` or
+`damaged`. The two adjust paths reject serialized items, because their quantity
+is derived.
 
 | Field | Type | Meaning |
 | :--- | :--- | :--- |
@@ -254,7 +263,7 @@ The append-only ledger. One row per committed cart.
 | `user_group` | text | A snapshot of the worker's group code at commit, so reports stay correct after a worker changes group. |
 | `terminal_id` | text, indexed | Optional attribution tag. The screen that accepted the cart, from the `?terminal=` URL param on commit. |
 | `enclosure_id` | text, indexed | Optional attribution tag. The cabinet an RFID `enclosure_diff` cart drew from (`cart.EnclosureID`, set by `StartByExternal`). |
-| `closed_by_admin` | → `admins` | Set when an admin force-close created the row. |
+| `closed_by_admin` | → `admins` | Set when a local admin force-close created the row (`source=local` only). A close that the controller forwards records no actor on the row. |
 | `command_id` | text, unique when set | Idempotency anchor for closes the controller forwards. |
 
 `terminal_id` and `enclosure_id` are empty on a single-kiosk install. They are
@@ -328,7 +337,7 @@ writes it.
 | `user` | → `users`, required | The worker. |
 | `user_code` | text, required | The worker's code. |
 | `direction` | select, required | `in` or `out`. |
-| `occurred_at` | date, required | Business time. Admin punches can backdate. The server stamps live punches. On NATS, in KV and in the HTTP API it is `punched_at`, and on `evt.timeclock.punch` it is `ts`. |
+| `occurred_at` | date, required | Business time. Admin punches can backdate. The server stamps live punches. In the `punch` KV state, in command replies and in the HTTP API it is `punched_at`. On the `evt.timeclock.punch` event it is `ts`. |
 | `source` | select, required | `self`, `foreman`, `admin` or `controller_admin`. |
 | `recorded_by_admin` | → `admins` | The actor for an `admin` punch. |
 | `recorded_by_user` | → `users` | The actor for a `foreman` punch. |
@@ -405,7 +414,7 @@ The race-free deduplication gate for `SendIfFirst`.
 | Field | Type | Meaning |
 | :--- | :--- | :--- |
 | `event_type` | text, required | |
-| `ref` | text, required | Receipts use the transaction id. Low-stock uses the item id. |
+| `ref` | text, required | Receipts and maintenance alerts use the transaction id. Low-stock uses the item id. |
 | `day` | text, required | |
 
 The three fields are unique together: `(event_type, ref, day)`. Scheduled
@@ -445,9 +454,14 @@ that no other binary imports: `migrations/timeclock/` (Go package
 It turns `users` into a real worker sign-in surface, in that binary's
 database only. It sets `AuthRule = "active = true"` and
 `OAuth2.Enabled = true`, so active workers can sign in with SSO, a password,
-or both. The row-level list, view, create and update rules stay admins-only.
-The migration turns on authentication, not data access. Kiosk nodes and the
-controller never import the package, so worker sign-in stays off there.
+or both. The row-level list, view, create, update and delete rules stay
+admins-only. The migration turns on authentication, not data access.
+
+Kiosk nodes and the controller never import the package. There, `users` keeps
+PocketBase's default auth settings: password auth is on, `AuthRule` is empty
+(it allows every record) and OAuth2 is off. In practice workers still do not
+sign in there. Their passwords are random and nobody knows them, and every
+record rule is admins-only, so a worker token can read nothing.
 
 ---
 
@@ -465,8 +479,8 @@ these collections or fields.
 | `transactions` | `source_transaction_id` | text | The originating kiosk node's transaction id. |
 | `transaction_lines` | `source_line_id` | text, unique when set | Idempotency anchor for redelivery. |
 | `transaction_lines` | `source_item_instance_id` | text | The kiosk-local instance id, so the open-checkouts replay can pair a serialized checkout with its return. |
-| `open_checkouts` | `kiosk_code` | text, indexed | The kiosk node the unit is out from. |
-| `open_checkouts` | `source_item_instance_id` | text | The kiosk-local instance id. |
+| `open_checkouts` | `kiosk_code` | text, indexed | Not used. It is left over from the removed open-checkouts projection, and no code writes it. The controller's `open_checkouts` table stays empty. |
+| `open_checkouts` | `source_item_instance_id` | text | Not used, for the same reason. |
 | `time_punches` | `source_punch_id` | text, unique when set | The originating kiosk node's `time_punches.id`. The projection's idempotency anchor. |
 | `time_punches` | `source_actor` | text | The actor, for a kiosk-admin actor whose relation cannot resolve in the controller's database. |
 
@@ -604,7 +618,7 @@ kiosk node. It is bounded: one row per tagged unit.
 | `2000900000_instance_lifecycle_audit_status.go` | Moves `instance_lifecycle_audit` to the `status` vocabulary (`prev_status`, `new_status`) |
 | `2001000000_drop_kiosks_last_seen.go` | Drops the old `kiosks.last_seen` |
 | `2001100000_time_punches_source.go` | `source_punch_id` and `source_actor` on `time_punches` |
-| `2001200000_transactions_door_id.go`, `2001300000_rename_door_to_terminal.go` | `terminal_id` and `enclosure_id` on the controller's projected `transactions` |
+| `2001200000_transactions_door_id.go`, `2001300000_rename_door_to_terminal.go` | `2001200000` adds `door_id` to the controller's `transactions`. `2001300000` converges it: it renames `door_id` to `terminal_id` only if `terminal_id` is absent, drops any leftover `door_id` and its index, and ensures `enclosure_id` and both indexes. |
 | `2001400000_instance_location.go` | `instance_location` |
 | `2001500000_instance_epc_index.go` | `instance_epc_index` |
 | `2001600000_epc_index_item.go` | `item_code` and `item_name` on `instance_epc_index` |
@@ -656,9 +670,9 @@ out, existing rows keep their values and new rows default to zero.
 ### Workers: `POST /api/kiosk/users/import`
 
 ```text
-code,name,email,role,group,active
-WORKER-1,Alice,alice@example.com,worker,electrical,true
-FOREMAN-1,Sam,sam@example.com,foreman,electrical,true
+code,name,email,phone,role,group,active
+WORKER-1,Alice,alice@example.com,+1-555-0101,worker,electrical,true
+FOREMAN-1,Sam,sam@example.com,+1-555-0102,foreman,electrical,true
 ```
 
 - `role` defaults to `worker`.

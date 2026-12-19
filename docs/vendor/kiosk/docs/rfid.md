@@ -29,10 +29,14 @@ EPC matching **ignores case in effect**:
 - [`migrations/1792000000_lowercase_rfid_epc.go`](https://github.com/stone-age-io/kiosk/blob/main/migrations/1792000000_lowercase_rfid_epc.go)
   backfills older rows.
 - The LLRP reader emits lower-case hex.
-- Both match paths (`scanInstanceByRFID` in `internal/handlers/scan.go`, and
-  `expectedInstanceStates`) also fold case.
+- `scanInstanceByRFID` in `internal/handlers/scan.go` folds the observed EPC
+  to lower case before the lookup. `expectedInstanceStates` folds the stored
+  side, and the diff compares it with the observed EPC as the reader sent it.
 
-So a tag registered in any case resolves against an observed read.
+So a tag registered in any case resolves against an observed read from an
+LLRP reader. The demo's mock reader (`tag_file`, [§3](#3-configuration)) does
+not fold case. Write its tag files in lower-case hex, or an `enclosure_diff`
+read will not match them.
 
 There are two RFID input surfaces. We keep them separate on purpose:
 
@@ -142,11 +146,15 @@ and the expected set.
   (`enclosureCount() > 1`), the set is also scoped to instances whose
   `item_instances.enclosure_id` matches the cabinet being read. A read of
   cabinet A then never treats cabinet B's tools as missing.
-- **One cabinet.** A single-cabinet node, and any unassigned instance, keeps
-  the whole-inventory set.
+- **One cabinet.** A single-cabinet node keeps the whole-inventory set,
+  unassigned instances included.
+- **Unassigned units on a multi-cabinet node.** An instance with no
+  `enclosure_id` is in no cabinet's expected set. The diff never synthesizes a
+  checkout or a return for it, and a read that sees its tag reports the EPC as
+  unresolved. Assign every tagged unit.
 - **Assigning a unit.** Set a unit's cabinet in the instance admin UI (the
-  "Enclosure" field, local or controller), by CSV, or in the PocketBase
-  superuser UI.
+  "Enclosure" field, local or controller) or in the PocketBase superuser UI.
+  The CSV importers do not cover instances.
 
 The diff gives one result per EPC:
 
@@ -155,7 +163,7 @@ The diff gives one result per EPC:
 | Yes | Present | No-op. The unit is still there. |
 | Yes | Absent (in `open_checkouts`) | A return line. |
 | No | Present | A checkout line. |
-| Yes, but the EPC does not resolve | | Logged at warn level and dropped. A stray tag never touches the cart. |
+| Yes, but the EPC does not resolve | | Returned in the reply's `unresolved_epcs` and carried in the `scan.rfid.observed` event. A stray tag never touches the cart. |
 
 Two cases are skipped and counted, never synthesized:
 
@@ -216,9 +224,11 @@ rfid:
 | :--- | :--- | :--- | :--- |
 | `rfid.enabled` | bool | `false` | Turns RFID on. |
 | `rfid.read_window` | duration | `3s` | One inventory cycle, shared by every reader. |
+| `rfid.allow_mock` | bool | `false` | Permits a reader with a `tag_file`, the demo's mock reader. **Demo only.** |
 | `rfid.readers.{reader_id}.mode` | string | | `counter_scan` or `enclosure_diff`. Required. |
-| `rfid.readers.{reader_id}.host` | string | | Reader IP or hostname. Required. |
-| `rfid.readers.{reader_id}.port` | int | | LLRP port, usually `5084`. Required. |
+| `rfid.readers.{reader_id}.host` | string | | Reader IP or hostname. Required, unless the reader has a `tag_file`. |
+| `rfid.readers.{reader_id}.port` | int | | LLRP port, usually `5084`. Required, unless the reader has a `tag_file`. |
+| `rfid.readers.{reader_id}.tag_file` | string | `""` | Makes this a mock reader: each read returns the EPCs listed in the file, one per line, with `#` comments ignored. Needs `rfid.allow_mock`. `mode` still selects the workflow. |
 | `rfid.readers.{reader_id}.enclosure_id` | string | | The cabinet this reader covers. Required when `mode` is `enclosure_diff`. |
 | `rfid.readers.{reader_id}.zone` | string | `""` | Optional location label. Empty means no location stamping. |
 | `rfid.readers.{reader_id}.antennas` | list | `[]` | Optional `id` and `tx_power_dbm` per active port. |
@@ -226,8 +236,11 @@ rfid:
 ### Validation at startup
 
 - When `rfid.enabled` is `true`, `rfid.readers` must have at least one entry.
-- Each reader needs `mode` (`counter_scan` or `enclosure_diff`), `host` and
-  `port`.
+- Each reader needs `mode` (`counter_scan` or `enclosure_diff`), and either
+  `host` and `port` (an LLRP reader) or a `tag_file` (the mock reader).
+- A `tag_file` needs `rfid.allow_mock: true`, so a production config cannot get
+  a reader that reports whatever a file lists by a typo. A reader with both a
+  `tag_file` and `host`/`port` is an error.
 - An `enclosure_diff` reader needs `enclosure_id`.
 - When any reader is `enclosure_diff`, the shared `rfid.read_window` must be
   3.5 s or less (`config.MaxEnclosureReadWindow`). The read runs synchronously
@@ -391,9 +404,9 @@ handler replies with an error. The 3.5 s `read_window` cap keeps a normal read
 inside that budget.
 :::
 
-A `cart.start` from access control is dispatched the same way as a
-`cart.start` from the controller binary: the same handler, the same
-idempotency, the same dispatcher.
+Every publisher with permission on the subject (access control, or a rule
+router such as the demo's) reaches the same dispatcher, the same handler and
+the same idempotency. The controller binary does not send `cart.start` today.
 
 ### Events
 
@@ -474,9 +487,11 @@ kiosk node starts it. The reader does not need to reach the kiosk node on any ne
 ```text
 internal/rfid/                  domain wrapper, public to other internal packages
   reader.go                     Reader interface + impinjReader impl + EPC type
+  file_reader.go                demo mock reader (tag_file, behind rfid.allow_mock)
   diff.go                       enclosure_diff pure function
   diff_test.go                  pure-function unit tests, no I/O
-  reader_test.go                wrapper tests; LLRP integration gated on RFID_SIM=1
+  reader_test.go                wrapper tests: construction, ROSpec, power index, frequency
+  file_reader_test.go           mock reader tests
 
 internal/cartevents/            small SSE-driven pub/sub broker
   broker.go                     Subscribe / Tickle / Close
@@ -573,12 +588,14 @@ in our wrapper and in the diff, and you can test both without hardware:
   tests for every observed and expected combination and no I/O. This is where
   the real correctness risk is, much more than in the LLRP traffic.
 - **The `internal/rfid.Reader` wrapper.** The interface is small enough to mock
-  in handler tests. Tests cover construction from an `RFIDConfig` value.
-  `ReadFor` integration tests run against the EdgeX LLRP simulator, gated on an
-  opt-in `RFID_SIM=1` environment variable for CI. This follows the pattern the
-  PocketBase tests use for slower paths.
+  in handler tests. Tests cover construction from an `RFIDConfig` value, the
+  not-connected `ReadFor`, EPC deduplication, ROSpec building, the power-index
+  resolver and frequency selection. The mock `fileReader` has its own tests.
+  An integration test of `ReadFor` against the EdgeX LLRP simulator, gated on
+  `RFID_SIM=1`, is planned but does not exist yet.
 - **Config validation.** Enabled and disabled, the mode rules, the
-  `enclosure_id` rule for `enclosure_diff`, and the environment overrides.
+  `enclosure_id` rule for `enclosure_diff`, the `tag_file` and `allow_mock`
+  rules, and the environment overrides.
 - **Handler and command tests.** They use real PocketBase apps, as in
   `commit_test.go`, and mock the `Reader` interface so results are repeatable.
   They include an end-to-end scan, resolve and cart-add test, an idempotency

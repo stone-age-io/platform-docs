@@ -94,6 +94,11 @@ When `controller.enabled` is `true`, the kiosk node skips its scheduler. The
 SPA on the kiosk node shows a banner that sends operators to the controller. A
 standalone kiosk node keeps its local scheduler and local SMTP.
 
+The timeclock terminal follows the same rule. Standalone, it runs its own
+scheduler and SMTP, which is what sends the timeclock digests there. Managed,
+it skips the scheduler and the controller sends. So for any one deployment,
+exactly one binary sends each digest.
+
 Each schedule row has an optional `kiosk_code` column. Empty means fleet-wide:
 one digest that covers every kiosk node. A value scopes the digest to one
 kiosk node. On the controller, the dialog shows a "Scope" dropdown filled from

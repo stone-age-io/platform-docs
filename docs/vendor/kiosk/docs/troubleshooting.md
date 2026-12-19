@@ -66,6 +66,11 @@ database transaction and returns the wrapped error. Examples are an invalid
 item ID, or a serialized item with a quantity above 1. The cart stays as it
 was, so the worker can try again.
 
+A `409` with `{"error":"not_clocked_in"}` on commit is not a failure. It is
+the clock-in interlock: `require_clock_in_for_checkout` is on, and the cart has
+checkout or consume lines for a worker who is not clocked in. The SPA offers a
+one-tap "clock in now?".
+
 ---
 
 ## 5. A Punch Returns 409

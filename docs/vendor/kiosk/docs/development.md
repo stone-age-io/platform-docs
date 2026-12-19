@@ -17,7 +17,7 @@ repository's [README](../README.md#build-and-run). Common errors are in
   `ganigeorgiev.com/pocketbase`, never from the archived
   `github.com/pocketbase`.
 - **Node 20.19+ or 22.12+, with npm.** Vite 8 requires one of these versions.
-  The build is tested on Node 25.
+  CI and release builds use Node 24.
 - **A USB HID barcode scanner** in production. Any model that emulates a
   keyboard works: Honeywell, Zebra, a generic Chinese OEM. For development,
   your keyboard is sufficient.
@@ -46,6 +46,22 @@ one checkout at the same time:
 | `cmd/kiosk` | `kiosk.yaml` | `pb_data/` |
 | `cmd/controller` | `controller.yaml` | `pb_data_controller/` |
 | `cmd/timeclock` | `timeclock.yaml` | `pb_data_timeclock/` |
+
+Give each config its own `server.port`. The default is `8090` for every
+binary. `controller.yaml.example` sets `8091`, but `timeclock.yaml.example`
+keeps `8090`, the kiosk node's port, so change one of them, for example the
+timeclock to `8092`. The controller does not serve unless `nats.enabled` is
+`true`, and the timeclock terminal does not start unless `timeclock.virtual`
+is `true`.
+
+Two subcommands are for development and demos:
+
+- **`demo-seed --confirm`**, on the kiosk and controller binaries, loads the
+  Northwind demo. It writes a well-known admin password, so never run it on a
+  real install. See [Demo Plan](https://github.com/stone-age-io/kiosk/blob/main/docs/demo-plan.md).
+- **`seed-catalog`**, on the controller only, bulk-imports items, users and
+  groups from CSV:
+  `kiosk-controller seed-catalog --items=items.csv --users=users.csv --groups=groups.csv`.
 
 The binary applies new migrations at startup. PocketBase records them in its
 `_migrations` table, so a second start of the same binary changes nothing.
@@ -100,6 +116,17 @@ go test ./...
 The frontend has no test suite. `vue-tsc` checks the SPA during
 `npm run build`.
 
+CI (`.github/workflows/ci.yml`) builds the SPA first, then fails on any of
+these:
+
+- `gofmt -l .` lists a file.
+- `go mod tidy -diff` shows a change.
+- `GOOS=linux`, `windows` or `darwin` `go vet ./...` fails.
+- `go test -count=1 ./...` or `go build ./...` fails.
+
+Releases are tag-driven through goreleaser. See the repository's
+[README](../README.md#releases).
+
 ### 5.1 Tested Packages
 
 - **`internal/scan`.** Table-driven tests of the resolver's dispatch order,
@@ -134,6 +161,12 @@ The frontend has no test suite. `vue-tsc` checks the SPA during
     carries a different `user_code`
   - the worker-auth migration that only `cmd/timeclock` runs (`AuthRule` and
     OAuth2 enabled)
+
+  And: the RFID `counter_scan` and `enclosure_diff` cores (`PerformRFIDScan`,
+  `PerformReadTrigger`, cabinet partitioning, cross-user skip), reader
+  selection, zone stamping, the SSE cart-events stream, ledger republish
+  (admin closes as `checkout.admin_close`), the integrity replay, low-stock
+  crossing and the terminal id stamped on commit.
 - **`internal/timeclock`.** The punch funnel:
   - per-source rules: self and foreman alternation with an active target, and
     admin backdate or force with a reason
@@ -155,13 +188,18 @@ The frontend has no test suite. `vue-tsc` checks the SPA during
   - an idempotent command replay does not count twice
   - a cascade delete of the parent item is safe
 - **`internal/events`.** `Publish()` calls the installed publisher, and a nil
-  publisher does nothing. A manual smoke test covers the NATS path.
+  publisher does nothing. The stream subject captures every consumer filter
+  and no command, heartbeat or sighting subject. The payload builders keep
+  their key shape.
 - **`internal/commands`.** The kiosk command dispatcher:
   - `inventory.adjust`: the normal path, every validation guard (missing
     fields, unknown item, bad mode, serialized item rejected) and idempotent
     replay
   - `inventory.snapshot`: all items, and a filter by codes
   - routing by subject suffix
+  - also `inventory.set_threshold`, `checkout.close`, `checkout.snapshot`, the
+    `instance.*` family (with `enclosure_id`), `integrity.rebuild`,
+    `ledger.republish`, and `cart.start` / `read.trigger`
 - **`internal/catalog`.** The payload round trip, with assertions that banned
   fields are absent. The watcher's `upsertItem` and `upsertUser` against a real
   PocketBase database, which checks that the local `quantity_on_hand` of a
@@ -178,3 +216,35 @@ The frontend has no test suite. `vue-tsc` checks the SPA during
   - The heartbeat registry: record and snapshot, the `IsLikelyOnline`
     thresholds, registration at the first beat (once) and tolerance of a
     malformed payload.
+  - Also: the audit and punch projections, the open-checkouts replay,
+    notification dispatch, sighting ingest, snapshot enrichment, catalog
+    integrity, scheduled reports and route ordering.
+
+The other packages with tests, one line each:
+
+- **`internal/rfid`.** The pure `Diff` for every observed and expected
+  combination, the reader wrapper (construction, ROSpec, power index,
+  frequency) and the mock `fileReader`.
+- **`internal/cartevents`.** The SSE broker: per-cart isolation, several
+  subscribers, a slow subscriber drops, `Close` fires gone.
+- **`internal/config`.** RFID, timeclock, session and platform validation, env
+  overrides, `EnsureServeBind` and `IsServe`.
+- **`internal/notifications`.** Default templates render, recipients defaults
+  and fallback, template helpers, cron expressions, and the wire receipt
+  leaving out the worker's name and email.
+- **`internal/scheduler`.** The daily-activity digest and the per-worker
+  timeclock fan-out.
+- **`internal/sightings`.** Resolve and stamp last-observed, monotonic on time,
+  and the KV mirror.
+- **`internal/reconcile`.** The custody-vs-location report.
+- **`internal/csvimport`.** Items, users and groups: dry run, upsert, per-row
+  errors, and templates that round-trip.
+- **`internal/exports`.** CSV writers and the low-stock rows.
+- **`internal/metrics`.** The operational snapshot.
+- **`internal/kvx`.** Key families share a bucket without seeing each other,
+  against an embedded `nats-server`.
+- **`internal/readiness`.** The node's `/api/ready` conforms to the contract.
+- **`internal/demoseed`.** Fixture consistency, idempotent seeding, and tag
+  files that match the fixture.
+- **`migrations`.** The kiosk migrations apply cleanly and twice, and the
+  serialized quantity recompute.

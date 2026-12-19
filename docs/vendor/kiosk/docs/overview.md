@@ -86,7 +86,7 @@ cabinets, with no change to the model.
 | :--- | :--- |
 | **Kiosk node** | A self-contained unit: one binary, one database, one shared inventory. It is the unit of trust and the only authority over its own custody ledger. Config and subjects call it a kiosk (`kiosk.code`). A kiosk node can be one screen on a wall, or the cabinets and screens of a whole building. |
 | **Terminal** | A screen where a worker stands. One kiosk node can drive several, for example an inside and an outside screen, or two doors of a building. Each transaction records its terminal as descriptive attribution. A terminal is never a security boundary. |
-| **Reader** | A physical RFID or BLE reader wired to a kiosk node. It reads tags at the point of checkout, for bulk scans or smart-cabinet reconciliation. |
+| **Reader** | A physical RFID (LLRP) reader wired to a kiosk node. It reads tags at the point of checkout, for bulk scans or smart-cabinet reconciliation. |
 | **Enclosure** | An access-controlled smart cabinet or locker. It is an inventory partition inside a kiosk node. A serialized unit can live in an enclosure, and a cabinet read compares what is still inside with what left. |
 | **Gateway / Zone** | A location sensor around the site, operated outside the platform. It observes tags and reports sightings. A static gateway maps to a coarse **zone**, and a roaming one reports GPS. The kiosk only consumes these sightings. It never operates a location reader itself. |
 | **Site** | A label that groups several kiosk nodes. It owns nothing. |
@@ -265,10 +265,11 @@ Each capability has its own page. This section gives one paragraph for each.
   sighting too. Location feeds the reconciliation in
   [§2](#2-custody-location-and-the-gap-between-them), a Locations view and a
   reconciliation digest. See [Location & Sightings](https://github.com/stone-age-io/kiosk/blob/main/docs/location-sightings-plan.md).
-- **Reports and notifications.** The reports are: what is out, aging
-  checkouts, low stock, group activity, recent transactions, adjustment audits
-  and notification deliverability. Each has a CSV export that respects the
-  filters on screen. Receipts, low-stock alerts and scheduled digests go out
+- **Reports and notifications.** The reports are: what is out, low stock,
+  group activity, instance lifecycle, notification deliverability, adjustment
+  audits (controller only), and, with the timeclock on, who is on the clock and
+  timesheets. Transactions have their own view. Each report has a CSV export
+  that respects the filters on screen. Receipts, low-stock alerts and scheduled digests go out
   by email. On a controller the reports cover the whole fleet. Standalone,
   they cover one kiosk node. See [Notifications](notifications.md).
 

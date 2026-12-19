@@ -46,33 +46,36 @@ These routes are on the kiosk node.
 | `GET /api/kiosk/identity` | none | The node's identity and feature flags (see below). Also on the controller and the timeclock terminal. |
 | `GET /branding/logo` | none | The configured logo file. `404` when none is set. |
 | `GET /branding/custom.css` | none | The configured custom stylesheet, as `text/css`. `404` when none is set. |
-| `POST /api/kiosk/scan` | none | Resolves a raw scan to `user`, `item` or `unknown`. |
+| `POST /api/kiosk/scan` | none | Resolves a raw scan. Body: `{value}`. Returns `{type, record?, value?}`, where `type` is `user`, `item`, `item_instance` or `unknown`. |
 | `GET /api/kiosk/items` | none | Active items for the in-cart browse picker. Query: `?q=` (matches code, name, category or notes), `?type=` (`tool` \| `consumable`). |
 | `POST /api/kiosk/cart/start` | none | Returns the existing cart for a user code, or a new one. |
 | `POST /api/kiosk/cart/add` | none | Adds a line or stacks it on a line, and sets the default action (see below). |
 | `GET /api/kiosk/cart/foreman-return/options` | none | The picker for the "Return on behalf of…" dialog. Query: `?cart_id=…`. |
 | `POST /api/kiosk/cart/foreman-return` | none | Adds a return line for another worker (see below). |
-| `PATCH /api/kiosk/cart/lines/{id}` | none | Changes the qty and/or the action of a line (see below). |
+| `PATCH /api/kiosk/cart/lines/{id}` | none | Changes a line. Body: `{qty?, action?, request_maintenance?}`, at least one (see below). |
 | `DELETE /api/kiosk/cart/lines/{id}` | none | Removes a line. |
 | `GET /api/kiosk/cart` | none | Gets the cart again, by `?cart_id=`. |
 | `GET /api/kiosk/cart/events` | none | Server-Sent Events for one cart. Query: `?cart_id=…`. |
 | `POST /api/kiosk/cart/cancel` | none | Discards a cart in progress. |
-| `POST /api/kiosk/cart/commit` | none | Turns the cart into a transaction, with its side effects and events. |
-| `POST /api/kiosk/cart/rfid-scan` | none | **RFID `counter_scan` mode only.** Reads tags into the cart. Query: `?cart_id=…`. |
+| `POST /api/kiosk/cart/commit` | none | Turns the cart into a transaction, with its side effects and events. Body: `{cart_id, terminal_id?}` (see below). |
+| `POST /api/kiosk/cart/rfid-scan` | none | **RFID `counter_scan` mode only.** Reads tags into the cart. Query: `?cart_id=…&reader=…`. `reader` (a `reader_id`) is needed only when the node has more than one reader. |
 | `POST /api/kiosk/cart/read-trigger` | none | **RFID `enclosure_diff` mode only.** Reads the enclosure and reconciles the cart. Query: `?cart_id=…`. |
 
 **`identity`** returns `{role, kiosk_code, location_code, branding, max_qty,
-managed, rfid_enabled, rfid_mode, rfid_enclosure_ids?, timeclock_enabled,
+managed, rfid_enabled, rfid_mode?, rfid_enclosure_ids?, timeclock_enabled,
 timeclock_require_clock_in, timeclock_block_clock_out, timeclock_only,
 timeclock_virtual}`.
 
 - `managed` is true when the node is opted into central control.
 - `rfid_enabled` and `rfid_mode` control the SPA's "RFID scan" and "Re-read
-  enclosure" buttons.
+  enclosure" buttons. `rfid_mode` is the mode of the sole reader. It is absent
+  when RFID is off or the node has more than one reader.
 - The `timeclock_*` flags control the splash "Time clock" button and the
   interlock text. `timeclock_only` and `timeclock_virtual` switch the SPA to the
   punch-station or the signed-in self-service view.
-- On the controller, `role` is `controller`.
+- On the controller the payload is only `{role: "controller", branding,
+  timeclock_enabled}`. The timeclock terminal returns the node payload, with
+  `role: "kiosk"`.
 
 **`cart/add`** picks the default action:
 
@@ -84,8 +87,10 @@ It never sets `original_checkout_user_id`. A cross-user return goes through
 `cart/foreman-return`.
 
 **`cart/foreman-return/options`** returns the workers in the cart user's group
-who have at least one open checkout, with their open rows. The cart user must be
-a `foreman` with a group.
+who have at least one open checkout, with their open rows. Inactive workers are
+included. It returns `{group_code, workers: [{user_id, user_code, user_name,
+open_checkouts}]}`. The cart user must be a `foreman` with a group, or it
+returns `403`.
 
 **`cart/foreman-return`** takes `{cart_id, item_code, target_user_code?}`.
 
@@ -99,12 +104,21 @@ a `foreman` with a group.
   serialized returns (see the next item). The server always resolves it. The
   client never sends it.
 
-**`PATCH cart/lines/{id}`.** A change of a **serialized** line to `return`
+**`PATCH cart/lines/{id}`.** `qty` is 1 to `max_qty`. `action` is `checkout`,
+`return` or `consume`. `request_maintenance: true` on a serialized return sends
+the unit to `maintenance` at commit instead of back to `in_service`.
+
+A change of a **serialized** line to `return`
 does not set `original_checkout_user_id`. But if the scanned instance's
 open-checkout holder is another worker, commit finds the holder on the server.
 It then applies the same foreman and same-group gate and the
 `returns.allow_cross_user` policy. A cross-user serialized return is therefore
 gated here too, not only through `cart/foreman-return`.
+
+**`cart/commit`.** `terminal_id` is attribution only. The server trims it and
+caps it at 64 characters. When `timeclock.require_clock_in_for_checkout` blocks
+the cart, it returns **409** `{error: "not_clocked_in", message}`. The SPA
+offers a one-tap clock-in on that body.
 
 **`cart` and `cart/events`.** The events stream sends `cart.updated` on every
 cart write and `cart.gone` on commit or cancel. An SSE comment every 15 s keeps
@@ -120,11 +134,14 @@ the cart.
   batch. The failures are: already in the cart, an ineligible instance (status
   ≠ `in_service`), an unknown tag.
 - It returns `{cart, added_lines, observed_epcs, unresolved_epcs}`.
-- It returns `503` when the reader connection is down.
+- It returns **503** `{error: "rfid_unavailable", hint}` when the reader did
+  not connect at startup, and **503** `{error: "rfid_read_failed", message}`
+  when the read fails. `cart/read-trigger` returns the same two bodies.
 - It publishes `evt.scan.rfid.observed` for every outcome.
 
 **`cart/read-trigger`** runs one LLRP inventory cycle and reconciles the
-observed EPCs with the expected-present state through `rfid.Diff`.
+observed EPCs with the expected-present state through `rfid.Diff`. It uses the
+reader that covers the cart's `enclosure_id`.
 
 - It adds checkout lines (expected, not observed) and self-return lines (held
   by the cart user, observed).
@@ -138,19 +155,20 @@ observed EPCs with the expected-present state through `rfid.Diff`.
 
 ## 3. Timeclock
 
-These routes are on the kiosk node. The four admin routes are also on the
-timeclock terminal.
+These routes are on the kiosk node. All the admin routes here except
+`timeclock/republish` are also on the timeclock terminal. Every route in this
+section returns `404` when `timeclock.enabled` is false.
 
 | Route | Auth | Purpose |
 | :--- | :--- | :--- |
 | `GET /api/kiosk/timeclock/status` | none | One worker's merged clocked-in state, and the context the punch screen shows. Query: `?user_code=…`. |
 | `POST /api/kiosk/timeclock/punch` | none | A live punch: the worker's own, or a foreman's punch for a crew member (see below). |
-| `GET /api/kiosk/timeclock/foreman/options` | none | The picker for "punch a crew member": the ACTIVE workers in the foreman's group, each with merged clocked-in state. Query: `?user_code=…`. The user must be a `foreman` with a group. |
+| `GET /api/kiosk/timeclock/foreman/options` | none | The picker for "punch a crew member": the ACTIVE workers in the foreman's group, each with merged clocked-in state. Query: `?user_code=…`. Returns `{group_code, workers: [{user_id, user_code, user_name, clocked_in, since?}]}`. `403` unless the user is a `foreman` with a group. |
 | `POST /api/kiosk/timeclock/admin-punch` | admin | A manual or corrective punch (see below). |
-| `GET /api/kiosk/timeclock/now` | admin | Everyone who is clocked in now, by the merge rule. A managed node includes fleet state. |
-| `GET /api/kiosk/timeclock/history` | admin | Raw punches, and paired intervals and day totals, for a date range. Query: `?from=&to=` (YYYY-MM-DD), `?user_code=`. |
+| `GET /api/kiosk/timeclock/now` | admin | Everyone who is clocked in now, by the merge rule. A managed node includes fleet state. Returns `{rows: [{user_id, user_code, user_name, since, origin}]}`. |
+| `GET /api/kiosk/timeclock/history` | admin | Raw punches, and paired intervals and day totals, for a date range (see below). Query: `?from=&to=` (YYYY-MM-DD), `?user_code=`, `?job_code=` (exact). |
 | `POST /api/kiosk/timeclock/republish` | admin | Publishes the `timeclock.punch` events again for an optional `{from, to}` RFC3339 window. It is for a controller backfill after a NATS outage, and is idempotent on `source_punch_id`. |
-| `GET /api/kiosk/reports/timeclock.csv` | admin | The raw-punch CSV (see below). Query: `?from=&to=`, `?user_code=`. |
+| `GET /api/kiosk/reports/timeclock.csv` | admin | The raw-punch CSV (see below). Query: `?from=&to=`, `?user_code=`, `?job_code=`. |
 
 **`timeclock/status`** returns `{user_id, user_code, user_name, user_role,
 clocked_in, since, origin, open_checkouts, block_clock_out, today_seconds}`.
@@ -173,14 +191,25 @@ target_user_code?, acknowledge?, job_code?, note?}`.
   records it.
 - It goes through `timeclock.PerformPunch`. The foreman and same-group gate
   runs again inside the transaction.
-- It returns **409** `{error: "already_clocked_in"|"not_clocked_in"|"open_checkouts", …}`
-  for an expected conflict. The `open_checkouts` body carries the blocking
-  rows. In managed mode they are **fleet-wide**, each with the `kiosk_code` to
-  return it to.
+- It returns `{punch_id, user_id, user_code, user_name, direction,
+  punched_at, recorded_at, source, clocked_in, replayed?}`. `punched_at` is
+  the punch's business time.
+- It returns **409** `{error: "already_clocked_in"|"not_clocked_in"|"open_checkouts", message}`
+  for an expected conflict. The `open_checkouts` body also carries `count` and
+  the blocking rows in `open_checkouts`. In managed mode they are
+  **fleet-wide**, each with the `kiosk_code` to return it to.
+- Other errors: `404` for an unknown user, `400` for an inactive one, `403`
+  when the foreman gate fails.
 
 **`timeclock/admin-punch`** takes `{user_code, direction, reason, punched_at?,
 force?, job_code?, note?}`. `reason` is required. Backdating (`punched_at`,
-RFC3339) and a `force` clock-out past the open-tools block are admin-only.
+RFC3339) and a `force` clock-out past the open-tools block are admin-only. It
+returns the same body and errors as `timeclock/punch`.
+
+**`timeclock/history`** returns `{punches, intervals, day_totals,
+uncorrelated}`. Each punch is `{punch_id, punched_at, recorded_at, user_id,
+user_code, user_name, direction, source, recorded_by?, reason?, force?,
+kiosk_code, location_code?, command_id?, job_code?, note?}`.
 
 **`reports/timeclock.csv`** is the **payroll contract**. It has no rounding, no
 overtime and no pay-period logic. Its last columns are `job_code` and `note`,
@@ -207,7 +236,9 @@ These routes are on the kiosk node.
 | `PATCH /api/kiosk/notifications/{event_type}` | admin | Updates a template. Also on the timeclock terminal. |
 | `GET /api/kiosk/notifications/{event_type}/defaults` | admin | The compiled-in defaults of a template. Also on the timeclock terminal. |
 
-**`items/{id}/adjust`** returns **400** for a serialized item. Its quantity
+**`items/{id}/adjust`** takes `{mode: "delta"|"absolute", value, reason}`.
+`reason` is required. It returns `{adjustment_id, item_id, delta,
+new_quantity, prev_quantity}`. It returns **400** for a serialized item. Its quantity
 comes from the count of units that are not retired. Change it by adding or
 retiring instances, or by moving them through maintenance.
 
@@ -253,13 +284,13 @@ The **Binaries** column says where each route runs: the node, the controller
 | `GET /api/kiosk/users/import/template` | admin | node, ctrl, tc | The workers CSV template. |
 | `POST /api/kiosk/groups/import` | admin | node, ctrl | The groups CSV importer. Same response shape. |
 | `GET /api/kiosk/groups/import/template` | admin | node, ctrl | The groups CSV template. |
-| `GET /api/kiosk/transactions.csv` | admin | node, ctrl | Completed transactions as CSV. Optional `from=` and `to=` ISO8601 query parameters. |
+| `GET /api/kiosk/transactions.csv` | admin | node, ctrl | Completed transactions as CSV. Optional `from=` and `to=` (RFC3339) query parameters, and on the node also `kiosk_code=` and `user_code=`. |
 | `GET /api/kiosk/items.csv` | admin | node, ctrl | The items catalog, in the same columns the items importer accepts. |
 | `GET /api/kiosk/reports/open-checkouts` | admin | node, ctrl | The open checkouts. Optional `?kiosk_code=`. On the controller it prefers a live `checkout.snapshot` from an online node. |
 | `GET /api/kiosk/reports/open-checkouts.csv` | admin | node, ctrl | The CSV form of `reports/open-checkouts`. Optional `?kiosk_code=`. |
-| `GET /api/kiosk/reports/low-stock.csv` | admin | node | The node's low-stock CSV: active items at or below `reorder_threshold`. The controller has a fleet form at `/api/controller/reports/low-stock.csv`. |
+| `GET /api/kiosk/reports/low-stock.csv` | admin | node | The node's low-stock CSV: active items at or below `reorder_threshold`. Columns: `kiosk_code, item_code, item_name, tracking_mode, quantity_on_hand, out, maintenance, available, reorder_threshold`; available = on hand − maintenance − out for tools. The controller has a fleet form at `/api/controller/reports/low-stock.csv`. |
 | `GET /api/kiosk/reports/group-activity.csv` | admin | node, ctrl | Transactions per group, as CSV. Query: `?from=` and `?to=` (YYYY-MM-DD), optional `?kiosk_code=`. |
-| `GET /api/kiosk/reports/instance-lifecycle.csv` | admin | node, ctrl | The instance lifecycle audit as CSV. The node reads its `instance_audit`. The controller reads `instance_lifecycle_audit`. Filters: `?from`, `?to` (YYYY-MM-DD), `?action`, `?source`, and `?kiosk_code` on the controller only. |
+| `GET /api/kiosk/reports/instance-lifecycle.csv` | admin | node, ctrl | The instance lifecycle audit as CSV. The node reads its `instance_audit`. The controller reads `instance_lifecycle_audit`. Filters: `?from`, `?to` (YYYY-MM-DD), `?action`, `?source`, `?q` (item code or name, or instance code), and `?kiosk_code` on the controller only. |
 | `GET /api/kiosk/reports/notifications.csv` | admin | node, ctrl | `notification_send_log` rows for the `?lookback_days` window (default 7, max 90). |
 
 **`items/import`** takes `file` (the CSV) and `dry_run` (`true` or `false`). It
@@ -278,15 +309,17 @@ message}]}]}`.
 ## 6. Controller Routes
 
 These routes are on the controller only. A route marked "503 on offline"
-returns `503 {error: "kiosk_offline", kiosk_code}` when the node's heartbeat is
-stale or the NATS request times out.
+returns `503 {error: "kiosk_offline", kiosk_code, command_id?}` when the node's
+heartbeat is stale or the NATS request times out. When the node replies with
+`success=false`, the route returns **502** `{error: "kiosk_error", detail,
+kiosk_code, command_id}`, where `detail` is the node's error.
 
 **Catalog and fleet:**
 
 | Route | Auth | Purpose |
 | :--- | :--- | :--- |
-| `GET /api/kiosk/catalog/integrity` | admin | Compares the catalog database with JetStream KV. Returns `missing_in_kv` and `extra_in_kv` for each bucket. |
-| `POST /api/kiosk/catalog/reconcile` | admin | Pushes the database to KV, always. Deletes orphan KV keys when the body is `{delete_orphans: true}`. |
+| `GET /api/kiosk/catalog/integrity` | admin | Compares the catalog database with JetStream KV. Returns `{items, users, groups}`, one entry for each `KIOSK_CATALOG` family, each `{bucket, expected_keys, actual_keys, missing_in_kv, extra_in_kv}`. |
+| `POST /api/kiosk/catalog/reconcile` | admin | Pushes the database to KV, always. Deletes orphan KV keys when the body is `{delete_orphans: true}`. Returns `{items, users, groups}`, each `{bucket, published, deleted, publish_errors?, delete_errors?}`. |
 | `GET /api/controller/kiosks/heartbeats` | admin | Returns `{controller_started_at, kiosks: {code: lastSeenISO}}`. The SPA polls it every 10 s to show the online, stale and offline badges. |
 
 **Commands to one node.** Each route sends one NATS command
@@ -295,13 +328,13 @@ on offline.
 
 | Route | Auth | Command | Notes |
 | :--- | :--- | :--- | :--- |
-| `GET /api/controller/kiosks/{code}/inventory` | admin | `inventory.snapshot` | The node's live on-hand count for every stocked item. |
-| `POST /api/controller/kiosks/{code}/inventory/adjust` | admin | `inventory.adjust` | Body: `{item_code, mode, value, reason}`. See below. |
+| `GET /api/controller/kiosks/{code}/inventory` | admin | `inventory.snapshot` | The node's live stock for every stocked item. See below. |
+| `POST /api/controller/kiosks/{code}/inventory/adjust` | admin | `inventory.adjust` | Body: `{item_code, mode: "delta"\|"absolute", value, reason}`. See below. |
 | `POST /api/controller/kiosks/{code}/inventory/threshold` | admin | `inventory.set_threshold` | Body: `{item_code, value}`. `value: 0` turns the alert off. See below. |
 | `POST /api/controller/kiosks/{code}/checkouts/{source_line_id}/close` | admin | `checkout.close` | Body: `{reason, notes?}`. See below. |
 | `GET /api/controller/kiosks/{code}/instances` | admin | `instance.snapshot` | Optional `?item_code=` filter. See below. |
-| `POST /api/controller/kiosks/{code}/instances` | admin | `instance.create` | Body: `{item_code, code, serial?, rfid_epc?, notes?}`. A new unit starts as `status="in_service"`. |
-| `PATCH /api/controller/kiosks/{code}/instances/{instance_code}` | admin | `instance.edit` | Body: any subset of `{code, serial, rfid_epc, notes}`. Cosmetic only: no audit row, no lifecycle event. |
+| `POST /api/controller/kiosks/{code}/instances` | admin | `instance.create` | Body: `{item_code, code, serial?, rfid_epc?, notes?, enclosure_id?}`. A new unit starts as `status="in_service"`. `enclosure_id` is the `enclosure_diff` cabinet that holds the unit. |
+| `PATCH /api/controller/kiosks/{code}/instances/{instance_code}` | admin | `instance.edit` | Body: any subset of `{code, serial, rfid_epc, notes, enclosure_id}`. Cosmetic only: no audit row, no lifecycle event. |
 | `POST /api/controller/kiosks/{code}/instances/{instance_code}/status` | admin | `instance.set_status` | Body: `{status, reason}`. See below. |
 | `GET /api/controller/kiosks/{code}/metrics` | admin | `metrics.snapshot` | The node's live metrics, in the same shape as the node's `GET /api/kiosk/metrics`. |
 | `GET /api/controller/kiosks/{code}/config` | admin | `config.snapshot` | The node's RFID readers: mode, host and port, enclosure, antenna count and live connection status. Drives the Readers tab. Observability only: you edit the config in the node's YAML. |
@@ -313,9 +346,16 @@ on offline.
 - **A server-generated `command_id`.** For `inventory/adjust`,
   `checkouts/…/close`, `instances` (create), `instances/…/status` and
   `timeclock/punch`, the controller makes the `command_id`. A replay is
-  therefore idempotent.
-- **`inventory/adjust`** gets `success=false` for a serialized item, because its
-  quantity is derived. Manage it through the Instances tab.
+  therefore idempotent. `integrity/rebuild` and `ledger/republish` also carry
+  one.
+- **`inventory`** returns `{items: [{item_code, item_name, quantity_on_hand,
+  reorder_threshold, tracking_mode, active, maintenance, out, type}]}`. The node
+  reports `out` from its `open_checkouts`, and `maintenance` for serialized
+  SKUs. The controller adds `type` from its catalog, and computes `out` from its
+  projected ledger only for a node that does not send it. Available is
+  `quantity_on_hand − maintenance − out`.
+- **`inventory/adjust`** returns **502** `kiosk_error` for a serialized item,
+  because its quantity is derived. Manage it through the Instances tab.
 - **`inventory/threshold`** has no `command_id`. The operation is absolute, so a
   replay ends at the same value. It **accepts serialized SKUs**, unlike adjust.
   `reorder_threshold` is kiosk-local and never travels in the catalog. So this
@@ -325,11 +365,13 @@ on offline.
   `transaction_lines.id` from the projected ledger. The node runs
   `commit.AdminClose`, so the result is the same as a local close.
 - **`instances` (GET)** returns `{instances: [{instance_id, instance_code,
-  item_code, item_name, serial, rfid_epc, status, notes, enclosure_id, created,
-  updated, last_observed_at, last_observed_zone, last_observed_gateway,
-  last_observed_lat, last_observed_lon}]}`. The controller adds a derived `out`
-  flag to each row. The `last_observed_*` fields fill the panel's "Last seen"
-  column. In managed mode the node's mirror watcher keeps them current.
+  item_id, item_code, item_name, serial, rfid_epc, status, notes, enclosure_id,
+  created, updated, last_observed_at, last_observed_zone,
+  last_observed_gateway, last_observed_lat, last_observed_lon, out}]}`. The node
+  reports `out` from its `open_checkouts`. The controller computes it from its
+  projected ledger only for a node that does not send it. The
+  `last_observed_*` fields fill the panel's "Last seen" column. In managed mode
+  the node's mirror watcher keeps them current.
 - **`instances/{instance_code}/status`** is the single lifecycle-transition
   route. `status` is `in_service`, `maintenance` or `retired`, and `reason` is
   required. It writes an audit row and publishes `instance.lifecycle`. The node
@@ -344,10 +386,10 @@ on offline.
 | :--- | :--- | :--- |
 | `GET /api/controller/timeclock/now` | admin | Everyone who is clocked in now, fleet-wide, from the controller's projected `time_punches`. |
 | `GET /api/controller/timeclock/history` | admin | Fleet punches and the paired view. Query: `?from=&to=`, `?user_code=`, `?kiosk_code=`. |
-| `GET /api/controller/reports/timeclock.csv` | admin | Raw fleet punches as CSV (the payroll contract). It has `kiosk_code`, so a downstream system can split by site, and `job_code` and `note` columns. |
+| `GET /api/controller/reports/timeclock.csv` | admin | Raw fleet punches as CSV (the payroll contract). It has `kiosk_code`, so a downstream system can split by site, and `job_code` and `note` columns. Query: `?from=&to=`, `?user_code=`, `?kiosk_code=`. There is no `job_code` filter on the controller. |
 | `GET /api/controller/reports/low-stock` | admin | The fleet low-stock report (see below). Optional `?kiosk_code=` limits it to one node. |
 | `GET /api/controller/reports/low-stock.csv` | admin | The CSV form of the fleet low-stock report. It uses the same fan-out. The CSV holds data only: it leaves out the errors for offline nodes. Use the JSON route for status. |
-| `GET /api/controller/reports/adjustment-audit.csv` | admin | The `inventory_audit` collection as CSV. Filters: `?from` and `?to` (YYYY-MM-DD), `?kiosk_code`, `?source` (`local` \| `controller`). |
+| `GET /api/controller/reports/adjustment-audit.csv` | admin | The `inventory_audit` collection as CSV. Filters: `?from` and `?to` (YYYY-MM-DD), `?kiosk_code`, `?source` (`local` \| `controller`), `?q` (item code or name). |
 | `GET /api/controller/reconciliation` | admin | Fleet-wide reconciliation of custody against location (see below). **Observability only.** |
 | `GET /api/controller/locations` | admin | The fleet-wide advisory location report (see below). **Observability only.** |
 
@@ -451,6 +493,11 @@ and NATS every 15 s. It returns `503` only when a check fails. The NATS check
 warns on a node or a timeclock terminal, which keep working without NATS. It
 fails on the controller.
 
+When the `platform:` block is set (ADR 0009), `/api/ready` also runs two
+credential-keeper checks. `credentials` fails until the platform has written
+`nats.credentials_file`. `platform` only warns when a sync fails, and never
+fails.
+
 ---
 
 ## 9. PocketBase Collection Rules
@@ -458,14 +505,14 @@ fails on the controller.
 | Collection | List/View | Create/Update/Delete |
 | :--- | :--- | :--- |
 | `users` (workers) | admin | admin |
-| `admins` | self only | superuser only (through `/_/`) |
+| `admins` | admin | admin. Any admin can create, update or delete admins. The SPA offers no hard delete. |
 | `items` | admin | admin |
 | `item_instances` | admin | admin |
 | `transactions` | admin | forbidden through the API. Only the commit hook writes it. |
 | `transaction_lines` | admin | forbidden through the API |
 | `open_checkouts` | admin | forbidden through the API |
 | `time_punches` | admin | forbidden through the API. Append-only. Only the punch path (`timeclock.PerformPunch`) writes it. |
-| `stock_adjustments` | admin | forbidden through the API. Only `/items/{id}/adjust` writes it. |
+| `stock_adjustments` | admin | forbidden through the API. Only `PerformStockAdjustment` (the local `/items/{id}/adjust` and the controller's `inventory.adjust` command) and `commit.AdminClose` (a lost or damaged quantity item) write it. |
 | `instance_audit` | admin | forbidden through the API. The `item_instances` record hooks write it, and `commit.AdminClose` writes it for a serialized retire on close. |
 | `inventory_audit` | admin | **Controller only.** Forbidden through the API. The aggregator writes it from `inventory.adjust` events. |
 | `instance_lifecycle_audit` | admin | **Controller only.** Forbidden through the API. The aggregator writes it from `instance.lifecycle` events. |

@@ -22,14 +22,17 @@ channels read, see [Configuration Reference](configuration.md).
 | [Email provider webhook](#5-email-provider-webhook) | `POST /api/helpdesk/inbound/email/{provider}` | in | Basic auth with `inbound.secret` |
 
 **Service discovery.** Once NATS connects, the helpdesk registers as NATS micro
-service `helpdesk`, with its `host` as metadata, so `nats micro ls` in the hub
-account lists it beside the agents, rule-routers and access-control binaries,
-with its version and start time. The version is the module version `go build`
-stamps from the checkout, a pseudo-version until releases are tagged. It is
-identity only: the service has no endpoints, so nothing can be read or
-controlled through it. Its credential needs subscribe on `$SRV.>` and a way to
-reply (see [NATS credentials](configuration.md#nats-credentials)). Without
-them only discovery is lost.
+service `helpdesk`, with its Thing code (`nats.code`), version and `host` as
+metadata, so `nats micro ls` in the hub account lists it beside the agents,
+rule-routers and access-control binaries, with its version and start time. The
+version is the release tag the build was stamped with (a pseudo-version for an
+untagged build), normalised to semver. With `nats.code` unset, registration is
+skipped and logged, since the console cannot join an entry without a code to a
+Thing. It is identity only: the service has no endpoints, so nothing can be
+read or controlled through it. Its credential needs subscribe on `$SRV.>` and a
+way to reply; the `contract/` role grants both (see
+[NATS credentials](configuration.md#nats-credentials)). Without them only
+discovery is lost.
 
 ---
 
@@ -145,9 +148,12 @@ The helpdesk creates and owns its inbox stream in the hub account:
 | Durable consumer | `helpdesk-ingest` | `nats.durable` | Explicit ack. A restart resumes from the last-acked sequence. |
 
 The helpdesk's NATS identity is a hub-account `nats_user` minted by the
-platform. It is scoped to `sub helpdesk.>`, plus `pub helpdesk.>` once outbound
-notifications are enabled (§3), and delivered as a `.creds` file
-(`nats.creds_file`). See [NATS credentials](configuration.md#nats-credentials).
+platform, holding the `helpdesk` NATS role from [`contract/`](https://github.com/stone-age-io/helpdesk/blob/main/contract), and
+delivered as a `.creds` file (`nats.creds_file`). The role grants the JetStream
+API on both helpdesk streams (by name), publish on `helpdesk.*.evt.>` for §3,
+and subscribe on `_INBOX.>` and `$SRV.>`. It needs no subscribe on
+`helpdesk.>`, because the consumer pulls through the JetStream API. See
+[NATS credentials](configuration.md#nats-credentials).
 
 ---
 

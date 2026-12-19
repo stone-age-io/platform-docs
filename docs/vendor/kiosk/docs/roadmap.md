@@ -57,17 +57,20 @@ Each item below started as a deferred roadmap item and is now in the binary.
   node's transactions into a central ledger through a JetStream durable
   consumer. It publishes item and worker catalog changes to managed nodes
   through JetStream KV. See [Central Controller](controller.md).
-- **Per-kiosk catalog membership.** The `kiosk_items` collection, KV keys of
-  the form `{kiosk_code}.{item_code}`, and a prefix-filtered watch on each kiosk
-  node. An admin can register a kiosk node before it first connects.
+- **Per-kiosk catalog membership.** The `kiosk_items` collection, keys of the
+  form `items.{kiosk_code}.{item_code}` in the `KIOSK_CATALOG` KV bucket, and a
+  prefix-filtered watch on each kiosk node. An admin can register a kiosk node before it first connects.
 - **NATS publishing.** `events.Publish` also publishes to NATS when
   `nats.enabled` is `true`. It supports all `nats.go` auth modes. An
   unreachable server does not stop a kiosk node from booting.
 - **Command bus.** Core NATS request and reply on
   `kiosk.{code}.cmd.{name}`, where `kiosk` is the configurable prefix. It
   started with `inventory.adjust` and `inventory.snapshot`. It now also carries
-  `checkout.close`, the `instance.*` family, `integrity.rebuild`,
-  `ledger.republish`, and the RFID `cart.start` and `read.trigger` pair. See
+  `inventory.set_threshold`, `checkout.close`, `checkout.snapshot`, the
+  `instance.*` family, `metrics.snapshot`, `config.snapshot`,
+  `integrity.rebuild`, `ledger.republish`, the `timeclock.punch` and
+  `timeclock.republish` pair, and the RFID `cart.start` and `read.trigger`
+  pair. See
   [Wire Protocol](protocol.md).
 - **Heartbeat and online status.** Each kiosk node publishes a heartbeat every
   45 s on `kiosk.{code}.heartbeat`. The controller serves
@@ -128,25 +131,36 @@ Each item below started as a deferred roadmap item and is now in the binary.
 
 - **Timeclock with tool interlocks.** An append-only `time_punches` ledger,
   written only through `timeclock.PerformPunch`. Two config-gated interlocks
-  tie it to the tool ledger. In managed mode, the `punch_state` KV bucket lets
-  a worker clock in at one kiosk node and out at another. The raw-punch CSV is
+  tie it to the tool ledger. In managed mode, the `punch` family of the
+  `KIOSK_STATE` KV bucket (key `punch.{user_code}`) lets a worker clock in at
+  one kiosk node and out at another. The raw-punch CSV is
   the payroll contract, with no rounding or overtime anywhere.
   `timeclock_only` makes a device a dedicated punch station.
 - **Timeclock digests.** `digest.timeclock` emails the daily totals to admins.
   `digest.timeclock_self` sends each active worker a private timesheet.
 - **Timeclock terminal.** The `cmd/timeclock` binary serves a public punch page
-  with per-user authentication (OAuth2 SSO, password, or both). It registers
-  only `/api/self/timeclock/*`, and OAuth2 is match-only. It supports the same
+  with per-user authentication (OAuth2 SSO, password, or both). Its only
+  worker-facing routes are `/api/self/timeclock/*`; the rest are admin-gated
+  timeclock reports and notification templates. OAuth2 is match-only. It supports the same
   three modes as a kiosk node. The punch panel shows each worker today's and
   this week's totals. See
   [Configuration Reference](configuration.md#timeclock-terminal-timeclockyaml)
   and [Operations](operations.md#9-timeclock-terminal).
 - **Fleet-wide clock-out block.** In managed mode,
   `block_clock_out_with_open_checkouts` sees tools out anywhere in the fleet.
-  The controller writes a per-user replica (`open_checkouts_state` KV) from
+  The controller writes a per-user replica (the `open` family of
+  `KIOSK_STATE`, key `open.{user_code}`) from
   `ledger.ReplayOpenRowsForUser`. The punch path reads the broadcast replica,
   so it has no synchronous WAN dependency. It is fail-open, and a worker can
   "clock out anyway".
+
+### Platform and tooling
+
+- **Two KV buckets.** `KIOSK_CATALOG` and `KIOSK_STATE` hold key families (`internal/kvx`) in place of six buckets.
+- **Platform credentials (ADR 0009).** With a `platform:` block, each binary keeps its own NATS creds file current.
+- **Readiness and discovery.** Each binary serves `GET /api/ready` and registers in NATS service discovery.
+- **Releases.** A pushed `v*` tag runs goreleaser, which builds the SPA and the three binaries.
+- **Northwind demo.** `demo-seed` on both binaries, a mock RFID reader and rule-router rules. See `demo/rules/README.md`.
 
 ---
 

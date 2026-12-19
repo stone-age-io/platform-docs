@@ -18,9 +18,10 @@ operator-signed `helpdesk.>` NATS contract, although the product does more than
 a help desk.
 
 The feature that sets it apart is **machine-generated tickets**. Things and
-rule-router publish events on `helpdesk.>` inside a customer org's NATS
-account. The platform's managed-org export delivers them into the operator hub
-account as `helpdesk.{orgCode}.>`, with unforgeable subject-based provenance,
+rule-router publish `helpdesk.cmd.tickets.create` inside a customer org's NATS
+account. The platform's managed-org export delivers it into the operator hub
+account as `helpdesk.{orgCode}.cmd.tickets.create`, with unforgeable
+subject-based provenance,
 and the helpdesk's durable JetStream consumer turns them into tickets. Humans
 use the portal, the staff app or the authenticated webhook.
 
@@ -204,7 +205,8 @@ To fill a showcase instance with realistic, backdated demo data:
 `--confirm` is required because the subcommand ships in the production binary.
 The command is idempotent and suppresses all notification mail, so re-running
 it cannot duplicate records or email a few dozen fictional people.
-`--tickets N` sets the ticket count to converge on (default 150).
+`--tickets N` sets the ticket count to converge on (default 150), and
+`--seed N` picks a different (but still stable) PRNG seed for the bulk data.
 
 To run the tests:
 
@@ -218,6 +220,7 @@ go test ./...
 
 ```
 cmd/helpdesk/        PB bootstrap, OnServe wiring, SPA + /branding/* routes,
+                     /api/ready + /metrics, NATS connect + creds keeper,
                      crons (retention, auto-close, maintenance)
 config/              viper Config (HELPDESK_ env prefix)
 migrations/          Go schema-as-code (collections, rules, seeds)
@@ -232,23 +235,31 @@ internal/
   timeentries/       labor ledger + time-total / time-by-ticket routes
   timers/            start/stop timer → time entry (one open session per agent)
   activity/          ticket_events audit trail (workflow + classification)
-  authfix/           auth-default fixups (email visibility on create)
   customers/         email-domain validation (never a public provider)
   notifications/     notifier core, templates, lifecycle hooks, NATS publish,
                      editor API
   subjects/          NATS subject grammar (helpdesk.{org}.cmd.tickets.{verb})
-  natsx/             NATS connect (creds file) + inbox stream helper
+  streams/           JetStream inbox + outbound stream setup, event publisher
   ingest/            durable consumer → ticket projection
   inbound/           webhook route, webhook-token reveal/rotate, email intake
                      (provider-agnostic core + Postmark adapter)
   demoseed/          `seed-demo` subcommand (backdated, idempotent showcase data)
   webui/             //go:embed all:public (committed SPA dist)
+  readiness/         the checks behind /api/ready
+  metrics/           Prometheus collector behind /metrics
   testutil/          real-PB-against-t.TempDir() harness + HTTP rule harness
 ui/                  Vue 3 + Vite + Pinia + Tailwind + daisyUI SPA (also a PWA)
 branding.example/    template for the runtime branding overlay
+contract/            Thing Type + NATS role, applied with `stone apply`
+scripts/             release tooling (release-notes.sh)
 docs/                overview guide, data model, wire protocol, notifications,
                      config, and the (historical) implementation plans
 ```
+
+Plumbing shared with the sibling apps (NATS connect, service discovery, the
+readiness prober, the creds keeper, build version, SPA and branding serving) is
+not in this tree: it comes from
+[`github.com/stone-age-io/kit`](https://github.com/stone-age-io/kit).
 
 ---
 
@@ -345,6 +356,7 @@ point the helpdesk at its Thing. Pass the password on the first start only:
 docker run -d -p 8090:8090 -v helpdesk-data:/data -v helpdesk-creds:/creds \
   -e HELPDESK_NATS_URLS=nats://hub.example.com:4222 \
   -e HELPDESK_NATS_CREDS_FILE=/creds/helpdesk.creds \
+  -e HELPDESK_NATS_CODE=hd-01 \
   -e HELPDESK_PLATFORM_URL=https://platform.example.com \
   -e HELPDESK_PLATFORM_IDENTITY=hd-01@ops.thing.local \
   -e HELPDESK_PLATFORM_PASSWORD=... \

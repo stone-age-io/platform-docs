@@ -46,6 +46,12 @@ Most keys have an environment override. Take the dotted key, add the prefix
 `nats.credentials_file` is `KIOSK_NATS_CREDENTIALS_FILE`. An env var wins over
 the file.
 
+Three parsing rules apply. An env var set to the empty string is ignored, so
+env cannot clear a value the file sets. An int or duration that does not parse
+is logged as `config.env_override_ignored` and ignored; it does not stop
+startup. A boolean is `true` for `true`, `1`, `yes`, `y` or `on` (any case) and
+`false` for anything else.
+
 ```bash
 KIOSK_KIOSK_CODE=KC-YARD-03
 KIOSK_KIOSK_LOCATION_CODE=YARD
@@ -72,10 +78,10 @@ KIOSK_TIMECLOCK_VIRTUAL=true       # kiosk-timeclock only
 ```
 
 ::: note Some keys are YAML-only
-The per-reader RFID fields (`mode`, `host`, `port`, `enclosure_id`, `zone`,
-`antennas`) live in the `rfid.readers` map. No flat env var reaches into a map
-entry. Only `rfid.enabled` and `rfid.read_window` have overrides. The
-`location.*` keys have no overrides either.
+The per-reader RFID fields (`mode`, `host`, `port`, `tag_file`, `enclosure_id`,
+`zone`, `antennas`) live in the `rfid.readers` map. No flat env var reaches into
+a map entry. Only `rfid.enabled` and `rfid.read_window` have overrides;
+`rfid.allow_mock` has none. The `location.*` keys have no overrides either.
 :::
 
 Other env vars:
@@ -101,7 +107,6 @@ definition.
 | `server.port` | int | `8090` | HTTP port. `controller.yaml.example` sets `8091`. |
 | `server.bind` | string | `"127.0.0.1"` | Bind address. Keep localhost on a kiosk node, because the touchscreen is the only client. |
 | `session.idle_timeout` | duration | `5m` | How long an in-memory cart lives with no activity. A zero or negative value counts as unset, because it would expire every cart the instant it was created. |
-| `session.cart_grace_period` | duration | `30s` | How long the SPA shows the success screen after a commit. |
 | `scanning.user_qr_prefix` | string | `""` | Optional. A scan that starts with this prefix resolves as a user only. The example config sets `"U:"`. |
 | `scanning.item_barcode_prefix` | string | `""` | Optional. The same rule for items. |
 
@@ -180,14 +185,17 @@ boot. The connection buffers and dials in the background. All `nats.go` auth
 modes work. Set the one your server expects, or leave them all blank for
 anonymous access.
 
-A **structural** config error is different, and stops the binary at startup:
+A **structural** config error is different:
 
 - `nats.enabled` is `true` and `nats.url` is empty or malformed.
 - `nats.credentials_file` or `nats.nkey_seed_file` is set but cannot be
   loaded.
 
-The binary stops rather than connect without authentication. Blank auth fields
-are valid. A broken file is an operator error.
+The controller stops at startup rather than connect without authentication. A
+kiosk node or timeclock terminal logs `nats: continuing without event
+publishing` and serves without NATS until it is restarted. It never connects
+without the authentication it was configured for. Blank auth fields are valid.
+A broken file is an operator error.
 
 ::: note Every binary must use the same `subject_prefix`
 The controller binds its stream to `{prefix}.*.evt.>`. Each kiosk node, the
@@ -252,7 +260,7 @@ What to know:
 
 | Key | Type | Default | Meaning |
 | :--- | :--- | :--- | :--- |
-| `controller.enabled` | bool | `false` | Puts the kiosk node under central management. It watches the catalog KV bucket and projects each update into its local tables. |
+| `controller.enabled` | bool | `false` | Puts the kiosk node under central management. It watches the catalog KV bucket and projects each update into its local tables, and watches the `KIOSK_STATE` replicas (`punch`, `open`, `seen`). |
 | `controller.catalog_bucket` | string | `"KIOSK_CATALOG"` | The catalog KV bucket, holding the items, users and groups families ([Wire Protocol](protocol.md#kv-buckets)). Empty uses the default. The controller and every managed node must agree. |
 
 When `controller.enabled` is `true`, the admin SPA on the kiosk node hides Add,
@@ -261,8 +269,9 @@ controller" banner. Catalog changes arrive over JetStream KV instead. Stock
 adjustments stay available at each kiosk node.
 
 This mode needs `nats.enabled: true`, pointed at the same broker the
-controller publishes to. On the controller, the three bucket names are the
-buckets it publishes to. Each managed kiosk node must use the same names. See
+controller publishes to. On the controller, `controller.catalog_bucket` names
+the bucket it publishes the catalog to. Each managed kiosk node must use the
+same name. The state bucket is always `KIOSK_STATE` and has no config key. See
 [Central Controller](controller.md).
 
 ---
@@ -281,12 +290,12 @@ Each entry in `rfid.readers`:
 | Field | Type | Default | Meaning |
 | :--- | :--- | :--- | :--- |
 | `mode` | string | required | `counter_scan` or `enclosure_diff`. |
-| `host` | string | required | Reader IP address or hostname. Not used with `tag_file`. |
-| `port` | int | required | LLRP port. The standard port is `5084`. Not used with `tag_file`. |
-| `tag_file` | string | `""` | Makes this a mock reader: each read returns the EPCs listed in the file, one per line, with `#` comments. Needs `rfid.allow_mock`. `mode` still decides the workflow. The Northwind demo uses it ([demo/rules](https://github.com/stone-age-io/kiosk/blob/main/demo/rules/README.md)). |
+| `host` | string | required | Reader IP address or hostname. Required unless the reader has a `tag_file`, and rejected with one. |
+| `port` | int | required | LLRP port. The standard port is `5084`. Required unless the reader has a `tag_file`, and rejected with one. |
+| `tag_file` | string | `""` | Makes this a mock reader: each read returns the EPCs listed in the file, one per line, with `#` comments. Needs `rfid.allow_mock`. `mode` still decides the workflow. A relative path resolves against the working directory, not the config file. The Northwind demo uses it ([demo/rules](https://github.com/stone-age-io/kiosk/blob/main/demo/rules/README.md)). |
 | `enclosure_id` | string | `""` | The access-controlled cabinet id. Required when `mode` is `enclosure_diff`. |
 | `zone` | string | `""` | Optional location label. A read here also stamps each observed unit's advisory "last seen" at this zone. Empty means no location stamping. |
-| `antennas` | list | `[]` | Active reader ports and their TX power, each `{id: 1, tx_power_dbm: 25.0}`. Each `id` is 1 or more, and unique. Empty uses the reader's own baseline. |
+| `antennas` | list | `[]` | Active reader ports and their TX power, each `{id: 1, tx_power_dbm: 25.0}`. Each `id` is 1 or more, and unique. `tx_power_dbm` must be greater than 0. Empty uses the reader's own baseline. |
 
 ```yaml
 rfid:
@@ -326,8 +335,11 @@ A reader that does not connect at startup logs a warning. The binary keeps
 running, as it does when NATS is unreachable. The RFID endpoints return `503`
 until the connection is made.
 
-The identity payload served to the SPA carries `rfid_enabled` and `rfid_mode`,
-so the frontend shows only the controls that apply. A reader's `zone` gives
+The identity payload served to the SPA carries `rfid_enabled`, `rfid_mode` and
+`rfid_enclosure_ids`, so the frontend shows only the controls that apply.
+`rfid_mode` is set only when exactly one reader is configured, and is empty on
+a multi-reader node. `rfid_enclosure_ids` lists the cabinets of the
+`enclosure_diff` readers, offered when assigning a unit's `enclosure_id`. A reader's `zone` gives
 location data from custody activity, with no separate location reader. Location
 gateways are external publishers (§8). The full design is in [RFID](rfid.md).
 
@@ -385,9 +397,11 @@ per-user replica of open checkouts. A tool out at kiosk node A then blocks a
 clock-out at node B, or on the timeclock terminal. The worker sees which
 building to return each tool to.
 
-- The check is eventually consistent and **fail-open**. When the replica is
-  stale or the controller is unreachable, the clock-out is allowed. The
-  worker is not stranded.
+- The check is eventually consistent, and **fail-open only where there is no
+  replica**: standalone, or when the state bucket could not be opened at
+  startup. Rows already replicated keep blocking until the controller
+  overwrites them, even while it is unreachable. The worker's "clock out
+  anyway" or an admin `force=true` gets past them.
 - **Standalone**, with no controller, the check is local only.
 - An admin bypasses it with `force=true`, for the worker who "drove home with
   a tool".
@@ -450,6 +464,9 @@ firewall for the superuser UI.
 | `branding.primary_color` | string | `""` | A CSS color for primary actions, for example `"#059669"`. Empty uses the built-in default. |
 | `branding.custom_css_path` | string | `""` | A `.css` file served at `GET /branding/custom.css`. See [Custom CSS overrides](#custom-css-overrides). |
 
+Relative `logo_path` and `custom_css_path` values resolve against the directory
+of the config file, not the working directory.
+
 `logo_path`, `tagline` and `primary_color` cover the common case. The
 `branding/logo.svg` in the repo is a generic example: a Lucide wrench and a
 "TOOL CRIB" wordmark. To replace it, point `branding.logo_path` at your own PNG
@@ -458,7 +475,8 @@ defaults.
 
 For anything else, point `branding.custom_css_path` at a `.css` file. This
 covers an accent for secondary actions, a surface tint or a typography change.
-The kiosk node and the controller serve the file at `GET /branding/custom.css`.
+Every binary (kiosk node, controller, timeclock terminal) serves the file at
+`GET /branding/custom.css`.
 The SPA adds a `<link rel="stylesheet">` for it **after** Tailwind, so your
 rules win the cascade at equal specificity.
 
@@ -517,8 +535,9 @@ as a public API. If you override the same class on many selectors, open an
 issue. We can then think about a variable for it.
 
 The file has a 5-minute `Cache-Control`, so refresh the page after you edit
-it. The SPA adds the `<link>` only when the identity payload reports the file
-as present. To return to the defaults, remove `custom_css_path` and restart
+it. The SPA adds the `<link>` whenever `custom_css_path` is set; the identity
+payload does not check that the file exists, so a missing file is a 404 at
+`/branding/custom.css`. To return to the defaults, remove `custom_css_path` and restart
 the binary.
 
 ---
@@ -529,25 +548,32 @@ The binary refuses to start in these cases:
 
 - The config file cannot be read or parsed.
 - `kiosk.code` or `kiosk.location_code` is empty. The controller is exempt.
-- `nats.enabled` is `true` and `nats.url` is empty or malformed.
-- `nats.credentials_file` or `nats.nkey_seed_file` is set but cannot be loaded.
+- On the controller: `nats.enabled` is `true` and `nats.url` is empty or
+  malformed, or `nats.credentials_file` or `nats.nkey_seed_file` is set but
+  cannot be loaded.
 - `platform.url` is set while `nats.enabled` is not `true`, without
   `nats.credentials_file`, or beside another NATS auth method; or
   `platform.sync_interval` is negative.
 - `platform.url` is set and the creds file or session file is inside the
   PocketBase data directory, or the `platform` block is invalid (an
-  `http://` URL without `allow_insecure`, no identity).
+  `http://` URL without `allow_insecure`, no identity). These two are checked
+  when `serve` starts; `migrate` and `demo-seed` skip them.
 - On the controller, `nats.enabled` is not `true`.
 - `rfid.enabled` is `true` and `rfid.readers` has no entry.
-- A reader has no `mode`, `host` or `port`, or its `mode` is not
-  `counter_scan` or `enclosure_diff`.
+- A reader has an empty id.
+- A reader has no `mode`, or no `host` or `port` (unless it has a
+  `tag_file`), or its `mode` is not `counter_scan` or `enclosure_diff`.
+- A reader has a `tag_file` without `rfid.allow_mock: true`, or has both a
+  `tag_file` and a `host` or `port`.
 - An `enclosure_diff` reader has no `enclosure_id`.
-- An antenna `id` is less than 1, or appears twice on one reader.
+- An antenna `id` is less than 1, or appears twice on one reader, or its
+  `tx_power_dbm` is not greater than 0.
 - `rfid.read_window` is more than `3.5s` and any reader is `enclosure_diff`.
 - `timeclock.timeclock_only` or `timeclock.virtual` is `true` and
   `timeclock.enabled` is not.
 
-These do not stop a kiosk node: a NATS broker that is unreachable, and an RFID
+These do not stop a kiosk node or timeclock terminal: a NATS broker that is
+unreachable, a structural NATS config error (it runs without NATS), and an RFID
 reader that does not connect.
 
 ---

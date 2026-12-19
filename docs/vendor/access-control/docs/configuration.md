@@ -257,11 +257,11 @@ Keys only the central service reads. What it runs with them is in
 ## 8. Notifications
 
 The alarm notification sink ([`internal/notify`](https://github.com/stone-age-io/access-control/blob/main/internal/notify)) is a
-second, independent durable consumer on `ACC_EVENTS` that emails on `alarm` and
-`fire`. **It has no config.** Like the disarm sink, it always starts and is
-driven by data, so the "who" and "which" are managed in the UI and changing
-them never needs a redeploy. There is no `notify.*` config block and no
-`SA_NOTIFY_*` env var.
+second, independent durable consumer on `ACC_EVENTS` that emails on `alarm`,
+`fire` and a controller going offline. **It has no config.** Like the disarm
+sink, it always starts and is driven by data, so the "who" and "which" are
+managed in the UI and changing them never needs a redeploy. There is no
+`notify.*` config block and no `SA_NOTIFY_*` env var.
 
 ### Email opt-ins
 

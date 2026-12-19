@@ -90,8 +90,8 @@ contract between the binaries.
   [Configuration](docs/configuration.md).
 - **Timeclock terminal.** `kiosk-timeclock` serves a punch page that workers
   open on their phones, with no badge scanner. Each worker signs in, and the
-  server reads the identity from the session, never from the request. The
-  binary has only the authenticated `/api/self/timeclock/*` surface. See
+  server reads the identity from the session, never from the request. Workers
+  reach only the authenticated `/api/self/timeclock/*` surface. See
   [Timeclock Terminal](#timeclock-terminal).
 - **Several terminals on one kiosk node.** One process can drive several
   touchscreens on an isolated LAN, with one SQLite database and one inventory.
@@ -113,11 +113,13 @@ contract between the binaries.
   one audit trail. See
   [Central Controller](docs/controller.md) and
   [Notifications](docs/notifications.md).
-- **Fleet-wide reports.** The controller's Reports view has seven tabs:
-  currently out, aging, low stock, group activity, recent transactions,
-  adjustment audit and notification deliverability. A standalone kiosk node
-  has the same view over its local data, without the controller-only tabs.
-  Every tab has a server-side Export CSV that respects the filters on screen.
+- **Fleet-wide reports.** The Reports view has up to eight tabs: currently
+  out, low stock, group activity, instance lifecycle, notification
+  deliverability, adjustment audit (controller only), and, with the timeclock
+  on, on the clock and timesheets. Transactions have their own view. On the
+  controller the reports cover the fleet; a standalone kiosk node has the same
+  view over its local data. Every tab has a server-side Export CSV that
+  respects the filters on screen.
 
 ---
 
@@ -171,7 +173,7 @@ EPCs and beacon ids belong to one tag each. So they live on `item_instances`
 | Maps | Leaflet + MapLibre GL |
 | Build | Vite 8 → `internal/ui/dist/` → `//go:embed` into each binary |
 | API client | PocketBase JS SDK 0.27 (admin CRUD), plain `fetch` (kiosk flow) |
-| Messaging | NATS JetStream (optional): durable streams for event aggregation, KV buckets for catalog distribution |
+| Messaging | NATS JetStream (optional): durable streams for event aggregation, two KV buckets for catalog distribution (`KIOSK_CATALOG`) and fleet state (`KIOSK_STATE`) |
 | RFID | LLRP through `edgexfoundry/device-rfid-llrp-go` (optional) |
 
 ---
@@ -201,6 +203,7 @@ kiosk/
 │   ├── heartbeat/          Kiosk-side heartbeat goroutine
 │   ├── instances/          item_instances hooks: audit rows and lifecycle events
 │   ├── kioskctx/           Process-global kiosk identity
+│   ├── kvx/                The two KV buckets (KIOSK_CATALOG, KIOSK_STATE) and their key families
 │   ├── ledger/             Ledger replay for integrity checks and rebuilds
 │   ├── metrics/            Point-in-time operational snapshot of one kiosk node
 │   ├── notifications/      Transactional email rendering and dispatch
@@ -218,7 +221,7 @@ kiosk/
 ├── contract/               Thing Types, operations and NATS roles for the platform
 ├── ui/                     Vue 3 SPA source (Vite project)
 ├── branding/               Optional on-disk branding overrides, next to the binary, not embedded
-├── demo/                   Demo config
+├── demo/                   Northwind demo: node configs, rule-router rules and runbook, mock-reader tag files
 ├── kiosk.yaml.example      Kiosk node config template
 ├── controller.yaml.example Controller config template
 └── timeclock.yaml.example  Timeclock terminal config template
@@ -286,8 +289,9 @@ KIOSK_CONFIG=timeclock.yaml ./kiosk-timeclock
 It is a separate binary because the kiosk's `/api/kiosk/*` surface is
 anonymous by design. Those handlers trust the `user_code` in the request body,
 so auth in front of them secures nothing. The timeclock binary registers only
-the authenticated `/api/self/timeclock/*` surface, identity and branding, and
-an admin user import. The checkout, cart and inventory routes do not exist in
+the authenticated `/api/self/timeclock/*` surface, identity and branding, the
+admin-gated timeclock reports and notification-template endpoints, and an
+admin user import. The checkout, cart and inventory routes do not exist in
 it, so a config error cannot expose them.
 
 It supports the same three modes as a kiosk node: standalone, standalone with
