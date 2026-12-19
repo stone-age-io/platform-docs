@@ -152,11 +152,12 @@ then be token 2 and the channel token 3, and the history service skips every
 such message.
 
 The `app.` root is still fine on the Thing Type of a central process that
-declares no operations, such as `app.acc.{thing}` for accessd and
-`app.helpdesk.{thing}` for the helpdesk in their contract folders. A type
-with no operations resolves no subjects, so its prefix is only a label. The
-default works as well, and is what the kiosk controller uses, in its contract
-and in the demo: `kiosk-controller.{thing}`. What its prefix must not be is
+declares no operations, such as `app.acc.{thing}` for accessd in its
+contract folder. A type with no operations resolves no subjects, so its prefix
+is only a label. The default works as well, and is what the kiosk controller
+(`kiosk-controller.{thing}`) and the helpdesk (`helpdesk-server.{thing}`) use.
+[ADR 0011](./decisions/0011-application-roots-and-managed-apps.md) moves
+every central process to `{app}-server` with the default prefix. What its prefix must not be is
 `kiosk.{thing}`: that is the kiosk nodes' own tree, whose second token is a
 node's code, and a role granting the nodes `kiosk.*.>` would match the
 controller too. Thing Type codes and application namespaces share token 0, and the same

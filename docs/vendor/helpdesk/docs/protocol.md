@@ -60,7 +60,19 @@ another organization's code. Ingestion reads the tenant **from the subject
 only**. An org id in the payload is ignored.
 :::
 
-The token is matched against `customers.code` **ignoring case**. The platform
+**The helpdesk's own organization publishes the relative subject.** A ticket on
+`helpdesk.cmd.tickets.create`, with no org, is from the organization the
+helpdesk runs in, `nats.org_code`, and is filed exactly as
+`helpdesk.{nats.org_code}.cmd.tickets.create` would be. Run alone in one
+account, every ticket arrives that way. At the operator, the operator's own
+staff and machines use it beside the imported tickets. There is no mode
+setting: the helpdesk reads both shapes, and does not know whether an import
+exists ([ADR 0011 rule 3](https://github.com/stone-age-io/platform-docs/blob/main/docs/decisions/0011-application-roots-and-managed-apps.md#3-a-managed-application-reads-both-shapes-with-no-mode-setting)).
+A client never puts an org code in the subject. In the operator organization,
+give clients publish on `helpdesk.cmd.tickets.>` only: a role that can publish
+`helpdesk.*.cmd.>` there can file a ticket as any managed organization.
+
+The token, or `nats.org_code`, is matched against `customers.code` **ignoring case**. The platform
 mints organization codes lowercase (ADR 0002 rule 1), so this guards the
 hand-typed side: `customers.code` is filled in by an operator, and a case
 mismatch would otherwise send every machine-filed ticket for that tenant down

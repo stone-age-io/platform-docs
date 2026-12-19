@@ -171,7 +171,9 @@ words everywhere.
    refusal would stop a deployment nobody could repair. A Thing or Location
    can be recreated with another code.)*
 2. **The helpdesk (rule 3).**
-   - `org_code` (`HELPDESK_ORG_CODE`) is required; startup refuses without it.
+   - `org_code` is required whenever NATS is on; startup refuses without it.
+     *(As built: `nats.org_code`, `HELPDESK_NATS_ORG_CODE`, beside the
+     helpdesk's other NATS settings. Helpdesk 49825b4.)*
    - The intake stream and consumer take `helpdesk.cmd.tickets.>` beside
      `helpdesk.*.cmd.tickets.>`. A JetStream consumer has taken several filter
      subjects since nats-server 2.10.

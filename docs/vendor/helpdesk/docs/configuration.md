@@ -119,6 +119,7 @@ spaces.
 | `nats.stream` | string | `"HELPDESK_EVENTS"` | The helpdesk-owned inbox stream in the hub account. The `helpdesk` role in `contract/` names it in its JetStream grants, so renaming it means editing the role too. |
 | `nats.durable` | string | `"helpdesk-ingest"` | Durable consumer name. Stable across restarts. |
 | `nats.notify_stream` | string | `"HELPDESK_NOTIFICATIONS"` | The helpdesk-owned outbound event stream. Named in the `contract/` role like `nats.stream`. |
+| `nats.org_code` | string | `""` | The code of the organization the helpdesk runs in. **Required when `nats.urls` is set.** A ticket on `helpdesk.cmd.tickets.create`, with no organization in the subject, is filed under it, matched against `customers.code` like an imported one, so that organization needs a customer row with this code. See [Wire Protocol](protocol.md#2-nats-ticket-events). |
 | `nats.code` | string | `""` | This helpdesk's Thing code on the platform (ADR 0008). It goes into the NATS service discovery metadata as `code`. Empty skips discovery registration and changes nothing else. |
 | `platform.url` | string | `""` | The platform's base URL. Set, the helpdesk keeps `nats.creds_file` current as its Thing, and `nats.creds_file` must be outside `data_dir`. Empty means you provide the creds file. See [NATS credentials](#nats-credentials). |
 | `platform.identity` | string | `""` | The helpdesk Thing's login email, shown once when the Thing is provisioned. |
@@ -223,9 +224,10 @@ Regenerate or a Revoke on the platform reaches the helpdesk within one
 `platform.sync_interval`, and the open connection moves to the new credential
 without a restart.
 
-1. Apply the contract to the operator organization, as an owner or admin:
-   `stone apply --template contract/`. It creates the `helpdesk` Thing Type and
-   NATS role.
+1. Apply the contract to the organization the helpdesk runs in (the operator
+   organization when it serves managed ones), as an owner or admin:
+   `stone apply --template contract/`. It creates the `helpdesk-server` Thing
+   Type and the `helpdesk` NATS role.
 2. Provision the helpdesk's Thing with a NATS identity on that role:
    `stone thing provision --code hd-01 --name Helpdesk --type <helpdesk type id>
    --nats-mode auto --nats-role <helpdesk role id>`. Record the email and
@@ -233,7 +235,9 @@ without a restart.
 3. Set `platform.url`, `platform.identity` to that email, and
    `nats.creds_file` to a path **outside `data_dir`**, such as
    `pb_creds/helpdesk.creds` (`/creds/helpdesk.creds` in the container, which
-   has a `/creds` volume for it). Set `nats.code` to the Thing's code.
+   has a `/creds` volume for it). Set `nats.code` to the Thing's code, and
+   `nats.org_code` to the organization's code. Give that organization a
+   customer row with the same `code`, so its own tickets have somewhere to go.
 4. Start it once with `HELPDESK_PLATFORM_PASSWORD` set. The helpdesk creates
    the directory (0700), signs in, and writes the creds file and a session
    beside it before it connects. Then remove the password: the session is
@@ -268,8 +272,8 @@ channel. The `contract/` role grants both. A hand-made credential without the
 outbound grants makes that second setup fail softly, and email still sends. What
 the role grants, and why, is in [Wire Protocol](protocol.md#1-the-whole-surface).
 
-Setting `nats.urls` without `nats.creds_file` is a startup error, and so is
-`platform.url` without `nats.urls`. A broker that is down at boot is **not**
+Setting `nats.urls` without `nats.creds_file` or `nats.org_code` is a startup
+error, and so is `platform.url` without `nats.urls`. A broker that is down at boot is **not**
 an error: the app logs, serves, and the durable consumer resumes when
 connectivity returns.
 

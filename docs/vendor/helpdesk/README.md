@@ -22,7 +22,9 @@ rule-router publish `helpdesk.cmd.tickets.create` inside a customer org's NATS
 account. The platform's managed-org export delivers it into the operator hub
 account as `helpdesk.{orgCode}.cmd.tickets.create`, with unforgeable
 subject-based provenance,
-and the helpdesk's durable JetStream consumer turns them into tickets. Humans
+and the helpdesk's durable JetStream consumer turns them into tickets. Run
+alone in one organization, the same subject reaches it directly and is filed
+under `nats.org_code`. Humans
 use the portal, the staff app or the authenticated webhook.
 
 Token 2 is the **organization code**: the ecosystem's one globally unique
@@ -357,6 +359,7 @@ docker run -d -p 8090:8090 -v helpdesk-data:/data -v helpdesk-creds:/creds \
   -e HELPDESK_NATS_URLS=nats://hub.example.com:4222 \
   -e HELPDESK_NATS_CREDS_FILE=/creds/helpdesk.creds \
   -e HELPDESK_NATS_CODE=hd-01 \
+  -e HELPDESK_NATS_ORG_CODE=ops \
   -e HELPDESK_PLATFORM_URL=https://platform.example.com \
   -e HELPDESK_PLATFORM_IDENTITY=hd-01@ops.thing.local \
   -e HELPDESK_PLATFORM_PASSWORD=... \
