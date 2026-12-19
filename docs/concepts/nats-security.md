@@ -197,7 +197,7 @@ publish allow, publish deny, subscribe allow and subscribe deny.
   request. A client can take its replies under its own prefix instead, such
   as `_INBOX_<code>`, so its credential grants only `_INBOX_<code>.>`. Put
   that on the Thing's own NATS user, since a role is shared. stone-esp32 does
-  this always, and the Agent with `nats.inbox_prefix` (after v0.11.1).
+  this always, and the Agent with `nats.inbox_prefix` (v0.12.0 and later).
 
 In Stone-Age.io, a **NATS Role** is a reusable set of permissions. The platform
 copies a role's lists, and the user's own overrides, into each user JWT that it

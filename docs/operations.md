@@ -582,6 +582,25 @@ other's code.
   fields. A rule or dashboard that reads `cred` or `user_name` from an event
   must change, and so must a client or payroll import that reads a punch's
   `occurred_at`. Upgrade every process of one application together.
+- **ADR 0011 renames the central processes' Thing Types** in access control
+  v0.6.0 (`access-server`), kiosk v0.4.0 (`kiosk-server`) and helpdesk v0.4.0
+  (`helpdesk-server`). Nothing on the wire changes for them, but a Thing's type
+  can't change: re-apply the `contract/`, recreate the process's Thing with the
+  same code under the new type, give it a NATS user and its process the new
+  password, then delete the old type. Each contract README has the steps.
+  - **Helpdesk v0.4.0** also requires `nats.org_code` and a customer row with
+    that code, and its intake takes tickets from its own organization on
+    `helpdesk.cmd.tickets.create`. In the operator organization, give clients
+    publish `helpdesk.cmd.tickets.>` only; platform v0.28.0's demo
+    `application` role shows how.
+  - **Services v0.7.0** moves the history service's endpoints to
+    `history.{code}.cmd.…`. Update the `history` role, every role that queries
+    it, and its clients, as its CHANGELOG says.
+  - **Access control v0.6.0** sends a controller's `lastSeen` in RFC 3339.
+  - **Platform v0.28.0** refuses `cmd`, `evt`, `heartbeat` and `telemetry` as
+    organization, Thing and Location codes, and warns at startup about any
+    already stored. Upgrade it before a managed organization uses the
+    helpdesk.
 
 ---
 
