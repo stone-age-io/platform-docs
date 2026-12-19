@@ -149,8 +149,11 @@ An Agent's credential rotates in two ways:
   on the next sync.
 
 Rotation and Regenerate keep the same key pair, so an old `.creds` file keeps
-working. After a suspected compromise, use **Revoke** on the NATS identity
+working. If a `.creds` file leaked, use **Revoke** on the NATS identity
 instead; see [Revocation and expiry](./concepts/nats-security.md#6-revocation-and-expiry).
+If the device itself is compromised, a Revoke is not enough, because the
+replacement goes to whoever holds the Agent's session: deactivate the Thing
+first ([Authorization §4.4](./authorization.md#44-a-leaked-credential-or-a-compromised-device)).
 The Agent picks up the replacement on its next sync.
 
 Revocation needs no manual step at the edge. The credential sync does not use

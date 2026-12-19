@@ -181,6 +181,17 @@ Access control's subjects, before and after:
 A reader can still be limited to its own door with a literal subject, such as
 `acc.hq.tap.door.lobby-main`, and a site's controller to `acc.hq.>`.
 
+*Amended 2026-12-19:* that limit needs a NATS role of its own for each reader
+or site. A role is shared by every identity that holds it, and pb-nats has no
+per-Thing subject, so a role cannot name "this Thing's location". The contract
+folders ship one role per kind of process, with `*` where the location or the
+Thing goes ([Building an Application §9](../building-an-app.md#9-ship-a-contract-folder)).
+As shipped, the access-controller role allows `acc.*.evt.>` and `acc.*.tap.>`,
+so one controller can publish for any site in its organization. Where that
+matters, give each site's controllers a narrowed copy of the role by hand. A
+per-Thing role generated from a template is the change that would make this
+automatic; see the revisit list below.
+
 ---
 
 ## Consequences
@@ -218,6 +229,10 @@ A reader can still be limited to its own door with a literal subject, such as
   Add it to rule 2 here, not in one application.
 - **Site-scoped permissions turn out to need more than one scope length** in
   one application.
+- **A deployment needs each controller confined to its own site** without a
+  role made by hand for each one. That needs a role pb-nats fills in for each
+  Thing, from its code or location, which is a platform change with a decision
+  of its own. *(Added 2026-12-19.)*
 
 ---
 

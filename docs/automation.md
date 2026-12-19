@@ -25,9 +25,14 @@ Control Plane. It connects to NATS as a client with a user credential from the
 tenant's account, so it sees exactly what that user's NATS role allows. Run
 it:
 
-- **centrally**, beside your main NATS cluster, which is the usual case;
+- **centrally**, beside your main NATS cluster, which is the usual case. Give
+  it a Thing of its own and run the
+  [creds-keeper](./vendor/services/docs/creds-keeper.md) binary beside it, so
+  Regenerate, Revoke and deactivation reach it
+  ([ADR 0009 §3](./decisions/0009-thing-credentials-in-kit.md#3-the-creds-keeper-binary-stays-for-programs-that-are-not-ours));
 - **at the edge**, beside a site's leaf node, so local rules keep running
-  during a WAN outage;
+  during a WAN outage. There it can use the gateway's creds file, which the
+  Agent keeps current ([Leaf Nodes §5](./leaf-nodes.md#5-deploy-flow));
 - **or both**: central rules for cross-site alerts, edge rules for site-local
   reactions.
 
@@ -63,6 +68,15 @@ telemetry, set `mode: core` on the trigger or the action. Creating streams:
 **Put signature verification on every gateway endpoint the internet can
 reach.** Without it, anyone who learns the path can publish into your bus. See
 [Verifying webhook signatures](./vendor/rule-router/docs/02-gateway.md#verifying-webhook-signatures-hmac).
+
+**A payload a rule publishes follows [Message Design §4](./concepts/message-design.md#4-payload-format).**
+The rule-router docs are written for any NATS deployment, and their examples
+name times `timestamp`, `received_at` or `processed_at`. On this platform an
+event's time is `ts`, in RFC 3339 UTC, which `{@timestamp()}` gives you, and any
+other time has a name that says what it is, such as `detected_at`. A rule that
+publishes an event onto a stream also needs the subject shape the history
+service reads, with the channel as token 2
+([Observability §4](./observability.md#4-what-is-kept-and-where)).
 
 ---
 

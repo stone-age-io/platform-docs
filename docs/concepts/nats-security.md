@@ -175,8 +175,9 @@ For a device with no Agent, an Owner or Admin pastes the public key
 **Revoke** (§6) works differently on a device-held key. It puts the key on the
 revocation list and empties it, and the platform issues nothing. On its next
 sync the Agent makes a new pair and enrolls it. The platform refuses a revoked
-key sent again. **If the device itself is compromised, also reset the Thing's
-password**: whoever can sign in as the Thing enrolls the next key.
+key sent again. **If the device itself is compromised, a Revoke is not
+enough**: whoever can sign in as the Thing enrolls the next key. Deactivate the
+Thing first ([Authorization §4.4](../authorization.md#44-a-leaked-credential-or-a-compromised-device)).
 
 ---
 

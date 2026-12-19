@@ -21,6 +21,13 @@ the topic. The decisions behind it are
 [ADR 0009](./decisions/0009-thing-credentials-in-kit.md). All four applications
 follow this page.
 
+The [Agent](./agent.md) and [`rule-router`](./automation.md) are not
+applications in this sense. The Agent is the platform's own device daemon, with
+its own [stable surfaces](./stability.md#the-agent). `rule-router` is a
+general-purpose engine with its own repository and conventions, and the
+payloads your rules publish follow [Message Design](./concepts/message-design.md)
+([Automation §1](./automation.md#1-the-rule-engine-in-this-platform)).
+
 ---
 
 ## 1. Each process is a Thing
@@ -51,7 +58,8 @@ names the program.
    A program that cannot link Go, such as Telegraf, runs the
    [creds-keeper](./vendor/services/docs/creds-keeper.md) binary beside it
    instead. **If a host is compromised, deactivate its Thing; a Revoke alone
-   does not lock out whoever holds its session** (ADR 0009 §6).
+   does not lock out whoever holds its session**
+   ([Authorization §4.4](./authorization.md#44-a-leaked-credential-or-a-compromised-device)).
 3. **Connect so that a new file is picked up.** In nats.go that means
    `UserCredentials(path)`, `MaxReconnects(-1)` and `IgnoreAuthErrorAbort()`.
    Without the last one, the client stops trying after two refused connects,
@@ -69,9 +77,13 @@ printed label.
 
 - **Codes go in subjects, payloads and KV keys.** Relations inside your own
   database stay PocketBase ids.
-- **A person's lookup ignores case. A machine's doesn't.** A scanner or a
-  search box matches `door-1` to `DOOR-1` and then uses the stored spelling.
-  Subjects and permissions use the stored spelling exactly
+- **Subjects and permissions use the stored spelling exactly. A lookup may
+  ignore case.** NATS matches subjects byte for byte, so `door-1` and `DOOR-1`
+  are two subjects. The platform keeps codes unique ignoring case, so a lookup
+  that ignores case still finds at most one record, as long as your copy keeps
+  the same rule: a scanner, a search box, or the
+  helpdesk matching a code that arrived in a payload. Use the stored spelling
+  from then on
   ([ADR 0003 rule 3](./decisions/0003-human-friendly-codes-and-default-subject.md#3-codes-keep-their-case-uniqueness-and-human-lookups-ignore-it)).
 - **A QR payload is the bare code**, with no host and no organization
   ([Platform Entities §5](./platform-ui-entities.md#5-codes-and-qr-labels)).

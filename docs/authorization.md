@@ -317,8 +317,8 @@ rule. On an identity whose key the platform holds, `public_key` changes only
 through **Revoke**: a hand edit is refused.
 
 Whoever can sign in as the Thing enrolls its next key after a Revoke. So if the
-device itself is compromised, reset the Thing's password as well as revoking.
-See [NATS Security §4](./concepts/nats-security.md#device-held-keys).
+device itself is compromised, a Revoke is not enough: follow §4.4. See also
+[NATS Security §4](./concepts/nats-security.md#device-held-keys).
 
 ### 4.1 Account signing keys
 
@@ -439,6 +439,40 @@ certificate together, the mesh would split until every host fetched it. A host
 with the new certificate would meet a host that still trusts only the old CA,
 and the handshake would fail both ways. `prepare` makes the new trust reach
 every host before issuance moves.
+
+### 4.4 A leaked credential or a compromised device
+
+This section is the one procedure for both cases. Other pages link here.
+
+| What happened | What to do |
+| :--- | :--- |
+| A `.creds` file leaked, and the device or process that holds the Thing is fine | **Revoke** the NATS identity. The holder picks up the replacement at its next sync. |
+| The device or host itself is compromised | **Deactivate the Thing first**, then follow the steps below. A Revoke alone does not work. |
+
+**Revoke does not lock out whoever can sign in as the Thing.** On a
+compromised host, the attacker has what the Thing's own software has: an
+Agent's session token, an application's keeper, or a password left in a config
+file or in a microcontroller's flash.
+
+- **Platform-held key:** a Revoke issues a working replacement, and the
+  attacker downloads it at their next sync.
+- **Device-held key:** a Revoke empties `public_key`, and the attacker can
+  enroll a key of their own with `POST /api/me/keys` before the real device
+  does.
+
+**Recover in this order** ([ADR 0009 §6](./decisions/0009-thing-credentials-in-kit.md#6-a-compromised-application-is-deactivated-not-revoked)):
+
+1. **Deactivate the Thing** (§4.2). Its new `tokenKey` ends every session, and
+   its NATS identity and Nebula host are revoked with nothing issued back.
+2. **Set a new password** on the Thing. The old one may have been in the
+   device's configuration.
+3. **Reactivate the Thing, then Revoke its NATS identity**, so the key pair
+   changes as well as the JWT.
+4. **Start the cleaned or replaced device once with the new password.**
+
+Devices behind a gateway see step 1 only at the gateway's next leaf refresh
+([Leaf Nodes §8.1](./leaf-nodes.md#81-what-reaches-a-site-and-when)). Run
+`cmd.leaf_refresh` on the gateway to apply it at once.
 
 ---
 
