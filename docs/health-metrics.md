@@ -131,6 +131,7 @@ but look at this" apart from "ready, nothing to report".
 | `nats_operator` | no NATS operator record, or it has no JWT | Nothing can sign an account or user JWT. |
 | `nats_reachable` | nothing listens on `nats.server_url` | Warns if JetStream is disabled. |
 | `nats_trust` | the server **rejects this database's `$SYS` credential** | See below. |
+| `nats_jetstream_reservations` | never, warns only | The accounts reserve more JetStream than the server has. See below. |
 | `nebula_cert_expiry` | never, warns only | Certificates the platform signed. See [§4](#4-certificate-expiry). |
 | `nats_websocket_urls` | never, warns only | Empty means the console uses `ws://localhost:9222`. |
 | `encryption_at_rest` | never, warns only | `nats.encryption_key` or `nebula.encryption_key` is unset. When both are set, it says `ok` and what that covers: the minting keys, not issued credentials ([Configuration §2.2](./configuration.md#22-the-encryption-keys)). |
@@ -143,6 +144,31 @@ console screen looks correct.
 
 Reachability is a **separate** check, because "nothing is listening" and
 "listening but does not trust us" have different fixes.
+
+**`nats_jetstream_reservations`** catches an organization that has no JetStream.
+A standalone nats-server reserves the whole JetStream limit of each account
+when it loads the account. It takes the reservation out of its own maximum, which is 75% of the free disk when `nats.conf` sets no
+`max_file_store`. An account that does not fit gets no JetStream. The server
+logs `insufficient storage resources available (10047)`, and the
+organization's clients get "no responders" for every KV and stream request:
+its twins stop, and so does anything with a stream. With the 5 GiB default per
+organization, a disk with 22 GB free has room for three.
+
+The check adds up the JetStream limits in the JWT of every active NATS account
+in the database. It asks the server for its maximum with the same `$SYS`
+credential that `nats_trust` uses, and warns when the total is more than the
+maximum. It counts accounts the server has not loaded yet, so it warns before
+the one that does not fit is loaded. Which organization is refused depends on
+load order, so the detail gives totals, not names. With no `max_file_store`,
+the server enforces no maximum while it recovers stored streams at startup. An
+account with streams on disk is enabled then, and the one refused is an account
+loaded later, when its first client connects, such as a new organization. To fix it, lower
+`max_jetstream_disk_storage` on the accounts (`nats.default_limits` sets it
+for new organizations), set it to `-1`, which reserves nothing, or raise
+`max_file_store`. Then restart the NATS server: a refused account tries again
+only then, or when its own claim is pushed again. Memory works the same way,
+with `max_jetstream_memory_storage` and `max_memory_store`. The check is skipped
+on a JetStream cluster, which reserves nothing up front.
 
 **`schema_version` looks for a downgrade, not pending migrations.** `serve`
 runs every migration before it listens, so migrations are never pending when a
