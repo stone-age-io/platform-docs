@@ -252,7 +252,7 @@ new key pair (owner/admin).
 ### `POST /api/me/keys`
 
 A Thing whose identities were created with `device_key` enrolls the public keys
-it made itself (from v0.21.0). Requires a `things` session. A `users` session,
+it made itself. Requires a `things` session. A `users` session,
 whatever its role, gets `403`. See
 [NATS Security §4](./concepts/nats-security.md#device-held-keys) and
 [Overlay Network §2](./concepts/overlay.md#device-held-keys).
@@ -467,7 +467,7 @@ the roll takes three steps and why the tenant controls it.
 ## 5. Observability
 
 Both endpoints are served by the Control Plane with no session and no NATS
-connection. The response body, the ten checks, the four states, every metric
+connection. The response body, the checks, the four states, every metric
 and the alerts to set are in [Health & Metrics](./health-metrics.md).
 
 ### `GET /api/ready`

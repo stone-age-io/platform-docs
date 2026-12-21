@@ -45,9 +45,8 @@ without building it on that screen.
 - **Two editors cannot overwrite each other.** When someone else saves a newer
   version, an **Update** button replaces **Save**. A save based on an old
   version is refused with a conflict.
-- **A failed save says so** (from v0.19.1). A refused or failed save shows the
-  reason in a banner above the dashboard and keeps your changes unsaved. Before
-  v0.19.1 it showed "Dashboard saved" anyway, and the edit was lost.
+- **A failed save says so.** A refused or failed save shows the
+  reason in a banner above the dashboard and keeps your changes unsaved.
 
 From the sidebar you can create, rename, duplicate and delete a dashboard, copy
 a local one to shared storage, and set the one a browser opens at startup. To
@@ -176,7 +175,7 @@ coloured segment. Use it for "was the pump running, and when". Threshold rules
 give a value a colour and a label. A value that no rule matches gets a colour
 computed from the value, so it stays the same across reloads.
 
-An **Image** widget (from v0.26.0) draws a message whose payload is the
+An **Image** widget draws a message whose payload is the
 picture itself, a JPEG, PNG or WebP, not JSON. The browser never contacts the
 camera or its recorder, so the widget works on a phone and in the installed
 app, where a camera that asks for its own login usually shows nothing.
@@ -208,7 +207,6 @@ bucket can change the value.
 
 Button, Publisher, and a publish item on a Map or Floor Plan marker can send a
 request. The **Replies** setting tells the widget how many replies to wait for.
-This setting is in platform v0.23.0 and later.
 
 | Replies | What the widget does | When no service replies |
 | :--- | :--- | :--- |

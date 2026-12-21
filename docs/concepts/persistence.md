@@ -17,8 +17,9 @@ documentation.
 ## 1. Streams
 
 A **stream** stores every message published to the subjects in its filter. The
-publisher does not change. A device publishes to `temp_sensor.TP-4KD-7PX.reading`
-as usual, and a stream with the filter `temp_sensor.>` stores the message.
+publisher does not change. A device publishes to `temp_sensor.TP-4KD-7PX.telemetry.reading`
+as usual, and a stream with the filter `temp_sensor.*.telemetry.>` stores the
+message.
 
 Each stored message gets a **sequence number**, which increases by one for each
 message in the stream. A consumer uses the sequence number to know where it is.

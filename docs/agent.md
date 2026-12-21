@@ -41,7 +41,7 @@ Linux amd64/arm64, Windows amd64 and FreeBSD amd64. Each has the binary, example
 configs per OS under `configs/`, and install guides under `docs/`:
 
 ```sh
-VERSION=0.12.0  # the Agent version on the Versions page
+VERSION=0.12.1  # the Agent version on the Versions page
 wget https://github.com/stone-age-io/agent/releases/download/v${VERSION}/agent_${VERSION}_linux_amd64.tar.gz
 tar xzf agent_${VERSION}_linux_amd64.tar.gz
 sudo mv agent /usr/local/bin/agent && sudo chmod +x /usr/local/bin/agent
@@ -53,9 +53,6 @@ The example config sets only `code`, `nats.urls` and `nats.auth`. All other
 keys are commented out at their defaults, and nothing is allowed until you list
 it. Scripts are off until `commands.scripts_directory` names a directory. The
 Agent **refuses to start** if that directory does not exist.
-
-Run Agent 0.3.1 or later: earlier versions let anyone who could publish to
-`cmd.exec` run any command on a device with a scripts directory.
 
 Install the Agent as a service with `agent -service install`. It uses systemd,
 a Windows service or rc.d, so you do not write unit files. `agent -version`
@@ -164,12 +161,11 @@ credential. **Deactivating** the Thing stops this recovery on purpose; see
 
 ### 2.3 Device-held keys
 
-A Thing provisioned with **Key held by device** (platform v0.21.0) keeps its own
+A Thing provisioned with **Key held by device** keeps its own
 NATS seed and Nebula private key, and the platform holds only the public halves.
 The Agent makes each key pair on first boot, enrolls the public half with
 `POST /api/me/keys`, and builds its `.creds` from the JWT the platform signs.
-You configure nothing. This needs Agent 0.11.0: an older Agent finds no
-`creds_file` and stops. **Revoke** empties the key, and the Agent enrolls a new
+You configure nothing. **Revoke** empties the key, and the Agent enrolls a new
 one on its next sync. Key file names, the enrollment rule and recovery:
 [Device-Held Keys](./vendor/agent/docs/credentials.md#device-held-keys).
 
@@ -299,9 +295,7 @@ nats micro stats stone-agent       # requests, errors and timings per command
   `console-readonly` does not.
 - **The Agent's NATS role needs `$SRV.>` on subscribe.** The demo seed's `device`
   and `gateway` roles have it, and `agents.>` for the Agent's own subjects
-  under the default `subject_prefix: agents`. Platform v0.27.0 and earlier
-  seeded the roles without `agents.>`: add it to the role, or re-run the seed
-  after upgrading. A role of your own needs both.
+  under the default `subject_prefix: agents`. A role of your own needs both.
 - **Behind a leaf, the uplink needs it too.** A request from the hub crosses the
   leaf connection only if the leaf's own credential allows `$SRV.>` ([Leaf
   Nodes](./leaf-nodes.md)).

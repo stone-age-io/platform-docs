@@ -220,11 +220,8 @@ keep working locally
   revocation, changes no `nats_users` row and re-mints nothing. Every `.creds`
   file stays valid and reconnects when the flag is set again. Compare §4.2,
   where a device's revocation is permanent and it needs a new credential.
-- **Nothing inside the tenant can undo it** (from v0.19.1). Before v0.19.1, any
-  change to a NATS user in the suspended organization put its account back on
-  the hub: a member rotating their own credentials, `dashboard` included, or an
-  owner deactivating a device. The first start of v0.19.1 removes any account
-  that got back that way.
+- **Nothing inside the tenant can undo it.** A change to a NATS user in
+  the suspended organization does not put its account back on the hub.
 - **It is narrow.** It does **not** change Nebula, because a blocklist applies
   only on redeploy, and removing it rewrites every peer config. It does **not**
   lock the console: a suspended tenant still signs in and reads its records. It
@@ -293,7 +290,7 @@ device that holds the identity also suspends it (§4.2).
 
 ### Device-held keys
 
-A Thing provisioned with **Key held by device** (from v0.21.0) has `device_key`
+A Thing provisioned with **Key held by device** has `device_key`
 set on its NATS identity, its Nebula host, or both. The platform then stores no
 seed, no `creds_file` and no Nebula private key for it, only the public key.
 The device enrolls that key itself:
@@ -367,14 +364,12 @@ you block API access but not the NATS identity, the device still publishes. If
 you block NATS but not Nebula, it stays on the mesh. A device can hold either
 identity, both or neither, so each cascade runs on its own.
 
-**A deactivation that cannot revoke is refused** (from v0.19.0). The identities are revoked before the Thing is saved. If either one
+**A deactivation that cannot revoke is refused.** The identities are revoked before the Thing is saved. If either one
 fails, the save answers `400` and the Thing stays active, so the console never
 shows a device as cut off while its credential still works. An identity revoked
 before the failure stays revoked; deactivate again once the cause is fixed. The
 same holds for any later save of an inactive Thing: an identity linked to it
-then is revoked by that save. In v0.18.1 and earlier the cascade was
-best-effort and ran only when the flag changed: a failed revoke was only
-logged, and an identity linked to an already-inactive Thing stayed live.
+then is revoked by that save.
 
 **Deactivation sets `active`, never `revoke`.** In pb-nats, `revoke` is for
 leaked credentials. It generates a **new** key pair, puts the old public key on
@@ -393,10 +388,9 @@ platform token ended with the `tokenKey`, so its Agent must sign in again before
 it can fetch anything. See [Agent §2.1](./agent.md#21-removing-the-password)
 for a device whose password was removed.
 
-**Reactivating also issues a new Nebula certificate** (from v0.20.0). The old
+**Reactivating also issues a new Nebula certificate.** The old
 certificate stays on every blocklist, so a key that leaked before the
-deactivation stays refused. Before v0.20.0, reactivation removed the old
-certificate from the blocklists.
+deactivation stays refused.
 
 For a device, use `things.active`, which moves the NATS identity, the Nebula
 host and the session together. The NATS user's detail view also has **Revoke**

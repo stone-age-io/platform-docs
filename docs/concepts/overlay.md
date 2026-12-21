@@ -85,7 +85,7 @@ it fetch its config. See
 
 ### Device-held keys
 
-From platform v0.21.0, a Thing can make its own Nebula key pair. You choose this
+A Thing can make its own Nebula key pair. You choose this
 with **Key held by device** when you provision the Thing. The host is created
 with `device_key` set, and the platform stores only its `public_key`, the PEM
 that `nebula-cert keygen` writes.

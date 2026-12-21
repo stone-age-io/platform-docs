@@ -121,7 +121,7 @@ the embedded node leaving one
 
 ### 2.2 Reloading `nats.conf`
 
-From platform v0.22.0, under `serve --nats`, send the process `SIGHUP` to apply
+Under `serve --nats`, send the process `SIGHUP` to apply
 an edited `nats.conf` without a restart. It is the same reload a stock
 `nats-server` does on `nats-server --signal reload`, and connections stay up.
 
@@ -270,24 +270,68 @@ on ZFS, run `zfs rollback tank/stone-age@<snapshot>` and restart the service.
 
 ### Rebuild from nothing
 
-If you lose the host, you need the platform binary (or the means to build it)
-and any backup.
+If you lose the host, you need the platform binary (or the means to build it),
+any backup, and your `config.yaml` and `STONE_AGE_*` env vars. **The encryption
+keys are in no backup.** If you set `nats.encryption_key`,
+`nebula.encryption_key` or `--encryptionEnv`, you need the same values, or the
+records they encrypt cannot be read.
 
 1. Prepare the new host.
 2. Install the `stone-age` binary on it.
 3. Recover `pb_data` in one of these ways:
     - Restore the ZFS replica.
     - Unzip a native backup into place.
-    - Start the binary empty, then run `pb backup upload` and `pb backup restore`
-      against it.
-4. Run `./stone-age serve` with your existing `config.yaml` and `STONE_AGE_*`
-   env vars.
-5. Point DNS and the reverse proxy at the new host.
+    - Start the binary empty, without `--nats`, then run `pb backup upload` and
+      `pb backup restore` against it.
+4. If the NATS server was on the lost host, rebuild it too, as
+   [below](#if-the-nats-server-was-on-the-lost-host).
+5. Run `./stone-age serve` with your existing `config.yaml` and `STONE_AGE_*`
+   env vars, and with `--nats` if you used it.
+6. Point DNS and the reverse proxy at the new host.
 
-The NATS cluster needs **no changes**. It kept running, and the keys that
-signed every credential it checks are back in place. The restored Control Plane
-reconnects on the System Account and sends changes again, as in
+**If NATS runs on other hosts, it needs no changes.** It kept running, and the
+keys that signed every credential it checks are back in place. The restored
+Control Plane reconnects on the System Account and sends changes again, as in
 [Architecture §2](./architecture.md#2-component-topology).
+
+#### If the NATS server was on the lost host
+
+This is the case for the container, for `serve --nats`, and for a `nats-server`
+on the same machine. A native backup holds `pb_data` only, so the NATS config
+and all JetStream data are gone too.
+
+**With a copy of the whole volume or host** ([§3.5](#35-the-container)), restore
+`pb_data` and `nats-config` together. Nothing else in this section applies.
+
+**With `pb_data` only**, write the NATS config again from the restored database,
+before you start the platform with `--nats`:
+
+```sh
+./stone-age nats export --output ./nats-config/
+```
+
+In the container, put the restored `pb_data` on the volume, then run:
+
+```sh
+docker run --rm --entrypoint stone-age -v stone-age-data:/data \
+  ghcr.io/stone-age-io/platform:<version> \
+  nats export --dir /data/pb_data --output /data/nats-config
+```
+
+- **Do not run `init`, and do not start the container without a `nats.conf`.**
+  The container then runs `init`, which sets the SuperUser password again.
+- **Export after the restore, not before.** The config must hold the NATS
+  Operator of the restored database. If it does not, the `nats_trust` check
+  fails.
+- **Credentials keep working.** The Control Plane sends every active account to
+  the new server at startup, so devices reconnect with the `.creds` they have.
+- **Make your edits to `nats.conf` again:** TLS, `max_file_store`, MQTT and
+  anything else that you changed by hand.
+- **JetStream data does not come back.** Create the streams and buckets again,
+  from a [`stone js`](./stone-cli.md#jetstream-config-in-a-workspace) workspace
+  if you have one. `twin` fills again as devices report. Nothing refills
+  `twin_desired`: enter the setpoints again, or restore the bucket from a
+  `nats stream backup` ([§5.5](#path-b-a-cluster-by-backup-and-restore)).
 
 ### Verify after any restore
 
@@ -347,20 +391,8 @@ data, never the new binary with old data.**
 Until 1.0, treat minor versions as possibly breaking, and pin what you deploy.
 Read the notes and back up first. After 1.0, standard semver applies.
 
-**From platform v0.24.0, upgrade from v0.21.0 or later.** v0.24.0 squashes
-the migrations up to v0.23.x into one baseline. A database that has not run
-v0.21.0 or later is refused at startup with an error that says so. To upgrade
-it, go to v0.23.x first, start it once, and then upgrade. All of 1.x upgrades
-from the same floor. A major release can raise it.
-
-**From platform v0.25.0, check the NATS roles you wrote by hand.** Its
-embedded nats-server (2.15.4, and the same in Agent 0.11.1's leaf) no longer
-lets a subscribe permission that ends in a `*` token admit a subscription
-ending in `>` at that place: `telemetry.*` stops admitting `telemetry.>`. A
-`*` in the middle, as in `acc.*.evt.>`, works as before. No role the platform
-creates relies on the old behaviour, and neither does any application's
-`contract/`. A client that did is refused when it subscribes. Write the `>` it
-means.
+[Upgrade Notes](./upgrade-notes.md) lists the versions that need more than a new
+binary, and the oldest version you can upgrade from.
 
 ### 5.3 Rehearse on staging with real data
 
@@ -542,69 +574,11 @@ other's code.
   them together when the notes mention schema changes. The Agent has its own
   repository and version numbers. After 1.0, changes within a major version are
   additive only.
-- **Device-held keys need platform v0.21.0 and Agent 0.11.0** on each device
-  that holds its own key. An older Agent finds no `creds_file` and stops. A
-  Thing whose keys the platform holds works with any Agent version. Upgrade the
-  Control Plane first (v0.21.0 adds the
-  fields), then the Agent on each device, and only then provision a Thing with
-  **Key held by device**. The `stone` flags need stone 0.11.0. The migration
-  also adds a unique index on non-empty `nats_users.public_key`. If a hand edit
-  gave two NATS identities the same key, pb-nats refuses to start and names the
-  collection. See
-  [NATS Security §4](./concepts/nats-security.md#device-held-keys).
-- **The ADR 0008 subjects change the applications' wire format** in access
-  control v0.3.0 and helpdesk v0.2.0. Kiosk v0.1.0, its first release, ships
-  on them; a kiosk built from an earlier commit is on the old subjects.
-  Upgrade every process of
-  one application together, with the rule-router rules, Telegraf inputs and
-  NATS roles that name its old subjects; a publisher on an old subject reaches
-  nobody. Re-apply its `contract/` with stone 0.12.0 to move its Thing Types
-  and roles to the new subjects. Each application's CHANGELOG has the subject
-  table.
-- **Kiosk v0.2.0 keeps its KV state in two buckets**, `KIOSK_CATALOG` and
-  `KIOSK_STATE`, where it had six. Re-apply its `contract/` for the trimmed
-  roles; a running process gets the new grants at its next connect. Then run
-  one catalog reconcile (`POST /api/kiosk/catalog/reconcile`) and remove the
-  old buckets. Clocked-in and open-checkout state reappear at each worker's
-  next punch or checkout, and fail open until then.
-- **Helpdesk v0.3.0, access control v0.4.0 and kiosk v0.2.0 can take their NATS
-  credentials from the platform** (`platform.url`, ADR 0009), which is
-  optional. Each process needs a Thing provisioned from its application's
-  `contract/`, and keeps its credential files outside its PocketBase data
-  directory. A Thing with a device-held NATS key needs platform v0.21.0.
-- **The history service needs platform v0.27.0**, for
-  `GET /api/me/inventory` and `things.reads_inventory` (ADR 0010). Upgrade the
-  Control Plane first. Then an owner or admin ticks **Can read the inventory**
-  on the service's Thing, or runs `stone thing update <code> --reads-inventory`
-  ([Stone CLI](./stone-cli.md)). Services v0.6.0 also moves the watchdog's endpoints
-  under its Thing code and changes its Thing Type's prefix: follow the steps in
-  the services CHANGELOG. Access control v0.5.0 and kiosk v0.3.0 change wire
-  fields. A rule or dashboard that reads `cred` or `user_name` from an event
-  must change, and so must a client or payroll import that reads a punch's
-  `occurred_at`. Upgrade every process of one application together.
-- **ADR 0011 renames the central processes' Thing Types** in access control
-  v0.6.0 (`access-server`), kiosk v0.4.0 (`kiosk-server`) and helpdesk v0.4.0
-  (`helpdesk-server`). Nothing on the wire changes for them, but a Thing's type
-  can't change: re-apply the `contract/`, recreate the process's Thing with the
-  same code under the new type, give it a NATS user and its process the new
-  password, then delete the old type. Each contract README has the steps.
-  - **Helpdesk v0.4.0** also requires `nats.org_code` and a customer row with
-    that code, and its intake takes tickets from its own organization on
-    `helpdesk.cmd.tickets.create`. In the operator organization, give clients
-    publish `helpdesk.cmd.tickets.>` only; platform v0.28.0's demo
-    `application` role shows how.
-  - **Services v0.7.0** moves the history service's endpoints to
-    `history.{code}.cmd.…`. Update the `history` role, every role that queries
-    it, and its clients, as its CHANGELOG says.
-  - **Access control v0.6.0** sends a controller's `lastSeen` in RFC 3339.
-  - **Platform v0.28.0** refuses `cmd`, `evt`, `heartbeat` and `telemetry` as
-    organization, Thing and Location codes, and warns at startup about any
-    already stored. Upgrade it before a managed organization uses the
-    helpdesk.
-
 ---
 
-The versions these docs describe are in [Versions](./versions.md).
+The versions these docs describe are in [Versions](./versions.md). The minimum
+versions a feature needs, and the releases that need a manual step, are in
+[Upgrade Notes](./upgrade-notes.md).
 
 ---
 
@@ -638,6 +612,12 @@ The versions these docs describe are in [Versions](./versions.md).
   well above real load. Decide **before** you create tenants, because the limits
   are set at provisioning. After that, only a Platform Operator can edit an
   account's record ([Configuration §2](./configuration.md#2-section-reference)).
+- [ ] **JetStream storage fits every organization:** a standalone NATS server
+  reserves each account's whole limit, and gives no JetStream to an account that
+  does not fit. At the default, 22 GB of free disk has room for three. Check
+  that `nats_jetstream_reservations` is `ok`, and alert on it: it only warns, so
+  `/api/ready` still answers `200`
+  ([Health & Metrics §2](./health-metrics.md#control-plane-checks)).
 - [ ] **Consumers per stream reviewed:** since NATS 2.15, a stream allows at
   most 1000 consumers unless you raise it. Each open KV view in the console and
   each dashboard widget that reads a stream holds one consumer on the hub. For a
@@ -651,8 +631,8 @@ The versions these docs describe are in [Versions](./versions.md).
   once, and an expired Nebula fleet takes out the path you would use to fix it.
 - [ ] **Nebula expiry alerted**, with 30 days for a host and 90 for a CA:
   [Health & Metrics §4](./health-metrics.md#4-certificate-expiry).
-- [ ] **A decommissioning procedure agreed:** deactivate a Thing, never delete
-  it ([Authorization §4.2](./authorization.md#42-taking-a-device-out-of-service)).
+- [ ] **A decommissioning procedure agreed:** deactivate a Thing to take it out
+  of service. Delete it only after that, if at all ([Authorization §4.2](./authorization.md#42-taking-a-device-out-of-service)).
 - [ ] **A tenant-suspension procedure agreed:** clearing an organization's
   `active` disconnects the whole tenant from the hub, reversibly
   ([Authorization §3.1](./authorization.md#31-suspending-an-organization)).

@@ -16,7 +16,7 @@ Only a Platform Operator can create an Organization
 
 ---
 
-## 1. Decide two things first
+## 1. Check three things first
 
 **Who is the owner.** The owner must be a user that already exists. An
 invitation cannot create an owner. The usual choice for a provider is to stay
@@ -27,6 +27,21 @@ the owner and invite the customer's administrator as `admin`. `admin` and
 `nats.default_limits` at this moment, and a later change to the config does not
 reach it. Check them before you create the Organization
 ([Configuration §2](./configuration.md#2-section-reference)).
+
+**Room for its JetStream storage.** A standalone NATS server reserves each
+Organization's whole JetStream limit, 5 GiB by default, out of 75% of the free
+disk. An Organization that does not fit gets no JetStream: no twin and no
+streams. The check only warns, so `/api/ready` still answers `200`. After you
+create the Organization, check that `nats_jetstream_reservations` is `ok`:
+
+```bash
+curl -s https://platform.example.com/api/ready \
+  | jq '.checks[] | select(.name == "nats_jetstream_reservations")'
+```
+
+If it warns, [Health & Metrics §2](./health-metrics.md#control-plane-checks) has
+the fix. A JetStream cluster reserves nothing up front, and there the check is
+`skipped`.
 
 ---
 

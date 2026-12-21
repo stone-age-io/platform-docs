@@ -156,8 +156,12 @@ The checks are `database`, `schema`, `schema_version` (which looks for a
 *downgrade* — pb_data written by a newer binary — not for pending migrations),
 `staff_admin`, `smtp`, `application_url`, `nats_ingest` and `inbound_email`.
 The last two report `skipped` when the feature is not configured, and
-`nats_ingest` warns rather than fails when the broker is unreachable, because
-the portal, webhook and email intakes are all still serving. With
+`nats_ingest` warns rather than fails when the broker is unreachable, or
+when it is connected but the ticket stream and its consumer are not set up,
+because the portal, webhook and email intakes are all still serving. A stream
+setup that fails, for instance with `no responders` while the account has no
+JetStream, is tried again 2s later, then twice as long each time up to a
+minute, until it succeeds: nothing needs a restart. With
 `platform.url` set there are two more, from the kit's keeper: `credentials`
 fails until the creds file exists, and `platform` warns when the last sync
 failed and never fails, since the file already held still works.

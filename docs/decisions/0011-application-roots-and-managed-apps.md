@@ -4,7 +4,7 @@ nav_order: 110
 ---
 # ADR 0011: One Owner per Root Token, Server Names, and Managed Applications
 
-**Status:** Accepted, 2026-12-19. Implemented, 2026-12-19, and not yet released: step 1 in platform `2f6fa1c`, step 2 in helpdesk `49825b4`, step 3 in access control `7064a5c`, kiosk `e2908fc` and platform `569c31f`, which also stops the demo's `application` role writing the imported helpdesk shape. Step 4 is these docs.
+**Status:** Accepted, 2026-12-19. Implemented, 2026-12-19, and released in platform v0.28.0, helpdesk v0.4.0, access control v0.6.0 and kiosk v0.4.0.
 **Date:** 2026-12-19
 
 > This ADR is ecosystem-scoped, like [ADR 0008](./0008-application-namespace.md). It decides who may use a subject's first token, what the central process of an application is called, and how an application that serves several organizations reads its subjects. It adds one validation to the platform and one setting to the helpdesk, and renames three Thing Types.
@@ -189,7 +189,12 @@ A Thing's type is frozen once set ([ADR 0003 rule 4](./0003-human-friendly-codes
 so a renamed type means recreating the Thing:
 
 1. `stone apply` the new contract. It creates the new type beside the old one.
-2. Delete the old Thing. Its NATS credential goes with it.
+2. Deactivate the old Thing, which revokes its NATS credential. Then delete the
+   Thing, and delete its NATS user too. The server refuses to delete a Thing
+   whose identity is still active, and the inactive NATS user would keep the
+   username that the new Thing needs. The revocation is on the account, so it
+   outlives both records. *(Corrected 2026-12-21: this step said that the
+   delete takes the credential with it.)*
 3. Create a Thing of the new type **with the same code**. ADR 0003 warns
    against reusing a code because the new Thing inherits the old one's
    subjects and history. Here that is what we want: these processes publish

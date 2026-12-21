@@ -253,7 +253,7 @@ motion subject, and turn the `down` state into a command:
 
 ```bash
 nats kv put watchdog_checks rooms '{
-  "subject": "room.*.motion",
+  "subject": "room.*.evt.motion",
   "target_token": 1,
   "timeout": "10m"
 }'
@@ -271,7 +271,7 @@ nats kv put watchdog_checks rooms '{
         value: "down"
   action:
     nats:
-      subject: "room.{target}.lights"
+      subject: "room.{target}.cmd.lights"
       mode: core
       payload: '{"on": false}'
 ```
@@ -279,7 +279,7 @@ nats kv put watchdog_checks rooms '{
 - **The action uses `mode: core`**, because a command subject usually has no
   stream. A JetStream publish to it waits for an ack that never arrives.
 - **Turn the lights on from the motion itself,** with an ordinary rule on
-  `room.*.motion`. The Watchdog only marks the room `up` on the next
+  `room.*.evt.motion`. The Watchdog only marks the room `up` on the next
   evaluation, and only writes when the state changes.
 - **The timer is coarse.** A room goes `down` up to one evaluation interval
   (10s by default) after the timeout. The shortest timeout is three evaluation
@@ -298,22 +298,22 @@ rule sets the schedule with two headers:
 ```yaml
 - trigger:
     nats:
-      subject: "bookings.*.created"
+      subject: "bookings.*.evt.created"
   action:
     nats:
       subject: "schedules.booking.{@subject.1}"
       headers:
         Nats-Schedule: "@at {ends_at}"
-        Nats-Schedule-Target: "bookings.{@subject.1}.ended"
+        Nats-Schedule-Target: "bookings.{@subject.1}.evt.ended"
       payload: '{"booking": "{@subject.1}"}'
 ```
 
-At `ends_at`, the stream publishes the payload to `bookings.{id}.ended`, where
+At `ends_at`, the stream publishes the payload to `bookings.{id}.evt.ended`, where
 another rule acts on it.
 
 - **The stream needs scheduling turned on.** Create a stream with
   `allow_msg_schedules: true` whose subjects cover both the schedule subjects
-  (`schedules.>`) and the targets (`bookings.*.ended`). Scheduling can't be
+  (`schedules.>`) and the targets (`bookings.*.evt.ended`). Scheduling can't be
   turned off on a stream once it's on.
 - **Each schedule has its own subject.** Publishing again to the same schedule
   subject replaces the earlier schedule, which is how a rule extends a booking.
@@ -332,7 +332,7 @@ another rule acts on it.
 ## 4. Rule-Writing Best Practices
 
 - **Use specific subjects.** Do not trigger on `>`. Use narrow subjects such as
-  `telemetry.*.temp`.
+  `temp-probe.*.telemetry`.
 - **Keep JSON flat.** The engine reads nested fields (`{user.profile.email}`),
   but flat structures are easier to read and faster to evaluate.
 - **Use KV for context.** Do not repeat static data such as "unit location" in

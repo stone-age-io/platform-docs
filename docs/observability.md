@@ -277,7 +277,6 @@ nats req history.HIST-01.cmd.metrics.query '{"query": "thing_celsius{thing=\"TP-
 
 An organization runs one history service, so a client can be configured with
 its code, or find it with `$SRV.INFO.history`, whose metadata carries `code`.
-Services v0.6.0 and earlier answered on `history.cmd.*`, with no code.
 
 The limits and errors are in [History §4](./vendor/services/docs/history.md#4-endpoints).
 The NATS role of the login decides who may ask, in two halves:
