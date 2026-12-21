@@ -30,8 +30,22 @@ platform-docs named every central process `{app}-server`: "controller" means
 door hardware in access control. The binary and its role keep their names. A
 Thing's type can't change, and a type's prefix can't change while a Thing uses
 it, so an organization that already runs the controller recreates its Thing
-with the same code under `kiosk-server`, gives it a NATS user, and then
-deletes the old type.
+under `kiosk-server`:
+
+1. Apply this folder. It creates `kiosk-server` beside the old type.
+2. Deactivate the old Thing, which revokes its NATS credential. Then delete the
+   Thing and its NATS user. The platform refuses to delete a Thing whose NATS
+   user is still active, and a NATS user left behind keeps the username that
+   the new Thing needs.
+3. Create a Thing with the same code under `kiosk-server`, with a NATS user on
+   the `kiosk-controller` role.
+4. Start the controller once with the new Thing's password in
+   `KIOSK_PLATFORM_PASSWORD`. If it has no `platform:` settings, give it the new
+   Thing's creds file instead.
+5. Delete the `kiosk-controller` type.
+
+The process is off the bus from step 2 to step 4. The reasons are in
+[ADR 0011](https://github.com/stone-age-io/platform-docs/blob/main/docs/decisions/0011-application-roots-and-managed-apps.md#moving-an-existing-thing-to-a-renamed-type).
 
 Give each process's NATS user the role in its row. The role is shared by every
 Thing of that kind, so its subjects use `*` for the kiosk code; pb-nats has no
