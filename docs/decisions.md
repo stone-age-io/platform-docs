@@ -20,4 +20,4 @@ ADRs 0008 to 0011 are ecosystem-scoped, like ADR 0002, and live here.
 - [ADR 0008: One Namespace, Event Shape and Identity for Applications](decisions/0008-application-namespace.md) (accepted, implemented)
 - [ADR 0009: Applications Keep Their Own Thing Credentials, Through the Kit](decisions/0009-thing-credentials-in-kit.md) (accepted; kit v0.2.0, services v0.5.0, helpdesk v0.3.0, access control v0.4.0, kiosk v0.2.0)
 - [ADR 0010: One History Service per Organization](decisions/0010-history-service.md) (accepted; released in platform v0.27.0, services v0.6.0, access control v0.5.0 and kiosk v0.3.0)
-- [ADR 0011: One Owner per Root Token, Server Names, and Managed Applications](decisions/0011-application-roots-and-managed-apps.md) (accepted)
+- [ADR 0011: One Owner per Root Token, Server Names, and Managed Applications](decisions/0011-application-roots-and-managed-apps.md) (accepted; released in platform v0.28.0, helpdesk v0.4.0, access control v0.6.0 and kiosk v0.4.0)
