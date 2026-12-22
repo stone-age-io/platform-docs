@@ -332,7 +332,7 @@ another rule acts on it.
 ## 4. Rule-Writing Best Practices
 
 - **Use specific subjects.** Do not trigger on `>`. Use narrow subjects such as
-  `temp-probe.*.telemetry`.
+  `temp-probe.*.telemetry.>`.
 - **Keep JSON flat.** The engine reads nested fields (`{user.profile.email}`),
   but flat structures are easier to read and faster to evaluate.
 - **Use KV for context.** Do not repeat static data such as "unit location" in

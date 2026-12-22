@@ -71,7 +71,7 @@ check, the route would let a caller steal another tenant's credential.
 | :--- | :--- |
 | A rule cannot allow only one field. The alternative is `:isset = false` on every other field, a deny-list that opens silently when someone adds a field. | `nats-creds/rotate`, `me/keys`, `nats-account/keys`, `nebula-ca/rotate` |
 | One operation needs two authority levels | `org/things` |
-| The answer needs data the caller cannot compute or must not read whole | `leaf-config`, `account-jwt`, `client-config` |
+| The answer needs data the caller cannot compute or must not read whole | `leaf-config`, `account-jwt`, `me/inventory`, `client-config` |
 
 Three routes are not in the table. `invites/accept` creates a membership for a
 caller who has no role in the organization yet. `/api/ready` and `/metrics`
