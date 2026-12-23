@@ -41,6 +41,12 @@ restart the server. Existing streams and buckets are kept.
 and `gateway` roles had no `agents.>`, and before v0.20.1 `gateway` had no
 `$JS.*.API.>` on subscribe. Run the seed again, or add them to the role.
 
+**From v0.29.0 or earlier, check the JetStream limit for new organizations.**
+v0.30.0 lowers the default from 5 GiB to 1 GiB of disk. Existing organizations
+keep their limit, and so does a `config.yaml` that sets
+`nats.default_limits.max_jetstream_disk_storage`. If your plans count on 5 GiB,
+set it to `5368709120`.
+
 ### Nebula certificates
 
 **Issued before v0.19.1.** Every host certificate issued before v0.19.1 came

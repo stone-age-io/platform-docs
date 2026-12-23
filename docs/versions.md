@@ -9,7 +9,7 @@ version says so.
 
 | Component | Version | Where its own docs are |
 | :--- | :--- | :--- |
-| Control Plane and console (`stone-age`) | v0.29.0 | The Platform section. [CHANGELOG](https://github.com/stone-age-io/platform/blob/main/CHANGELOG.md) |
+| Control Plane and console (`stone-age`) | v0.30.0 | The Platform section. [CHANGELOG](https://github.com/stone-age-io/platform/blob/main/CHANGELOG.md) |
 | `stone` CLI | v0.14.1 | [Stone CLI](./stone-cli.md) |
 | Agent | v0.12.1 | [Agent docs](./vendor/agent/README.md) |
 | `rule-router` | v0.26.0 | [Rule Router docs](./vendor/rule-router/README.md) |
@@ -21,11 +21,11 @@ version says so.
 | `stone-esp32` (an ESP32 as a Thing) | v0.3.2 | [Firmware docs](./vendor/stone-esp32/README.md). A device can get its credential from the platform (`stone_platform_bootstrap()`, and `web_config` in ESPHome). It pins nats-esp32 v3.0.0 |
 | `nats-esp32` (the NATS client it uses) | v3.0.0 | [nats-esp32 docs](./vendor/nats-esp32/README.md). v3.0.0 drops libsodium |
 
-Platform v0.29.0 is built on these upstream versions:
+Platform v0.30.0 is built on these upstream versions:
 
 | Upstream | Version |
 | :--- | :--- |
-| PocketBase | v0.41.1 |
+| PocketBase | v0.43.3 |
 | nats-server (embedded with `serve --nats`) | v2.15.4 |
 | Nebula | v1.12.0 |
 | pb-nats | v0.5.4 |

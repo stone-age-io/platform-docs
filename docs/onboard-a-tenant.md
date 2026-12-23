@@ -29,7 +29,7 @@ reach it. Check them before you create the Organization
 ([Configuration §2](./configuration.md#2-section-reference)).
 
 **Room for its JetStream storage.** A standalone NATS server reserves each
-Organization's whole JetStream limit, 5 GiB by default, out of 75% of the free
+Organization's whole JetStream limit, 1 GiB by default, out of 75% of the free
 disk. An Organization that does not fit gets no JetStream: no twin and no
 streams. The check only warns, so `/api/ready` still answers `200`. After you
 create the Organization, check that `nats_jetstream_reservations` is `ok`:

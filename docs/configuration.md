@@ -41,7 +41,7 @@ nats:
     max_connections: 100
     max_subscriptions: 5000
     max_payload: 1048576                    # 1 MiB, nats-server's own default
-    max_jetstream_disk_storage: 5368709120  # 5 GiB
+    max_jetstream_disk_storage: 1073741824  # 1 GiB
     max_jetstream_memory_storage: 67108864  # 64 MiB
   embedded: false                             # run NATS inside this process
   embedded_config: "./nats-config/nats.conf"  # the config --nats loads
@@ -103,7 +103,7 @@ imports, and the System Account connection.
 | `default_limits.max_connections` | int | `100` | Max connections for new Org accounts. Set it with headroom (see below). |
 | `default_limits.max_subscriptions` | int | `5000` | Max subscriptions for new Org accounts. |
 | `default_limits.max_payload` | int | `1048576` | Max payload bytes for new Org accounts (1 MiB, nats-server's own default). |
-| `default_limits.max_jetstream_disk_storage` | int | `5368709120` | JetStream file storage for new Org accounts (5 GiB). This is what a plan sells. |
+| `default_limits.max_jetstream_disk_storage` | int | `1073741824` | JetStream file storage for new Org accounts (1 GiB). This is what a plan sells. |
 | `default_limits.max_jetstream_memory_storage` | int | `67108864` | JetStream memory storage for new Org accounts (64 MiB). A safety limit: keep it small and the same for all plans. |
 | `embedded` | bool | `false` | Run a NATS server inside the Control Plane process. Only `serve` uses it. Same as `--nats`. |
 | `embedded_config` | string | `"./nats-config/nats.conf"` | The `nats.conf` that `embedded` loads, which `nats export` writes. Same as `--nats-config`. |
@@ -401,6 +401,9 @@ omit `--operator-org`, it asks for that too. It writes the NATS config where
 marker: when the file exists, `init` does nothing. A run that fails part of the
 way writes no marker, so run `init` again after you fix the cause. You can
 safely repeat each step.
+
+`init` warns when an encryption key (§2.2) is not set, and carries on. For real
+data, stop there and set both keys first.
 
 `init` runs these four commands, in this order. You can also run them yourself.
 

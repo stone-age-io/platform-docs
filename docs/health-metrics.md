@@ -151,8 +151,8 @@ when it loads the account. It takes the reservation out of its own maximum, whic
 `max_file_store`. An account that does not fit gets no JetStream. The server
 logs `insufficient storage resources available (10047)`, and the
 organization's clients get "no responders" for every KV and stream request:
-its twins stop, and so does anything with a stream. With the 5 GiB default per
-organization, a disk with 22 GB free has room for three.
+its twins stop, and so does anything with a stream. With the 1 GiB default per
+organization, a disk with 22 GB free has room for 15.
 
 The check adds up the JetStream limits in the JWT of every active NATS account
 in the database. It asks the server for its maximum with the same `$SYS`

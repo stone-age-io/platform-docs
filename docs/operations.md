@@ -606,14 +606,14 @@ versions a feature needs, and the releases that need a manual step, are in
   feed. Requests for old and new *values* still come to you
   ([Authorization §5](./authorization.md#5-two-histories-the-audit-log-and-the-activity-feed)).
 - [ ] **NATS account limits reviewed:** the defaults are 100 connections, 5000
-  subscriptions, 5 GiB of JetStream disk and 64 MiB of JetStream memory per
+  subscriptions, 1 GiB of JetStream disk and 64 MiB of JetStream memory per
   organization. Size disk to each plan, keep memory small, and set connections
   well above real load. Decide **before** you create tenants, because the limits
   are set at provisioning. After that, only a Platform Operator can edit an
   account's record ([Configuration §2](./configuration.md#2-section-reference)).
 - [ ] **JetStream storage fits every organization:** a standalone NATS server
   reserves each account's whole limit, and gives no JetStream to an account that
-  does not fit. At the default, 22 GB of free disk has room for three. Check
+  does not fit. At the default, 22 GB of free disk has room for 15. Check
   that `nats_jetstream_reservations` is `ok`, and alert on it: it only warns, so
   `/api/ready` still answers `200`
   ([Health & Metrics §2](./health-metrics.md#control-plane-checks)).

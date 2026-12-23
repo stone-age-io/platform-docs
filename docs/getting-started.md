@@ -38,13 +38,10 @@ organization is your own organization, `Operator`.
 - All data is on the `/data` volume: the database, the NATS config, the account
   JWTs and the JetStream store. Back up the whole volume
   ([Operations §3.5](./operations.md#35-the-container)).
-- **Check the free disk.** By default, the NATS server reserves 5 GiB of
+- **Check the free disk.** By default, the NATS server reserves 1 GiB of
   JetStream storage for each organization, and it offers 75% of the free disk.
-  So you need about 7 GiB free for each organization, your own included. An
-  organization that does not fit gets no JetStream, and so no twin. For a small
-  disk, add
-  `-e STONE_AGE_NATS_DEFAULT_LIMITS_MAX_JETSTREAM_DISK_STORAGE=1073741824`
-  (1 GiB) to the first run. The limit is set when an organization is created
+  So you need about 1.4 GiB free for each organization, your own included. An
+  organization that does not fit gets no JetStream, and so no twin
   ([Health & Metrics §2](./health-metrics.md#control-plane-checks)).
 - **For real data, set the encryption keys before the first run.** Encryption
   at rest is off by default, and turning it on later does not encrypt what is
@@ -73,7 +70,8 @@ same two commands that the container runs:
 ./stone-age serve --nats
 ```
 
-For real data, set the encryption keys before `init`, as above.
+For real data, set the encryption keys before `init`, as above. `init` warns
+when one is not set.
 
 `init` asks for a password, or reads `STONE_AGE_BOOTSTRAP_PASSWORD`. It creates
 the database, the Platform Operator, your organization, and the NATS server
@@ -149,7 +147,7 @@ taxonomy, locations on a map, Things, NATS roles and identities, a Nebula
 network and edge gateways. It uses the same provisioning hooks as the console,
 and you can run it again safely. It writes real signed credentials, so use a
 database that you can discard. With your own organization that makes four, which
-need about 27 GiB of free disk at the default JetStream limit (§1). `--things` makes the fleet larger. It seeds the
+need about 6 GiB of free disk at the default JetStream limit (§1). `--things` makes the fleet larger. It seeds the
 same three sites, with the same codes, as the
 [access-control](./vendor/access-control/README.md) app
 ([ADR 0002](./decisions/0002-organization-code-namespace.md)).
