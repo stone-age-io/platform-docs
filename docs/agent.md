@@ -41,7 +41,7 @@ Linux amd64/arm64, Windows amd64 and FreeBSD amd64. Each has the binary, example
 configs per OS under `configs/`, and install guides under `docs/`:
 
 ```sh
-VERSION=0.12.1  # the Agent version on the Versions page
+VERSION=0.12.2  # the Agent version on the Versions page
 wget https://github.com/stone-age-io/agent/releases/download/v${VERSION}/agent_${VERSION}_linux_amd64.tar.gz
 tar xzf agent_${VERSION}_linux_amd64.tar.gz
 sudo mv agent /usr/local/bin/agent && sudo chmod +x /usr/local/bin/agent
@@ -334,8 +334,9 @@ nats micro stats stone-agent       # requests, errors and timings per command
   internet. With `nebula.enabled`, the Agent runs the mesh host **in-process**
   and keeps its config current, so revocation, renewal and CA rotation reach the
   device. If a new config cannot reach a lighthouse, the Agent restarts it and
-  then rolls back to the last config that worked, so a bad config cannot take a
-  fleet off the network. The Agent's own NATS traffic is outbound. It uses TLS
+  then rolls back to the previous config, so a bad config cannot take a fleet
+  off the network. It never stops the only config it has, so a site that starts
+  before its uplink joins the mesh when the uplink returns. The Agent's own NATS traffic is outbound. It uses TLS
   when the server requires it or the URL is `tls://`. The example below uses
   plain `nats://` for brevity; use TLS in production (`nats.tls` in the
   [Linux guide](./vendor/agent/docs/linux.md)).

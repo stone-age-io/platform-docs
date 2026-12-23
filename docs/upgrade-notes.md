@@ -168,7 +168,36 @@ disclosed, and replace them:
 
 ---
 
-## 5. Where to Go Next
+## 5. The rule engine
+
+**Before you upgrade to rule-router v0.27.0, check four things.** It has
+breaking changes. Its
+[CHANGELOG](https://github.com/skeeeon/rule-router/blob/main/CHANGELOG.md) has
+the full list.
+
+1. **Rename each `debounce` block to `throttle`.** The settings inside are the
+   same. A rule that still has `debounce` does not load. Check the rules in KV
+   as well as the files.
+2. **Let the affected durable consumers drain.** A JetStream trigger whose
+   subject contains `-` gets a consumer with a new name, for example
+   `temp-probe.TP-001.evt.alarm`. The CHANGELOG names the other cases. With the
+   default `deliverPolicy: new`, the new consumer skips messages that are still
+   pending on the old one. After the upgrade, remove the old consumer with
+   `nats consumer rm`.
+3. **Check the `RR_*` environment variables.** Every one now takes effect.
+   Earlier versions ignored a variable unless it was one of 16, or its key was
+   in the config file.
+4. **Remove `deliverPolicy: by_start_time` and `by_start_sequence`.** They never
+   worked, and validation now rejects them.
+
+**Review each rule that uses `not_exists` on a KV key.** Before v0.27.0, a
+condition could not resolve a key built from `{@msg.*}`, `{@header.*}`,
+`{@query.*}` or `{@signature.*}`. `not_exists` was then true even when the key
+was there.
+
+---
+
+## 6. Where to Go Next
 
 - The versions these docs describe: [Versions](./versions.md)
 - The upgrade procedure and the rollback: [Operations §5](./operations.md#5-upgrades)
