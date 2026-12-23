@@ -155,7 +155,7 @@ and [Authorization §4](../authorization.md#4-the-row-scoped-credential-model).
 
 ### Device-held keys
 
-From platform v0.21.0, a Thing can make its own key pair. You choose this with
+A Thing can make its own key pair. You choose this with
 **Key held by device** when you provision the Thing. The platform then stores
 the public key and the user JWT it signs, and no seed and no `.creds` file. A
 stolen database or backup holds no working credential for that device.
@@ -187,7 +187,8 @@ The user JWT carries the permissions. They are four lists of subject patterns:
 publish allow, publish deny, subscribe allow and subscribe deny.
 
 - **Deny wins.** With subscribe allow `camera.>` and subscribe deny
-  `camera.*.config`, the user receives every camera subject except `config`.
+  `camera.*.cmd.config`, the user receives every camera subject except that
+  command.
 - **Patterns use subject wildcards.** See
   [Messaging §2](./messaging.md#wildcards).
 - **Response permissions** let a responder publish to the reply subject of a
@@ -197,7 +198,7 @@ publish allow, publish deny, subscribe allow and subscribe deny.
   request. A client can take its replies under its own prefix instead, such
   as `_INBOX_<code>`, so its credential grants only `_INBOX_<code>.>`. Put
   that on the Thing's own NATS user, since a role is shared. stone-esp32 does
-  this always, and the Agent with `nats.inbox_prefix` (v0.12.0 and later).
+  this always, and the Agent with `nats.inbox_prefix`.
 
 In Stone-Age.io, a **NATS Role** is a reusable set of permissions. The platform
 copies a role's lists, and the user's own overrides, into each user JWT that it
@@ -237,8 +238,9 @@ The cutoff explains how Stone-Age.io handles credentials:
 | **Re-enable** | A new user JWT, issued after the cutoff. | Still refused, because it was issued before the cutoff. |
 
 ::: danger Delete does not revoke
-A deleted Thing's NATS credential keeps working. To take a device out of
-service, deactivate it. See
+Deleting a record does not cut off its credential. Deactivating the Thing does.
+The server refuses to delete a Thing while its NATS user or Nebula host is still
+active, so deactivate it first. See
 [Authorization §4.2](../authorization.md#42-taking-a-device-out-of-service).
 :::
 

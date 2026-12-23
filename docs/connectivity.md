@@ -27,8 +27,12 @@ default Stone-Age.io pattern puts the Thing Type first:
 {thing_type_code}.{thing}.{operation_suffix}
 ```
 
-- **Examples:** `temp_sensor.TP-4KD-7PX.reading`, `camera.CA-9KD-4PX.motion`,
-  `door.DOOR-1.opened`.
+- **Examples:** `temp_sensor.TP-4KD-7PX.telemetry.reading`,
+  `camera.CA-9KD-4PX.evt.motion`, `door.DOOR-1.evt.opened`.
+- **The suffix starts with a channel:** `evt`, `cmd`, `heartbeat` or
+  `telemetry`. The history service keeps only `telemetry` and `evt`, and it
+  reads the channel from token 2
+  ([Message Design §2](./concepts/message-design.md#2-identity-in-the-subject-facts-in-the-payload)).
 - **No location by default.** Things move. A subject built from the current
   location would move with the Thing, split its history across two sites, and
   leave its NATS permissions on the old site. A Thing code is already unique in
@@ -43,13 +47,15 @@ default Stone-Age.io pattern puts the Thing Type first:
   `{thing_type_code}` (or a custom prefix) and the operation suffix come from the
   Thing Type. See [Thing Types](./thing-types.md).
 - **Wildcards** match subject tokens. Subscribe to `camera.>` for every camera
-  event, or `camera.*.motion` for every camera's motion events. With the type
-  first, one JetStream stream can capture one kind of Thing (`camera.>`) with no
-  wildcard in the middle of the filter.
+  message, or `camera.*.evt.motion` for every camera's motion events. With the
+  type first, one JetStream stream can hold one kind of Thing, on
+  `camera.*.telemetry.>` and `camera.*.evt.>`. Do not give a stream `camera.>`:
+  it would also capture `cmd`, and answer each request ahead of the device
+  ([Thing Types](./thing-types.md#default-prefix)).
 - **You can change the layout.** The platform enforces only what an empty
   prefix resolves to and which characters a code can contain. A Thing Type can
-  add `{location}` (`freezer.{location}.{thing}` for equipment that never
-  moves), and an application can own its own tree, such as `acc.>` or `kiosk.>`
+  add `{location}` (`freezer.{location}` for equipment that never moves, with
+  the Thing's code after the channel), and an application can own its own tree, such as `acc.>` or `kiosk.>`
   in the demo. The account owner decides the rest.
 
 **Subjects are the contract between layers.** Rules, stream processors and
@@ -168,12 +174,12 @@ JWT never signs the challenge, so the key would protect nothing.
 :::
 
 **Topics become subjects.** The server changes `/` to `.`, so the topic
-`camera/CA-9KD-4PX/motion` is the subject `camera.CA-9KD-4PX.motion`.
+`camera/CA-9KD-4PX/evt/motion` is the subject `camera.CA-9KD-4PX.evt.motion`.
 
 | MQTT | NATS | Note |
 | :--- | :--- | :--- |
-| `camera/CA-9KD-4PX/motion` | `camera.CA-9KD-4PX.motion` | A Thing's code is one topic level. |
-| `camera/+/motion` | `camera.*.motion` | One level. |
+| `camera/CA-9KD-4PX/evt/motion` | `camera.CA-9KD-4PX.evt.motion` | A Thing's code is one topic level. |
+| `camera/+/evt/motion` | `camera.*.evt.motion` | One level. |
 | `camera/#` | `camera.>` and `camera` | `#` also matches the parent level. |
 
 - Do not start or end a topic with `/`, and do not use an empty level. The
@@ -185,7 +191,7 @@ JWT never signs the challenge, so the key would protect nothing.
 - Do not put `$MQTT.sub.>` in a deny list. A subscription with QoS 1 or 2 uses
   it. Before nats-server 2.12.3, add `$MQTT.sub.>` to the subscribe allow list.
 
-**MQTT at a site's leaf.** From Agent 0.10.0, a gateway's leaf can accept a
+**MQTT at a site's leaf.** A gateway's leaf can accept a
 site's MQTT devices too, so they keep working while the WAN is down. Set
 `platform.leaf_mqtt` in the Agent's config to the address to listen on, for
 example `0.0.0.0:1883`, then restart the leaf. Leave it empty, the default, for
@@ -289,16 +295,6 @@ Nebula is the overlay network that reaches devices on IP. Certificates,
 lighthouses, relays, firewall groups and revocation are explained in
 [Overlay Network](./concepts/overlay.md). This section covers the platform's
 Nebula records and fields.
-
-::: warning Hosts issued before v0.19.1 cannot start
-Every host certificate issued before v0.19.1 came with a private key that does
-not belong to it, and Nebula refuses to start on it with "private key is not a
-pair with public key in nebula cert". On v0.19.1 the nightly renewal job
-(03:00) re-issues every active host whose key does not pair, and each device
-picks up a working `config_yaml` on its next fetch. To fix a host at once, set
-`renew` on its record. An inactive host is left alone; reactivating it issues a
-new pair.
-:::
 
 > **Who can manage Nebula:** only Owners and Admins can read or write `nebula_networks` and `nebula_hosts`, because a host's `config_yaml` contains its private key. Every lower role gets an empty list. A Thing can read the Nebula host assigned to it, and a host can read its own record. Any role can read the org's `nebula_ca` record, and only a Platform Operator can write it. Owners and Admins roll the CA through a three-step route, `POST /api/org/nebula-ca/rotate`. See [Authorization §4.3](./authorization.md#43-rolling-a-nebula-ca).
 
@@ -404,7 +400,7 @@ re-signs the host's certificate at once. Everything else about a host, firewall
 
 ### What a re-issue does to the old certificate
 
-From v0.20.0, a re-issue that you ask for **revokes** the certificate it
+A re-issue that you ask for **revokes** the certificate it
 replaces. These re-issues revoke:
 
 - a change to one of the five certificate fields above,
@@ -421,14 +417,6 @@ key.
 The nightly renewal and a CA rotation also re-sign hosts, but they do **not**
 revoke. The old certificate stays valid, so a host that has not fetched yet
 stays on the mesh. It goes on the blocklist only when you deactivate the host.
-
-::: warning A certificate replaced before v0.20.0 stays valid
-Before v0.20.0 a re-issue kept no copy of the old certificate, so the platform
-cannot put it on a blocklist. It stays valid until it expires. If one of them
-matters, for example a key that leaked, rotate the organization's Nebula CA
-([Authorization §4.3](./authorization.md#43-rolling-a-nebula-ca)). After
-`finish`, no certificate from the old CA is valid.
-:::
 
 ---
 

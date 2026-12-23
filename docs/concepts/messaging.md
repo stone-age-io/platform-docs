@@ -19,7 +19,7 @@ listens on that name receives a copy. The name is the **subject**.
 
 ```mermaid
 flowchart LR
-    P["Door controller<br/>(publisher)"] -->|"door.DOOR-1.opened"| N(("NATS"))
+    P["Door controller<br/>(publisher)"] -->|"door.DOOR-1.evt.opened"| N(("NATS"))
     N --> S1["Rule engine"]
     N --> S2["Console"]
     N --> S3["History service"]
@@ -56,7 +56,7 @@ set a lower limit.
 A subject is a string of **tokens**, separated by dots:
 
 ```
-camera.CA-9KD-4PX.motion
+camera.CA-9KD-4PX.evt.motion
 ```
 
 - Subjects are case-sensitive. `Camera.CA-1` and `camera.CA-1` are two
@@ -71,8 +71,8 @@ A subscriber can use a wildcard to match many subjects:
 
 | Wildcard | Matches | Example | Matches | Does not match |
 | :--- | :--- | :--- | :--- | :--- |
-| `*` | Exactly one token | `camera.*.motion` | `camera.CA-1.motion` | `camera.CA-1.zone2.motion` |
-| `>` | One or more tokens, at the end only | `camera.>` | `camera.CA-1.motion`, `camera.CA-1.zone2.motion` | `camera` |
+| `*` | Exactly one token | `camera.*.evt.motion` | `camera.CA-1.evt.motion` | `camera.CA-1.zone2.evt.motion` |
+| `>` | One or more tokens, at the end only | `camera.>` | `camera.CA-1.evt.motion`, `camera.CA-1.cmd.ptz` | `camera` |
 
 - **A publisher never uses a wildcard.** It always sends to one full subject.
   Wildcards are for subscriptions, stream filters and permission lists.
@@ -128,8 +128,8 @@ sequenceDiagram
     participant N as NATS
     participant S as Responder
     R->>N: SUB _INBOX.k3J9x2
-    R->>N: PUB door.DOOR-1.unlock (reply: _INBOX.k3J9x2)
-    N->>S: door.DOOR-1.unlock
+    R->>N: PUB door.DOOR-1.cmd.unlock (reply: _INBOX.k3J9x2)
+    N->>S: door.DOOR-1.cmd.unlock
     S->>N: PUB _INBOX.k3J9x2 {"ok": true}
     N->>R: _INBOX.k3J9x2 {"ok": true}
 ```

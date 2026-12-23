@@ -1,0 +1,167 @@
+---
+path: platform/upgrade-notes
+nav_order: 202
+---
+# Upgrade Notes
+
+This page lists the releases that need more from you than a new binary, and the
+minimum versions that a feature needs. If you start on the versions in
+[Versions](./versions.md), you need none of it.
+
+How to upgrade is in [Operations §5](./operations.md#5-upgrades). Each
+component's CHANGELOG lists every change. The other pages describe current
+behaviour only.
+
+---
+
+## 1. Platform
+
+**From platform v0.24.0, upgrade from v0.21.0 or later.** v0.24.0 squashes
+the migrations up to v0.23.x into one baseline. A database that has not run
+v0.21.0 or later is refused at startup with an error that says so. To upgrade
+it, go to v0.23.x first, start it once, and then upgrade. All of 1.x upgrades
+from the same floor. A major release can raise it.
+
+**From platform v0.25.0, check the NATS roles you wrote by hand.** Its
+embedded nats-server (2.15.4, and the same in Agent 0.11.1's leaf) no longer
+lets a subscribe permission that ends in a `*` token admit a subscription
+ending in `>` at that place: `telemetry.*` stops admitting `telemetry.>`. A
+`*` in the middle, as in `acc.*.evt.>`, works as before. No role the platform
+creates relies on the old behaviour, and neither does any application's
+`contract/`. A client that did is refused when it subscribes. Write the `>` it
+means.
+
+**From v0.10.0 or earlier, add the leaf settings to `nats.conf`.** A file
+exported by those versions has no `leafnodes` block and no JetStream domain, and
+the export does not rewrite an existing file. Add `leafnodes { port: 7422 }`, and
+`domain: hub` (or your `nats.jetstream_domain`) inside `jetstream { }`. Then
+restart the server. Existing streams and buckets are kept.
+
+**From v0.27.0 or earlier, check the seeded roles.** The demo seed's `device`
+and `gateway` roles had no `agents.>`, and before v0.20.1 `gateway` had no
+`$JS.*.API.>` on subscribe. Run the seed again, or add them to the role.
+
+### Nebula certificates
+
+**Issued before v0.19.1.** Every host certificate issued before v0.19.1 came
+with a private key that does not belong to it, and Nebula refuses to start on
+it with "private key is not a pair with public key in nebula cert". On v0.19.1
+the nightly renewal job (03:00) re-issues every active host whose key does not
+pair, and each device picks up a working `config_yaml` on its next fetch. To
+fix a host at once, set `renew` on its record. An inactive host is left alone;
+reactivating it issues a new pair.
+
+**Replaced before v0.20.0.** Before v0.20.0 a re-issue kept no copy of the old
+certificate, so the platform cannot put it on a blocklist. It stays valid until
+it expires. If one of them matters, for example a key that leaked, rotate the
+organization's Nebula CA ([Authorization
+§4.3](./authorization.md#43-rolling-a-nebula-ca)). After `finish`, no
+certificate from the old CA is valid.
+
+---
+
+## 2. Agent
+
+**Run 0.3.1 or later.** Earlier versions let anyone who could publish to
+`cmd.exec` run any command on a device with a scripts directory.
+
+**The monitoring port moved in 0.8.0.** Before Agent 0.8.0 the default was
+`127.0.0.1:9100`, which is also `node_exporter`'s port. Move each probe and
+scrape target to 10063, or keep the old port with `observability.addr:
+"127.0.0.1:9100"`.
+
+---
+
+## 3. Workspaces pulled by an older `stone`
+
+::: danger Workspaces pulled with `stone` before 0.4.0 contain credentials
+Those values are in the workspace and in its git history. Treat them as
+disclosed, and replace them:
+
+1. `stone nats-user update <username> --revoke`. This issues a new key pair and
+   revokes the old one. Do not use `--regenerate`, which signs the **same** seed
+   again and leaves the leaked file working.
+2. `stone nebula-host update <hostname> --renew`, which mints a new key pair.
+3. Delete every invitation whose token was written out.
+:::
+
+- **Before 0.7.0**, `pull` wrote `things.active`, `nebula_hosts.active` and
+  `organizations.active`. Delete the `active:` line from those files.
+- **Before 0.7.1**, `pull` wrote a Nebula host's `revoked_certificates` and
+  `retired_certificates`. Delete both keys from each file under `nebula_hosts/`.
+- **Before 0.8.0**, a file has no `updated`, so `apply` cannot see that the
+  record changed on the server. Pull again to start that check.
+
+---
+
+## 4. Features and applications
+
+- **Device-held keys need platform v0.21.0 and Agent 0.11.0** on each device
+  that holds its own key. An older Agent finds no `creds_file` and stops. A
+  Thing whose keys the platform holds works with any Agent version. Upgrade the
+  Control Plane first (v0.21.0 adds the
+  fields), then the Agent on each device, and only then provision a Thing with
+  **Key held by device**. The `stone` flags need stone 0.11.0. The migration
+  also adds a unique index on non-empty `nats_users.public_key`. If a hand edit
+  gave two NATS identities the same key, pb-nats refuses to start and names the
+  collection. See
+  [NATS Security §4](./concepts/nats-security.md#device-held-keys).
+- **The ADR 0008 subjects change the applications' wire format** in access
+  control v0.3.0 and helpdesk v0.2.0. Kiosk v0.1.0, its first release, ships
+  on them; a kiosk built from an earlier commit is on the old subjects.
+  Upgrade every process of
+  one application together, with the rule-router rules, Telegraf inputs and
+  NATS roles that name its old subjects; a publisher on an old subject reaches
+  nobody. Re-apply its `contract/` with stone 0.12.0 to move its Thing Types
+  and roles to the new subjects. Each application's CHANGELOG has the subject
+  table.
+- **Kiosk v0.2.0 keeps its KV state in two buckets**, `KIOSK_CATALOG` and
+  `KIOSK_STATE`, where it had six. Re-apply its `contract/` for the trimmed
+  roles; a running process gets the new grants at its next connect. Then run
+  one catalog reconcile (`POST /api/kiosk/catalog/reconcile`) and remove the
+  old buckets. Clocked-in and open-checkout state reappear at each worker's
+  next punch or checkout, and fail open until then.
+- **Helpdesk v0.3.0, access control v0.4.0 and kiosk v0.2.0 can take their NATS
+  credentials from the platform** (`platform.url`, ADR 0009), which is
+  optional. Each process needs a Thing provisioned from its application's
+  `contract/`, and keeps its credential files outside its PocketBase data
+  directory. A Thing with a device-held NATS key needs platform v0.21.0.
+- **The history service needs platform v0.27.0**, for
+  `GET /api/me/inventory` and `things.reads_inventory` (ADR 0010). Upgrade the
+  Control Plane first. Then an owner or admin ticks **Can read the inventory**
+  on the service's Thing, or runs `stone thing update <code> --reads-inventory`
+  ([Stone CLI](./stone-cli.md)). Services v0.6.0 also moves the watchdog's endpoints
+  under its Thing code and changes its Thing Type's prefix: follow the steps in
+  the services CHANGELOG. Access control v0.5.0 and kiosk v0.3.0 change wire
+  fields. A rule or dashboard that reads `cred` or `user_name` from an event
+  must change, and so must a client or payroll import that reads a punch's
+  `occurred_at`. Upgrade every process of one application together.
+- **ADR 0011 renames the central processes' Thing Types** in access control
+  v0.6.0 (`access-server`), kiosk v0.4.0 (`kiosk-server`) and helpdesk v0.4.0
+  (`helpdesk-server`). Nothing on the wire changes for them, but a Thing's type
+  can't change: re-apply the `contract/`, deactivate and delete the process's
+  old Thing and its NATS user, create a Thing with the same code under the new
+  type, give it a NATS user and its process the new password, then delete the
+  old type. The steps are in [ADR
+  0011](./decisions/0011-application-roots-and-managed-apps.md#moving-an-existing-thing-to-a-renamed-type).
+  - **Helpdesk v0.4.0** also requires `nats.org_code` and a customer row with
+    that code, and its intake takes tickets from its own organization on
+    `helpdesk.cmd.tickets.create`. In the operator organization, give clients
+    publish `helpdesk.cmd.tickets.>` only; platform v0.28.0's demo
+    `application` role shows how.
+  - **Services v0.7.0** moves the history service's endpoints to
+    `history.{code}.cmd.…`. Update the `history` role, every role that queries
+    it, and its clients, as its CHANGELOG says.
+  - **Access control v0.6.0** sends a controller's `lastSeen` in RFC 3339.
+  - **Platform v0.28.0** refuses `cmd`, `evt`, `heartbeat` and `telemetry` as
+    organization, Thing and Location codes, and warns at startup about any
+    already stored. Upgrade it before a managed organization uses the
+    helpdesk.
+
+---
+
+## 5. Where to Go Next
+
+- The versions these docs describe: [Versions](./versions.md)
+- The upgrade procedure and the rollback: [Operations §5](./operations.md#5-upgrades)
+- What 1.0 will keep stable: [Stability](./stability.md)

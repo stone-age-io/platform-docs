@@ -339,12 +339,6 @@ The paths are `/ready` and `/metrics`, with no `/api` prefix. With an empty
 `addr`, the checks still run and log. A bind failure is logged, not fatal, so
 the agent keeps working if the monitoring port cannot bind.
 
-::: warning Agents before 0.8.0 used port 9100
-Before Agent 0.8.0 the default was `127.0.0.1:9100`, which is also
-`node_exporter`'s port. Move each probe and scrape target to 10063, or keep the
-old port with `observability.addr: "127.0.0.1:9100"`.
-:::
-
 Every Agent has these checks, gateway or not:
 
 | Check | State when it trips | Notes |

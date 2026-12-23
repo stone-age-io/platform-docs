@@ -66,7 +66,7 @@ graph TB
 Every release has binaries for linux, darwin and windows, on amd64 and arm64:
 
 ```sh
-VERSION=0.14.0  # the stone version on the Versions page
+VERSION=0.14.1  # the stone version on the Versions page
 curl -sSLO https://github.com/stone-age-io/stone-cli/releases/download/v${VERSION}/stone_${VERSION}_linux_amd64.tar.gz
 tar xzf stone_${VERSION}_linux_amd64.tar.gz     # unpacks ./stone, LICENSE, README.md, SKILLS.md
 ./stone --version
@@ -144,7 +144,7 @@ printf '%s\n' "$STONE_PASSWORD" | stone auth login --email ci@example.com --pass
 ```
 
 `--password-stdin` reads the first line of stdin. It needs `--email`, because
-the email prompt also reads stdin. From stone 0.13.0. Do not use `--password` in a script: `ps`
+the email prompt also reads stdin. Do not use `--password` in a script: `ps`
 and the shell history show it.
 
 ::: warning An expired token would look like an empty organization
@@ -319,7 +319,7 @@ stone thing provision --code gw-01 --name "Gateway 01" \
 identities. A member can provision with both modes at `none`. The organization
 comes from your active context.
 
-**Device-held keys** (stone 0.11.0, platform v0.21.0). Add `--nats-device-key`
+**Device-held keys.** Add `--nats-device-key`
 and `--nebula-device-key` to an `auto` mode, and the device makes its own key
 pairs. The platform holds only the public halves, and issues no credential until
 the device's Agent enrolls its keys. For a device with no Agent, pass the public
@@ -335,7 +335,7 @@ The choice is made at provision and cannot be changed. A key can be set only
 while the identity has none. See
 [NATS Security §4](./concepts/nats-security.md#device-held-keys).
 
-**Reading the inventory** (stone 0.14.0, platform v0.27.0). A Thing that runs
+**Reading the inventory.** A Thing that runs
 the history service needs `reads_inventory` before
 [`GET /api/me/inventory`](./api-reference.md#get-apimeinventory) answers it.
 `provision` cannot set it, because the route takes no such field, so grant it
@@ -349,7 +349,7 @@ stone thing update hist-01 --reads-inventory         # --reads-inventory=false w
 
 `get`, `update`, `delete` and `edit` take a 15-char PocketBase id or the
 entity's **natural key** from the table above (`code`, `name`, `hostname` and
-so on). Relation flags take the same values (from stone 0.9.0):
+so on). Relation flags take the same values:
 `--location hq` and `--location <id>` both work.
 
 - Key lookups are scoped to the current Organization and match exactly, except
@@ -495,8 +495,7 @@ the comments in that file.
   `apply` lists those files and sends **nothing**. Commit your edits, `pull`
   again, put your changes back from `git diff`, and apply again. `--force`
   sends the files anyway and overwrites the change on the server. A file with
-  no `updated` (written by hand, or pulled by `stone` before 0.8.0) is not
-  checked. Pull again to start the check.
+  no `updated` (written by hand) is not checked.
 - **One organization at a time.** `pull` never clears a workspace, so a second
   organization pulled into the same directory puts its files next to the
   first. If a file belongs to an organization that is not the current one,
@@ -518,7 +517,7 @@ the comments in that file.
   To delete, use `stone <type> delete <id|key>` or the console. A
   whole-workspace `apply` lists those records as `no file` lines, for each
   collection that has a directory in the workspace, so one created in the
-  console since your pull is not invisible (from stone 0.10.0).
+  console since your pull is not invisible.
 - **Drift checks.** `stone apply --dry-run --exit-code` exits 2 when apply would
   create or update something, 0 when the workspace and the server agree, and 1
   on an error. Run it on a schedule to catch an edit made in the console.
@@ -546,34 +545,23 @@ since.
 **`pull` leaves out a Nebula host's `revoked_certificates` and
 `retired_certificates`.** The platform builds every peer's blocklist from these
 lists. If `apply` sent back an old copy, the next config regeneration would
-remove each revocation made since the pull. `stone` before 0.7.1 pulled them:
-delete both keys from each file under `nebula_hosts/` in an older workspace.
+remove each revocation made since the pull.
 
 **`pull` writes `device_key` and leaves out `public_key`**, on both `nats_users`
-and `nebula_hosts` (from stone 0.11.0). A public key is device state: a device
+and `nebula_hosts`. A public key is device state: a device
 enrolls its own key wherever the workspace is applied.
 
 **`pull` leaves out every `active` flag the platform acts on**: `things`,
 `nats_users`, `nebula_hosts`, `nats_accounts` and `organizations`. The platform
 acts on a change of the flag, so a pulled `active: true` applied after an admin
 set `false` would undo the decision. A decommissioned device would come back
-with working credentials. Before stone 0.7.0, `pull` wrote `things.active`,
-`nebula_hosts.active` and `organizations.active`: delete the `active:` line
-from those files in an older workspace.
+with working credentials.
 
 The filter is on `pull` only. A `revoke: true` or `active: false` you write by
 hand still applies.
 
-::: danger Workspaces pulled with `stone` before 0.4.0 contain credentials
-Those values are in the workspace and in its git history. Treat them as
-disclosed, and replace them:
-
-1. `stone nats-user update <username> --revoke`. This issues a new key pair and
-   revokes the old one. Do not use `--regenerate`, which signs the **same** seed
-   again and leaves the leaked file working.
-2. `stone nebula-host update <hostname> --renew`, which mints a new key pair.
-3. Delete every invitation whose token was written out.
-:::
+A workspace that an older `stone` pulled can hold credentials and stale flags.
+See [Upgrade Notes §3](./upgrade-notes.md#3-workspaces-pulled-by-an-older-stone).
 
 ### What this is, and what it is not
 
@@ -641,8 +629,6 @@ operations:          # operation names, not ids
 - `--dry-run --exit-code` exits 2 when an organization differs from the
   template, so the same drift check works.
 
-From stone 0.12.0.
-
 ---
 
 ## 6. NATS, JetStream, and KV
@@ -694,7 +680,7 @@ and [Automation](./automation.md).
 
 ### JetStream config in a workspace
 
-From stone 0.10.0, `stone js pull` and `stone js apply` do for streams and KV
+`stone js pull` and `stone js apply` do for streams and KV
 buckets what `pull` and `apply` (§5) do for records, in the same workspace:
 
 ```sh

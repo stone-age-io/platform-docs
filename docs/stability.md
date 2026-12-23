@@ -26,7 +26,7 @@ After 1.0, the platform follows semantic versioning:
   does not change what an existing one means.
 - **A major release can remove or change a surface,** and it can raise the
   oldest version that you can upgrade from (v0.21.0 for 1.x, see
-  [Operations §5.2](./operations.md#52-before-10)). The CHANGELOG says how to
+  [Upgrade Notes §1](./upgrade-notes.md#1-platform)). The CHANGELOG says how to
   migrate.
 - **A security fix can break a surface in any release.** The CHANGELOG says so
   at the top of that release.
@@ -158,26 +158,7 @@ deployment:
   identity holding the role then fails at its next connect. Keep roles to the
   grants they need, or raise `max_control_line` in `nats.conf` and reload it
   ([Operations §2.2](./operations.md#22-reloading-natsconf)). See
-  [ADR 0009, As implemented](./decisions/0009-thing-credentials-in-kit.md#as-implemented).
-
-The gap listed here until 2026-12-18 is resolved:
-
-- **The time-series half of the long-term data pipeline** has run. The history
-  service replaced Telegraf, and the join of
-  [Observability §5](./observability.md#5-where-things-are-joining-against-the-inventory)
-  ran on VictoriaMetrics and in Grafana
-  ([ADR 0010, Step 6 results](./decisions/0010-history-service.md#step-6-results)).
-
-The three gaps listed here until 2026-11-22 are resolved:
-
-- **`stone`'s hand-written flags** are now a stated rule in the `stone` row
-  above: a flag for a new field can lag, and each release names the platform
-  release it was checked against. After 1.0 a platform release only adds
-  fields, so the lag can leave a field without a flag but cannot break one.
-- **A refused update returns `404`.** It is now part of the contract, in the
-  HTTP API table above, rather than a gap.
-- **Config reload (ADR 0001 step 3)** shipped in platform v0.22.0: `SIGHUP` reloads `nats.conf`
-  under `serve --nats` ([Operations §2.2](./operations.md#22-reloading-natsconf)).
+  [ADR 0009, As implemented](./decisions/0009-thing-credentials-in-kit-implementation.md).
 
 ---
 

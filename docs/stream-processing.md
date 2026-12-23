@@ -40,9 +40,9 @@ on the same NATS bus.
 
 ```mermaid
 flowchart LR
-    Raw["Raw Events<br/>telemetry.sensor.*"] --> RR1["Layer 1 Rule<br/>(filter, enrich)"]
-    RR1 -->|"clean.sensor.*"| SP["Stream Processor<br/>(5-min rolling avg)"]
-    SP -->|"aggregates.sensor.*"| RR2["Layer 1 Rule<br/>(threshold alerts)"]
+    Raw["Raw Events<br/>sensor.*.telemetry"] --> RR1["Layer 1 Rule<br/>(filter, enrich)"]
+    RR1 -->|"sensor-clean.*.telemetry"| SP["Stream Processor<br/>(5-min rolling avg)"]
+    SP -->|"sensor-avg.*.telemetry"| RR2["Layer 1 Rule<br/>(threshold alerts)"]
     RR2 -->|"alerts.*"| Out["Gateway feature<br/>Slack / PagerDuty"]
 ```
 

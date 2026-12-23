@@ -72,10 +72,10 @@ The two hub fields come from `nats.leaf_url` and `nats.jetstream_domain`
 empty, the route answers `503` and names the setting, because that hub is not
 set up for gateways (§5).
 
-**A Thing that holds its own key** (platform v0.21.0) gets an empty `creds`,
+**A Thing that holds its own key** gets an empty `creds`,
 because the platform never had its seed. The Agent builds the `.creds` from
 `jwt` and its own seed. Until the device has enrolled its key, the route
-answers `409` and names `POST /api/me/keys`. Agent 0.11.0 enrolls on that `409`,
+answers `409` and names `POST /api/me/keys`. The Agent enrolls on that `409`,
 so `agent -leaf-config` works on a box that has never synced. See
 [NATS Security §4](./concepts/nats-security.md#device-held-keys).
 
@@ -129,11 +129,7 @@ The hub is set up once, for every gateway:
 - **A leaf node listener and a JetStream domain.** `nats export` writes
   `leafnodes { port: 7422 }`, and `domain` inside `jetstream { }` from
   `nats.jetstream_domain`. Without the domain, every mirror from the hub fails,
-  because the agent addresses the hub's JetStream as `$JS.<domain>.API`. A
-  `nats.conf` exported by platform v0.10.0 or earlier has neither, and the
-  export does not rewrite an existing file. Add both by hand (`domain: hub`
-  inside `jetstream { }`, or your `nats.jetstream_domain`) and restart the
-  server. Adding the domain keeps existing streams and buckets.
+  because the agent addresses the hub's JetStream as `$JS.<domain>.API`.
 - **The address edge boxes dial.** Set `nats.leaf_url`
   (`STONE_AGE_NATS_LEAF_URL`), for example `nats-leaf://hub.acme.io:7422`, and
   open port 7422 to the gateways. In the container, publish it with
@@ -264,8 +260,8 @@ credentials have to allow it:
 - **The leaf's uplink credential needs `$JS.*.API.>` (or `$JS.<code>.API.>`) on
   subscribe.** The hub forwards a request to a leaf only if the uplink may
   subscribe to it, the same rule as for `$SRV` in §7. Without it the request
-  fails at once with "no responders". The demo seed's `gateway` role has it from
-  platform v0.20.1. Add it to any role you wrote yourself.
+  fails at once with "no responders". The demo seed's `gateway` role has it.
+  Add it to any role you wrote yourself.
 - **Your own credential needs `$JS.*.API.>` on publish.** The seeded
   `console-operator` role (`>`) has it; `application` has only `$JS.API.>`,
   which reaches the hub's JetStream and not a leaf's.

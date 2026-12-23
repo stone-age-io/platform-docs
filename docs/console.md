@@ -193,5 +193,6 @@ row, because revoking an invite is cheap and reversible.
 **Six deletes ask you to type the record's identifier first.** Thing, Location,
 Nebula host, NATS user and Organization ask for the code (or the name if there
 is no code). A Nebula network asks for its name. Re-creating the record does
-not undo these deletes. For a Thing, deactivate instead (see **Active** in [Platform Entities §3](./platform-ui-entities.md#3-things)):
-the Thing's NATS credential and Nebula certificate survive a delete.
+not undo these deletes. A Thing must be deactivated first (see **Active** in [Platform Entities §3](./platform-ui-entities.md#3-things)):
+the delete itself revokes nothing, so the server refuses it while the Thing's
+NATS user or Nebula host is still active.
