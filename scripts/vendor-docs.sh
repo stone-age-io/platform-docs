@@ -53,7 +53,6 @@ agent|$agent_src|stone-age-io/agent|docs/credentials.md|agent/credentials|50|
 agent|$agent_src|stone-age-io/agent|docs/script-development.md|agent/script-development|60|
 agent|$agent_src|stone-age-io/agent|docs/nebula.md|agent/nebula|70|
 agent|$agent_src|stone-age-io/agent|docs/leaf-node.md|agent/leaf-node|80|
-agent|$agent_src|stone-age-io/agent|docs/edge-sync-design.md|agent/edge-sync-design|90|
 agent|$agent_src|stone-age-io/agent|docs/nebula-design.md|agent/nebula-design|100|
 rule-router|$rr_src|skeeeon/rule-router|README.md|rule-router|30|access: public
 rule-router|$rr_src|skeeeon/rule-router|docs/01-core-concepts.md|rule-router/core-concepts|10|

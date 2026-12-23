@@ -46,6 +46,13 @@ organization is your own organization, `Operator`.
   `-e STONE_AGE_NATS_DEFAULT_LIMITS_MAX_JETSTREAM_DISK_STORAGE=1073741824`
   (1 GiB) to the first run. The limit is set when an organization is created
   ([Health & Metrics §2](./health-metrics.md#control-plane-checks)).
+- **For real data, set the encryption keys before the first run.** Encryption
+  at rest is off by default, and turning it on later does not encrypt what is
+  already stored. Set `STONE_AGE_NATS_ENCRYPTION_KEY` and
+  `STONE_AGE_NEBULA_ENCRYPTION_KEY`, on this run and every later one, and keep a
+  copy of both: a lost key cannot be recovered
+  ([Configuration §2.2](./configuration.md#22-the-encryption-keys)). For a trial
+  you can skip this.
 - The same email and password also sign in to the admin UI at `/_/` as the
   **SuperUser**. Use it only for infrastructure work.
 - [Configuration §3.1](./configuration.md#31-container-variables) lists the
@@ -65,6 +72,8 @@ same two commands that the container runs:
 ./stone-age init --email admin@example.com --operator-org "Acme MSP"
 ./stone-age serve --nats
 ```
+
+For real data, set the encryption keys before `init`, as above.
 
 `init` asks for a password, or reads `STONE_AGE_BOOTSTRAP_PASSWORD`. It creates
 the database, the Platform Operator, your organization, and the NATS server

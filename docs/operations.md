@@ -574,7 +574,6 @@ other's code.
   them together when the notes mention schema changes. The Agent has its own
   repository and version numbers. After 1.0, changes within a major version are
   additive only.
----
 
 The versions these docs describe are in [Versions](./versions.md). The minimum
 versions a feature needs, and the releases that need a manual step, are in

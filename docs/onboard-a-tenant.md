@@ -16,7 +16,7 @@ Only a Platform Operator can create an Organization
 
 ---
 
-## 1. Check three things first
+## 1. Check four things first
 
 **Who is the owner.** The owner must be a user that already exists. An
 invitation cannot create an owner. The usual choice for a provider is to stay
@@ -42,6 +42,12 @@ curl -s https://platform.example.com/api/ready \
 If it warns, [Health & Metrics §2](./health-metrics.md#control-plane-checks) has
 the fix. A JetStream cluster reserves nothing up front, and there the check is
 `skipped`.
+
+**The encryption keys.** Before the first real customer, check that
+`encryption_at_rest` is `ok` in the same `/api/ready` report. Each Organization
+gets its signing keys when you create it, and turning encryption on later does
+not encrypt the ones already stored
+([Configuration §2.2](./configuration.md#22-the-encryption-keys)).
 
 ---
 
