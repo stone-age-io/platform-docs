@@ -103,7 +103,7 @@ imports, and the System Account connection.
 | `default_limits.max_connections` | int | `100` | Max connections for new Org accounts. Set it with headroom (see below). |
 | `default_limits.max_subscriptions` | int | `5000` | Max subscriptions for new Org accounts. |
 | `default_limits.max_payload` | int | `1048576` | Max payload bytes for new Org accounts (1 MiB, nats-server's own default). |
-| `default_limits.max_jetstream_disk_storage` | int | `1073741824` | JetStream file storage for new Org accounts (1 GiB). This is what a plan sells. |
+| `default_limits.max_jetstream_disk_storage` | int | `1073741824` | JetStream file storage for new Org accounts (1 GiB). This is what a plan sells. A stream or bucket with a `max_bytes` takes all of it from this limit when it is created. |
 | `default_limits.max_jetstream_memory_storage` | int | `67108864` | JetStream memory storage for new Org accounts (64 MiB). A safety limit: keep it small and the same for all plans. |
 | `embedded` | bool | `false` | Run a NATS server inside the Control Plane process. Only `serve` uses it. Same as `--nats`. |
 | `embedded_config` | string | `"./nats-config/nats.conf"` | The `nats.conf` that `embedded` loads, which `nats export` writes. Same as `--nats-config`. |

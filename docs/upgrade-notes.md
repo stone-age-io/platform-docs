@@ -45,7 +45,9 @@ and `gateway` roles had no `agents.>`, and before v0.20.1 `gateway` had no
 v0.30.0 lowers the default from 5 GiB to 1 GiB of disk. Existing organizations
 keep their limit, and so does a `config.yaml` that sets
 `nats.default_limits.max_jetstream_disk_storage`. If your plans count on 5 GiB,
-set it to `5368709120`.
+set it to `5368709120`. NATS takes a stream's whole `max_bytes` from this limit
+when the stream is created, so a stream of 1 GiB leaves no room for another
+stream or bucket.
 
 ### Nebula certificates
 
