@@ -87,7 +87,7 @@ shortcuts.
 | `V` | Show or hide variables |
 | `B` | Dashboard sidebar |
 | `K` | Kiosk mode (§7) |
-| `Esc` | Close a dialog, leave full screen or kiosk mode |
+| `Esc` | Close a dialog, then leave full screen, then kiosk mode: one per press |
 
 ---
 
@@ -245,9 +245,10 @@ setting. See [Messaging §4](./concepts/messaging.md#4-request-and-reply).
 
 ## 5. Variables
 
-A dashboard can have variables, shown as inputs above the grid (`V`): free
-text, or a select with fixed options. A widget's subject, KV key, payload or
-query can use one as `{name}`:
+A dashboard can have variables, shown as inputs above the grid: free text, or a
+select with fixed options. The inputs show when you open the dashboard, and `V`
+hides them. A widget's subject, KV key, payload or query can use one as
+`{name}`:
 
 ```
 sensors.{device_id}.temp
@@ -288,15 +289,26 @@ pairs; the rest take a whole row.
 
 ## 7. Kiosk mode and unattended screens
 
-**Kiosk mode** (`K`) hides the toolbar and fills the screen with the grid.
-`Esc` or `K` leaves it. In any mode, a banner says when the NATS connection is
-down, so a wall display that has stopped updating says so.
+**Kiosk mode** hides the toolbar and the app sidebar, and fills the screen with
+the grid. Start it with the TV icon in the toolbar, from the **⋮** menu on a
+phone, or with `K`. To leave it, use the button in the bottom right corner,
+`K` or `Esc`.
+
+- **The variables stay if they were showing**, so a person at the screen can
+  still pick a site. To leave them out, hide them first (`V`).
+- **It locks the dashboard**, and you cannot unlock it until you leave kiosk
+  mode.
+- **A reload leaves kiosk mode.** The browser does not save it, so start it
+  again after a reboot.
+
+In any mode, a banner says when the NATS connection is down, so a wall display
+that has stopped updating says so.
 
 For a screen nobody operates, use the
 [`dashboard` role](./authorization.md#1-the-five-tenant-roles): an appliance
 login that sees only the Visualizer and its own settings page. For that role
-the Visualizer runs in **restricted mode**: no kiosk mode, debug panel or
-column selector. It can still add any widget type, because its NATS
+the Visualizer runs in **restricted mode**: no debug panel or column selector.
+It has kiosk mode, and it can still add any widget type, because its NATS
 credential, not the widget list, is what limits it.
 
 To set up the screen:
@@ -309,7 +321,8 @@ To set up the screen:
    role limits *screens*. What the browser can do on the bus comes only from
    the linked `nats_users` role. A wall display must not hold a credential that
    can publish to command subjects, or one that can write the `dashboards` bucket. The
-   lock stops accidental touches, not edits: anyone can unlock it.
+   lock stops accidental touches, not edits: anyone can leave kiosk mode and
+   unlock it.
 3. **Check for WebGL** if the dashboard has a Map. Its basemap draws on a WebGL
    canvas and shows nothing without it.
 
