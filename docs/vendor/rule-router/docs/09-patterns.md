@@ -156,7 +156,7 @@ Restrict an action to a specific time window (business hours, weekdays, off-hour
         value: 5
   action:
     http:
-      url: "https://hooks.slack.com/..."
+      url: "https://hooks.slack.com/services/YOUR/WEBHOOK/URL"
       method: "POST"
       payload: '{"text": "{message}"}'
 ```
@@ -319,7 +319,7 @@ A rule action can update a KV bucket by publishing to the bucket's underlying su
 
 **When to reach for it:** Promoting an event stream into a "current state" view. Subsequent rules read the latest value with `{@kv.user_locations.{user_id}:region}`. The bucket's history setting (`nats kv add ... --history=N`) controls how much past state is retained.
 
-**Optional fields.** A missing field renders as an empty string. Inside quotes that is harmless (`"region": ""`), but an unquoted number, array, or object leaves a hole — `"lat": ,` — and the KV value stops being JSON, so every later `{@kv...:path}` lookup on it fails. Worse, dropping the field from the payload instead doesn't help when its *absence is the news*: a rule gated on `exists` never fires when the field disappears, so the KV entry keeps the last value forever. Split on presence instead, with an `exists` rule that copies the field and a `not_exists` rule that writes an explicit empty value:
+**Optional fields.** A missing field renders as an empty string. Inside quotes that is harmless (`"region": ""`), but an unquoted number, array, or object leaves a hole — `"lat": ,` — so the payload is not JSON, the action fails, and the KV entry keeps its old value. And dropping the field from the payload instead doesn't help when its *absence is the news*: a rule gated on `exists` never fires when the field disappears, so the KV entry keeps the last value forever. Split on presence instead, with an `exists` rule that copies the field and a `not_exists` rule that writes an explicit empty value:
 
 ```yaml
 - trigger:
@@ -445,9 +445,9 @@ A NATS responder answers requests from a KV cache; the gateway exposes it over H
         Content-Type: "application/json"
       payload: |
         {
-          "address": "{address}",
-          "lat": {@kv.geocache.{address}:lat},
-          "lng": {@kv.geocache.{address}:lng}
+          "zip": "{zip}",
+          "lat": {@kv.geocache.{zip}:lat},
+          "lng": {@kv.geocache.{zip}:lng}
         }
 
 # Gateway (features.gateway): bridge HTTP → the NATS service → HTTP response
@@ -462,7 +462,7 @@ A NATS responder answers requests from a KV cache; the gateway exposes it over H
       timeout: "3s"
 ```
 
-A request to `POST /api/geocode` is turned into a `nc.Request` on `services.geocode`, answered by whichever responder instance is free, and the reply is returned as the HTTP response. No responder → `503`; slow responder past `timeout` → `504`.
+A request to `POST /api/geocode` is turned into a `nc.Request` on `services.geocode`, answered by whichever responder instance is free, and the reply is returned as the HTTP response. No responder → `503`; no reply within `timeout` → `504`. A ZIP code that is not in the bucket is one way to get the `504`: the reply cannot be built without the coordinates, so none is sent.
 
 **Simpler variant — skip the bridge:** if the logic is purely local (enrichment, lookup, computed acknowledgment), an HTTP-triggered rule with a `respond` action returns the evaluated payload directly, with no NATS round trip:
 

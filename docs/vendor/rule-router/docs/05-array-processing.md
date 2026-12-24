@@ -150,7 +150,8 @@ action:
 
 **With KV Lookups:**
 ```yaml
-# KV: thresholds["sensor-batch"] = {"min": 10, "max": 100}
+# Message: {"sensor_type": "temperature", "readings": [{"value": 5}, {"value": 42}]}
+# KV: thresholds["temperature"] = {"min": 10, "max": 100}
 action:
   nats:
     forEach: "{readings}"
@@ -164,7 +165,7 @@ action:
           operator: lte
           value: "{@kv.thresholds.{@msg.sensor_type}:max}"
     subject: "sensors.valid-reading.{@uuid7()}"
-    payload: '...'
+    payload: '{"value": {value}, "sensor_type": "{@msg.sensor_type}"}'
 ```
 
 ## Complete Example: Batch Notification Processing
@@ -205,7 +206,7 @@ action:
           - field: "{motionDetected}"
             operator: eq
             value: true
-      subject: "alerts.motion.{buildingId}.{cameraId}"
+      subject: "alerts.motion.{@msg.buildingId}.{cameraId}"
       payload: |
         {
           "cameraId": "{cameraId}",

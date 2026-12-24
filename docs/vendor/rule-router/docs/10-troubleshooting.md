@@ -79,9 +79,10 @@ rule-cli check --rule idface.yaml --message body.form \
 rule-cli check --rule idface.yaml --message body.form
 ```
 
-Two adjacent symptoms:
+Three adjacent symptoms:
 
-- **The rendered payload is invalid JSON.** An unresolved variable renders as an empty string, so `"card": {card_value}` becomes `"card": ` when the sender omits that field. Quote every optional scalar: `"card": "{card_value}"`. An optional array or object cannot be quoted — split the rule on `exists` / `not_exists` instead ([09 Patterns — Writing to KV](./09-patterns.md#11-writing-to-kv-event--state)).
+- **`rendered payload is not valid JSON` in the logs, and nothing is published.** An unresolved variable renders as an empty string, so `"card": {card_value}` becomes `"card": ` when the sender omits that field. Text in an unquoted variable has the same effect. Quote every optional scalar: `"card": "{card_value}"`. An optional array or object cannot be quoted — split the rule on `exists` / `not_exists` instead ([09 Patterns — Writing to KV](./09-patterns.md#11-writing-to-kv-event--state)).
+- **`is not a single subject token` in the logs, and nothing is published.** A value used in the action's subject contains a dot, `*`, `>` or a space. Put it in the payload instead ([01 Core Concepts](./01-core-concepts.md#message-values-in-payloads-subjects-and-urls)).
 - **`failed to decode form payload` / `parsing form body` in the logs.** The body has a malformed percent-escape. This is rejected rather than partially parsed on purpose — a silently dropped field reads as absent and can flip a condition instead of raising an error. On a fire-and-forget route the sender has already received its `200`, so the log line is the only trace; a synchronous route returns `500`.
 
 ## Query parameter is always empty
@@ -102,7 +103,8 @@ Note that a query string never affects *routing* — if the path matches, the ru
 2. **Key doesn't exist** in the bucket. `nats kv get <bucket> <key>` to check.
 3. **JSON path syntax is off.** The colon separates the key from the path: `bucket.{var}:json.path`. The bucket name ends at the first dot, so a key with dots is fine — the colon is what divides key from path.
 4. **The KV value isn't JSON** but you used a JSON path. Without a colon, the whole value is returned as a string, with the local cache on or off.
-5. **Template substitution inside the key didn't resolve.** If `{customer_id}` isn't in the message, `{@kv.customers.{customer_id}:tier}` counts as missing. The same happens if the value contains a `:`.
+5. **The key contains a character KV does not allow**, such as a space. Only letters, digits, `-`, `_`, `/`, `=` and `.` work.
+6. **Template substitution inside the key didn't resolve.** If `{customer_id}` isn't in the message, `{@kv.customers.{customer_id}:tier}` counts as missing. The same happens if the value contains a `:`.
 
 In a payload template a missing KV value renders as an empty string. In a condition it counts as missing, so every comparison on it is `false` — silently. Add an `exists` check first if missing-vs-mismatched matters, or a `not_exists` rule to handle the miss explicitly:
 
@@ -139,7 +141,7 @@ Synchronous gateway routes (an HTTP rule with a `respond` action, or a `nats` ac
 - **`503 Service Unavailable`** (bridge only) — `nc.Request` found **no responder** on the subject. Confirm a responder is subscribed: for a rule-router responder, the rule needs `reply: true` and runs under `features.router`; check it loaded (`nats req <subject> ''` should answer). Note: `503` is also returned for a full inbound work queue on *non*-synchronous routes — distinguish by whether the route is synchronous.
 - **`504 Gateway Timeout`** (bridge only) — a responder exists but didn't reply within `timeout` (default `5s`). Raise the rule's `timeout`, or speed up the responder.
 - **`502 Bad Gateway`** (bridge only) — the NATS request failed for another reason (for example the connection was closed). The log line `NATS bridge request failed` carries the error.
-- **`500 Internal Server Error`** — the request could not be evaluated at all, typically a malformed form body (see above).
+- **`500 Internal Server Error`** — the request could not be evaluated at all, typically a malformed form body, or the rule matched but its response could not be built, typically a payload that is not valid JSON (see above). A NATS requester gets no reply in the second case and times out; the reason is in the log.
 
 Two related gotchas:
 - **Reply cut off / connection reset on the bridge:** the HTTP server's `writeTimeout` must exceed the bridge `timeout`. If `writeTimeout` is shorter, the connection is closed before the reply is written. Size `http.server.writeTimeout` above the largest bridge `timeout`.

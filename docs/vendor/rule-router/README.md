@@ -68,7 +68,7 @@ Detailed documentation on the rule engine's features can be found in the `docs/`
 *   **[10 - Troubleshooting](./docs/10-troubleshooting.md)**: Common failure modes and how to diagnose them.
 *   **[11 - Configuration Reference](./docs/11-configuration.md)**: Every config section, field, default, and validation bound.
 *   **[12 - Metrics & Observability](./docs/12-observability.md)**: Full Prometheus metric catalogue, health checks, NATS service discovery, example queries and alerts.
-*   **[Rule Builder Web UI](./web/README.md)**: Visual rule creation, live YAML preview, in-browser rule testing via WASM, and NATS KV push/pull.
+*   **[Rule Builder Web UI](./web/README.md)**: A YAML editor for rules with suggestions, a live test beside it, and NATS KV push/pull.
 *   **[Docker Deployment](#quick-start)**: Docker Compose setup for local development and deployment.
 
 ---
@@ -143,7 +143,7 @@ echo 'NATS_URLS=nats://your-nats-host:4222' > .env
 docker compose up -d
 ```
 
-With either NATS, the `nats-auth-manager` service starts only once its `tokens` KV bucket exists (`nats kv add tokens`) and every variable its providers reference is set: edit the providers in `config/auth-manager.yaml` to your own, and put their variables in `.env`. The compose file passes through the ones the shipped example uses (`STRIPE_CLIENT_ID`, `STRIPE_CLIENT_SECRET`, `PB_EMAIL`, `PB_PASSWORD`, `SERVICE_USER`, `SERVICE_PASS`). Until then it exits with an error naming what is missing.
+With either NATS, the `nats-auth-manager` service starts only once its `tokens` KV bucket exists (`nats kv add tokens`) and every variable its providers reference is set: edit the providers in `config/auth-manager.yaml` to your own, and put their variables in `.env`. The compose file passes through the ones the shipped example uses (`OAUTH_CLIENT_ID`, `OAUTH_CLIENT_SECRET`, `PB_EMAIL`, `PB_PASSWORD`, `SERVICE_USER`, `SERVICE_PASS`). Until then it exits with an error naming what is missing.
 
 #### Published images
 
@@ -220,9 +220,8 @@ go build -o nats-auth-manager ./cmd/nats-auth-manager
 # Build the CLI
 go build -o rule-cli ./cmd/rule-cli
 
-# Build the WASM test engine for the web UI (optional)
-GOOS=js GOARCH=wasm go build -ldflags="-s -w" -o web/public/tester.wasm ./cmd/wasm/
-cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" web/public/
+# Build the web UI into web/dist (optional; needs Node)
+cd web && npm ci && npm run build
 ```
 
 ### 2. Configure NATS Streams
@@ -338,7 +337,7 @@ You will see the message appear on the `alerts.>` subscription, having been proc
 
 *   **`cmd/rule-cli`**: A powerful command-line utility for linting, scaffolding, and testing your rules offline, enabling CI/CD and ensuring rule correctness. [**» View CLI README**](./cmd/rule-cli/README.md)
 
-*   **`web`**: A visual rule builder web UI. Build rules with a guided form, preview YAML in real time, test rules against sample messages using the Go engine compiled to WebAssembly, and push directly to NATS KV via WebSocket. [**» View Web UI README**](./web/README.md)
+*   **`web`**: A web editor for rules. Write YAML with suggestions and templates, see what a rule does with a sample message as you type, using the Go engine compiled to WebAssembly, and push directly to NATS KV via WebSocket. [**» View Web UI README**](./web/README.md)
 
 ## Monitoring
 

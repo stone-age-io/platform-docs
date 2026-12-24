@@ -118,7 +118,7 @@ This consistent syntax applies to both the `field` (left side) and `value` (righ
 - KV lookups: `{@kv.device_status.{device_id}:status}`
 
 **Values can be:**
-- Templates (for variable comparisons): `{threshold}`, `{@kv.config:max_temp}`
+- Templates (for variable comparisons): `{threshold}`, `{@kv.config.limits:max_temp}`
 - Literals: `30`, `"active"`, `true`
 
 ### Basic Condition Examples
@@ -171,9 +171,9 @@ conditions:
 
 There is no `not` group; to act on a missing field use the `not_exists` operator.
 
-### Variable-to-Variable Comparisons (NEW!)
+### Variable-to-Variable Comparisons
 
-The rule engine now supports comparing variables to other variables, enabling dynamic thresholds and cross-field validation:
+A condition can compare one variable with another, enabling dynamic thresholds and cross-field validation:
 
 ```yaml
 conditions:
@@ -303,10 +303,10 @@ action:
 ```yaml
 action:
   http:
-    url: "https://api.pagerduty.com/incidents"
+    url: "https://api.example.com/incidents"
     method: "POST"
     headers:
-      Authorization: "Token ${PAGERDUTY_TOKEN}" # Env vars: file rules only
+      Authorization: "Bearer ${API_TOKEN}" # Env vars: file rules only
     payload: '{"service": "app-alerts", "message": "{alert_message}"}'
     retry:
       maxAttempts: 3
@@ -382,7 +382,7 @@ By default every flow is fire-and-forget: a rule receives an event and publishes
       queue: "geocoders"
   action:
     respond:
-      payload: '{"lat": {@kv.geocache.{address}:lat}}'
+      payload: '{"lat": {@kv.geocache.{zip}:lat}}'
 
 # HTTP↔NATS bridge: expose a NATS service as an HTTP endpoint
 - trigger:
@@ -403,6 +403,18 @@ By default every flow is fire-and-forget: a rule receives an event and publishes
 - When multiple rules match one request, the **first** matching rule (load order) with a respond/request action produces the single response; other rules' plain publish/HTTP actions still fire as side-effects.
 
 The HTTP specifics (synchronous handling, status codes, `503`/`504` mapping) live in [02 Gateway — Request/reply](./02-gateway.md#requestreply-synchronous-responses-and-the-httpnats-bridge). The NATS responder is a `router`-feature capability — no separate feature flag.
+
+### Message Values in Payloads, Subjects and URLs
+
+A rule decides the shape of what it publishes; the message only fills in values.
+
+**Payloads.** When a payload template is JSON, text values are escaped as they go in, so a quote or line break in the message cannot break the JSON or add a field. The result must then be valid JSON, or the action fails. That mostly affects **unquoted** variables: `"temp": {temperature}` fails if `temperature` is missing or is text such as `n/a`. Quote it (`"temp": "{temperature}"`) if the sender may leave it out. Any other template, such as `Door {id} opened`, is plain text and is sent as rendered.
+
+**Subjects.** A value must be a single subject token. If it contains a dot, `*`, `>` or a space, the action fails, because otherwise the message could choose where the rule publishes. This applies to every variable in an action's `subject` (and `publishResponse.subject`), including values from KV. The exception is `{@subject}`, the whole trigger subject. If a field can contain dots, such as a repository or file name, put it in the payload instead.
+
+**URLs.** Write the scheme and host out: `https://{host}/status` is rejected when the rule loads, because otherwise the message could choose which server is called. For a host that differs per environment, use `${API_BASE_URL}` in a file rule. In the rest of the URL, each value is percent-encoded and stays inside the path segment or query value you put it in: `a/b` becomes `a%2Fb`. So use one variable per segment, and do not encode values yourself. A value that makes a segment `.` or `..` fails the action. A missing value still renders as an empty string, so guard a URL such as `/devices/{id}` with an `exists` condition.
+
+A failed action is logged as `failed to process action`, with the rule's name and trigger, and counted in `template_operations_total{status="error"}`. The message is not retried, since it would fail the same way again, and other rules still run. With `forEach`, only the failing element is skipped.
 
 ### Action Payload Modes
 
@@ -579,7 +591,8 @@ For a secret in a KV rule, store it in a KV bucket and reference it as `{@kv.buc
 # Use ${VARIABLE_NAME} in condition and action fields (see the list below)
 action:
   http:
-    url: "https://api.example.com"
+    url: "https://api.example.com/reports"
+    method: "POST"
     headers:
       Authorization: "Bearer ${API_TOKEN}"
 ```
@@ -613,7 +626,7 @@ action:
     url: "${API_BASE_URL}/incidents"
     method: "POST"
     headers:
-      Authorization: "Token ${PAGERDUTY_TOKEN}"
+      Authorization: "Bearer ${API_TOKEN}"
       X-Environment: "${DEPLOY_ENV}"
     payload: '{"service": "${SERVICE_NAME}"}'
 ```
@@ -643,7 +656,7 @@ If an environment variable is not set, the system will:
 
 1. **Log a warning** with details about the missing variable
 2. **Substitute with an empty string**
-3. **Continue loading** the rule (non-fatal)
+3. **Continue loading** the rule, unless the empty value makes it invalid. A URL that starts with an unset `${API_BASE_URL}` has no host, so that rule fails to load
 
 **Best Practice**: Always set required environment variables before starting the application, or the rule may not work as intended.
 

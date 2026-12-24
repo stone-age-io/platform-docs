@@ -177,6 +177,36 @@ disclosed, and replace them:
 
 ## 5. The rule engine
 
+**Before you upgrade to rule-router v0.28.0, check your rules.** It refuses some
+that v0.27.0 accepted, so that text in a message can no longer change a payload,
+a subject or a URL. Its
+[CHANGELOG](https://github.com/skeeeon/rule-router/blob/main/CHANGELOG.md) has
+the full list.
+
+1. **Run the new `rule-cli lint` on every rule file.** For rules in KV, run
+   [`rule-cli kv pull`](./vendor/rule-router/docs/08-kv-rule-store.md) first and
+   lint the files it writes. Set the environment variables your rules use, or
+   lint reads each `${VAR}` as empty.
+2. **Quote each payload variable that the sender may leave out:**
+   `"card": "{card_value}"`. A JSON payload that is not valid after its
+   variables are filled in is no longer published.
+3. **Check each subject built from a message or KV value.** The value must be
+   one token. If it contains a dot, `*`, `>` or a space, the action fails.
+   `{@subject}` still keeps its dots.
+4. **Write out the scheme and host of each HTTP action.** A rule with a
+   `{variable}` in either does not load. `${API_BASE_URL}` still works in a file
+   rule.
+5. **Use one variable for each path segment or query value in a URL.** Values
+   are now percent-encoded, so remove any encoding the sender already does.
+
+Lint finds step 4 and misspelled keys. It cannot find steps 2, 3 and 5, which
+depend on the message, so run those rules through `rule-cli check` with a real
+one. After the upgrade, a failed action writes a log line that names the rule.
+
+If you host the web rule builder, build it again from the `main` branch. The build
+in v0.28.0 can package an old copy of the engine, and the page then cannot check
+rules.
+
 **Before you upgrade to rule-router v0.27.0, check four things.** It has
 breaking changes. Its
 [CHANGELOG](https://github.com/skeeeon/rule-router/blob/main/CHANGELOG.md) has
