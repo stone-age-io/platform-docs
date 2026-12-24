@@ -38,7 +38,8 @@ The console shows Locations in two ways:
 
 1. **Map:** a **Leaflet** map that plots Locations by latitude and longitude.
 2. **Floor plans:** upload a floor plan image (JPG, PNG, SVG, GIF or WebP) and drag **Things** onto it
-   to show where they are in a room.
+   to show where they are in a room. A Thing that moves to another Location
+   loses its position, because the position belongs to the old plan.
 
 **The map draws one pin per site, not one per Location.** The pin goes to the
 outermost Location that has coordinates, and everything below it opens from
@@ -47,6 +48,11 @@ sites that still overlap are **clustered**.
 
 A search shows every matching Location on the map, the same as the list beside
 it, so both show the same count.
+
+**To see everything in a building**, search for its code. The Things and
+Locations lists match the Location path, so a building's code also finds its
+rooms and the Things in them. A Location's page lists the Things placed directly
+there, and **Include sub-locations** adds the ones below it.
 
 ---
 
@@ -187,7 +193,8 @@ Lists are responsive:
 **Delete is not on list rows.** Sort, search and paging move rows, so a row
 button is easy to aim at the wrong record. Delete is in a **Danger Zone** at the
 bottom of a record's detail view. For the three type collections, it is on the
-edit form, which is their only detail view. Invitations keep a Delete on the
+edit form, which is their only detail view, and the server refuses it while the
+record is in use. Invitations keep a Delete on the
 row, because revoking an invite is cheap and reversible.
 
 **Six deletes ask you to type the record's identifier first.** Thing, Location,

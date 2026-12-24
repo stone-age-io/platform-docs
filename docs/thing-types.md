@@ -45,7 +45,7 @@ The contract record for a kind of participant.
 
 | Field | Purpose |
 |---|---|
-| `code` | Identifier, for example `ip_camera`. Used in subject templates and as a stable reference. Must match `^[A-Za-z0-9][A-Za-z0-9_-]{0,62}$` (see [What a code may contain](#what-a-code-may-contain)). **Frozen once set:** the update rule refuses any change. |
+| `code` | Identifier, for example `ip_camera`. Used in subject templates and as a stable reference. Must match `^[A-Za-z0-9][A-Za-z0-9_-]{0,62}$` (see [What a code may contain](#what-a-code-may-contain)). **Frozen once set:** the update rule refuses any change. A type saved through the API without a code can be given one later, once. |
 | `name`, `description` | Labels for people. |
 | `prefix` | Optional, 1 to 4 capital letters (`^[A-Z]{1,4}$`), for example `CA`. The platform puts it at the start of every code it generates for a Thing of this type (`CA-9KD-4PX`). See [Generated codes](#generated-codes). Unique in the organization, and never the same as a Location Type's prefix. You can change it, and the change applies to future codes only. |
 | `subject_prefix` | A template such as `camera.{thing}`, stored as typed. If empty, consumers use `{thing_type_code}.{thing}`. |
@@ -248,6 +248,9 @@ provision the device, because afterwards you must also reissue its NATS user,
 Nebula host and printed label. Give the new record a new code, not the old
 one's, or it takes over the old record's subjects and history.
 
+A type that a Thing or Location uses cannot be deleted. The delete would leave
+those records with no type, and a blank type can be set again.
+
 ### Two constraints worth knowing before you design a prefix
 
 **Put `{location}` in a prefix only for things that do not move.** The subject
@@ -323,6 +326,9 @@ something different, create a separate operation with its own name.
 
 Deleting a Thing Type does not delete its operations. They may still be linked
 from other types. An operation with no links stays until someone deletes it.
+
+The server refuses to delete an operation while a Thing Type links it. Remove it
+from each type first.
 
 ---
 
@@ -422,13 +428,17 @@ The Thing was saved without a code, so it got `CA-9KD-4PX`. Its type is
 
 If you move this camera to another building, none of these subjects change.
 
-::: note A Thing Type's prefix is fixed while Things use it
+::: note A subject is fixed while Things use it
 An edit to `subject_prefix` would change the subjects of every Thing of that
 type at once, and any stream, rule, permission or subscriber written against
 the old prefix would stop matching. So the server refuses a change to the
 prefix while any Thing uses the type, with a `400` that gives the count. A
 Thing's own type is frozen too, so for a new subject layout, create a new Thing
 Type ([ADR 0003](./decisions/0003-human-friendly-codes-and-default-subject.md#the-sharp-edge)).
+
+An operation's `subject_suffix` is the other half of the subject, so it is fixed
+in the same way: the server refuses a change while any Thing uses a type that
+links the operation. Create a new operation for the new subject.
 :::
 
 ---
@@ -443,7 +453,7 @@ Members and viewers use Thing Types through the Thing form and the Publisher
 widget.
 
 - **Thing Types:** list and edit Thing Types. The form has name, description,
-  code, code prefix (uppercased as you type), subject prefix, an operations
+  code (required here, because the default subject starts with it), code prefix (uppercased as you type), subject prefix, an operations
   multi-select with a quick-add dialog for new operations, and the inventory
   schema (`metadata_schema`). **"Infer from sample"** takes one example record
   and makes a typed field from each key, for you to review. On the Thing form,
