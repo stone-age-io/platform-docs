@@ -231,9 +231,32 @@ setting. See [Messaging §4](./concepts/messaging.md#4-request-and-reply).
 | Widget | What it shows |
 | :--- | :--- |
 | **Markdown** | Text and images, such as runbook links, a legend or a note about the screen. It can read a subject or a KV key, and `{field.path}` shows a value from the latest payload. The output is sanitised, so a payload cannot inject script. |
-| **Map** | Live markers on a vector basemap. Up to 50 markers you place by hand, each fixed or moved live from a subject (lat/lon by JSONPath), with up to 10 popup items each: KV values, text from a subject, publish buttons, switches, sliders and gauges. A switch, slider or gauge item uses the same form as the widget of that name. Optional **dynamic markers** come from a KV bucket, one per key under a pattern (`vehicles.>`), up to 500. Clustering and fit-to-markers are optional. |
+| **Map** | Live markers on a vector basemap. Up to 50 markers you place by hand, each fixed or moved live from a subject (lat/lon by JSONPath), with up to 10 popup items each: KV values, text from a subject, publish buttons, switches, sliders and gauges. A switch, slider or gauge item uses the same form as the widget of that name. Optional **dynamic markers** come from a KV bucket, one per key under a pattern (`vehicles.>`), up to 500, and can be coloured by state. See below. Clustering and fit-to-markers are optional. |
 | **Floor Plan** | A Location's floor plan, with its Things on it and their live state. You place Things on the plan on the [Location detail view](./console.md#2-map-and-floor-plans); the widget stores no positions. Each *binding* gives one Thing Type a state source (a subject suffix, or a KV key template such as `thing.{thing}.state`), a colour per value, and the rows its panel shows. The limits are 200 Things on a plan, 10 bindings and 10 rows per binding. |
 | **Console** | A raw live log of every message on the widget's subscription. Add it first when nothing seems to arrive. |
+
+#### Map: marker state
+
+To colour the dynamic markers by state, turn on **Colour markers by state** in
+the widget's settings. It is off by default.
+
+- **State Path** is the value to read from each KV entry, such as `$.state`.
+  Each mapping gives one value a colour, a label and an optional pulse. A value
+  with no mapping gets the default colour. `*` matches any value.
+- **Without a State Path**, a marker shows only whether it is live or stale.
+- **A marker turns grey** when its entry was not written for the set time, 60
+  seconds by default. The time counts from when the entry was written. A device
+  that writes only when a value changes can look stale while it is healthy, so
+  set the time longer than the device's reporting interval.
+
+The label also shows in the marker's tooltip and in the panel that opens when
+you click the marker. The panel shows when the entry was last written.
+
+A cluster does not show the state of the markers in it. Zoom in to see them, or
+turn clustering off when a fault must always be visible.
+
+A marker that you place by hand can have a colour too, but that colour is fixed: it
+does not follow live data.
 
 ### Tools
 
