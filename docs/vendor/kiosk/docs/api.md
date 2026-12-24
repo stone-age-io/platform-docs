@@ -230,8 +230,6 @@ These routes are on the kiosk node.
 | `POST /api/kiosk/ledger/republish` | admin | Publishes the `transaction.complete` and `item.{action}` events again for the completed transactions in an optional `{from, to}` ISO8601 window. The aggregator is idempotent, so you can run it again safely. |
 | `POST /api/kiosk/items/{id}/adjust` | admin | Changes `quantity_on_hand` and writes a `stock_adjustments` audit row, in one transaction (see below). |
 | `POST /api/kiosk/checkouts/by-line/{transaction_line_id}/close` | admin | Force-closes one `open_checkouts` row (see below). |
-| `GET /api/kiosk/reconciliation` | admin | Node-local reconciliation of custody against location (see below). **Observability only.** |
-| `GET /api/kiosk/locations` | admin | Node-local advisory location report (see below). **Observability only.** |
 | `GET /api/kiosk/metrics` | admin | An operational and activity snapshot: uptime, NATS status, transaction counts for today and 7 days, and more. The controller forwards the same `metrics.Compute` payload for each node. |
 | `GET /api/kiosk/notifications` | admin | Lists the notification templates. Also on the timeclock terminal. |
 | `PATCH /api/kiosk/notifications/{event_type}` | admin | Updates a template. Also on the timeclock terminal. |
@@ -254,21 +252,6 @@ database transaction it writes one `transactions` row and one
 - A serialized item: the node sets `item_instances.status="retired"` and writes
   an `instance_audit` `retire` row. The derived `quantity_on_hand` follows the
   count of units that are not retired. There is no `stock_adjustments` row.
-
-**`reconciliation`** (location/sightings L4) joins the node's `open_checkouts`
-with its `item_instances.last_observed_*`. It returns
-`{discrepancies: [{kind, kiosk_code, instance_code, item_name, holder?, zone?,
-observed_at?}], generated_at, stale_after_hrs}`. `kind` is `not_taken`,
-`stale` or `unaccounted`. It never enforces anything.
-
-**`locations`** is the inverse of reconciliation. It lists every serialized unit
-with a `last_observed_at`, newest first.
-
-- Row shape: `{kiosk_code, instance_code, item_code, item_name, zone, gateway,
-  lat, lon, observed_at, status, holder?}`. `holder` is set when the unit is
-  out now.
-- It drives the Locations admin page, as a list and an optional map.
-- It is empty until a gateway or a zoned custody reader reports.
 
 ---
 
@@ -367,12 +350,9 @@ on offline.
   `commit.AdminClose`, so the result is the same as a local close.
 - **`instances` (GET)** returns `{instances: [{instance_id, instance_code,
   item_id, item_code, item_name, serial, rfid_epc, status, notes, enclosure_id,
-  created, updated, last_observed_at, last_observed_zone,
-  last_observed_gateway, last_observed_lat, last_observed_lon, out}]}`. The node
-  reports `out` from its `open_checkouts`. The controller computes it from its
-  projected ledger only for a node that does not send it. The
-  `last_observed_*` fields fill the panel's "Last seen" column. In managed mode
-  the node's mirror watcher keeps them current.
+  created, updated, out}]}`. The node reports `out` from its `open_checkouts`.
+  The controller computes it from its projected ledger only for a node that
+  does not send it.
 - **`instances/{instance_code}/status`** is the single lifecycle-transition
   route. `status` is `in_service`, `maintenance` or `retired`, and `reason` is
   required. It writes an audit row and publishes `instance.lifecycle`. The node
@@ -381,7 +361,7 @@ on offline.
 - **`timeclock/punch`** records a controller-admin punch **at** the node. The
   nodes are the only punch writers.
 
-**Fleet timeclock, reports and location:**
+**Fleet timeclock and reports:**
 
 | Route | Auth | Purpose |
 | :--- | :--- | :--- |
@@ -391,24 +371,12 @@ on offline.
 | `GET /api/controller/reports/low-stock` | admin | The fleet low-stock report (see below). Optional `?kiosk_code=` limits it to one node. |
 | `GET /api/controller/reports/low-stock.csv` | admin | The CSV form of the fleet low-stock report. It uses the same fan-out. The CSV holds data only: it leaves out the errors for offline nodes. Use the JSON route for status. |
 | `GET /api/controller/reports/adjustment-audit.csv` | admin | The `inventory_audit` collection as CSV. Filters: `?from` and `?to` (YYYY-MM-DD), `?kiosk_code`, `?source` (`local` \| `controller`), `?q` (item code or name). |
-| `GET /api/controller/reconciliation` | admin | Fleet-wide reconciliation of custody against location (see below). **Observability only.** |
-| `GET /api/controller/locations` | admin | The fleet-wide advisory location report (see below). **Observability only.** |
 
 **`reports/low-stock`** sends `inventory.snapshot` to every online managed node
 in parallel. It joins each snapshot with `out` counts from the controller's
 projected ledger, and returns the rows whose `available ≤ reorder_threshold`.
 The response is `{rows: [...], errors: [{kiosk_code, error}]}`. An offline node
 shows in `errors`, so a partial result is explicit.
-
-**`reconciliation`** (location/sightings L4) joins each node's replayed ledger
-with the site-wide `instance_location` view. The response shape is the same as
-`/api/kiosk/reconciliation`. The `not_taken` flag needs
-`location.custody_zones` in the controller config, because the controller has
-no reader zones to use as a default. `stale` and `unaccounted` work without it.
-
-**`locations`** has the same row shape as `/api/kiosk/locations`. The location
-comes from the `instance_location` view, the holder from a replay of each
-node's projected ledger, and the item identity from `instance_epc_index`.
 
 **Notification templates:**
 

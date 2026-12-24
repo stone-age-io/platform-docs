@@ -13,13 +13,12 @@ features.
 
 ## 1. What This Is
 
-The kiosk is an **asset custody and location platform** for physical
-inventory that moves between people and places. It is an application on the
+The kiosk is an **asset custody platform** for physical inventory that moves
+between people and places. It is an application on the
 Stone-Age.io platform. A worker identifies with a badge scan at a
 touchscreen. Then the worker scans the tools or consumables to take or return,
 confirms, and walks away. Behind that 30-second interaction is an append-only
-ledger that always knows **who has what**. When location hardware is present,
-a separate advisory signal shows **where each thing was last seen**.
+ledger that always knows **who has what**.
 
 We built it for construction and tool-rental operations. A rental yard or a
 general contractor stocks tool cribs and consumable storerooms at job sites.
@@ -34,9 +33,6 @@ wherever people share a defined set of physical things across locations:
 - a film-gear cage
 - a research instrument room
 
-The rule is the same each time: **track custody first, add location on top,
-and reconcile the two.**
-
 The system is a small number of self-contained Go binaries. The kiosk node is
 one executable of about 40 MB that embeds its web server, database and
 touchscreen UI. Copy it to a mini-PC with `scp` and run it. It needs no
@@ -45,34 +41,15 @@ operation.
 
 ---
 
-## 2. Custody, Location and the Gap Between Them
+## 2. Custody
 
-The kiosk knows two independent facts about each tracked asset:
+The kiosk answers one question about each tracked asset: **who is responsible
+for it.** The answer comes from an append-only ledger of checkout and return
+events, like a bank ledger. Nobody edits or deletes an entry. The system only
+appends. "What is out now" can always be derived from that history.
 
-1. **Custody: who is responsible for it.** This fact is authoritative. It
-   comes from an append-only ledger of checkout and return events, like a bank
-   ledger. Nobody edits or deletes an entry. The system only appends. "What is
-   out now" can always be derived from that history. Custody is the system of
-   record.
-2. **Location: where it was last seen.** This fact is advisory. RFID or BLE
-   readers ("gateways") around a site observe tagged units and report a coarse
-   zone, or GPS coordinates for a roaming reader. Location is lossy and best
-   effort. A missed read only makes "last seen" stale. It **never** blocks a
-   checkout or changes the ledger.
-
-The value of the product is the **reconciliation of the two**:
-
-- *"Checked out to Bob, but last seen still in Cabinet A."* Maybe nobody took
-  it.
-- *"In someone's custody, but not seen anywhere in three days."* Maybe it is
-  lost.
-- *"No custody record, but seen leaving the yard."* This is unaccounted
-  movement, and a theft signal.
-
-Custody tells you the paperwork. Location tells you the ground truth. **The
-gap between them is the alert**, and the kiosk exists to show that gap.
-Custody is mandatory and always on. Location is an optional layer that you
-add when you install gateways.
+The kiosk does not track where a thing is. A checkout says who took it, not
+where it went.
 
 ---
 
@@ -88,7 +65,6 @@ cabinets, with no change to the model.
 | **Terminal** | A screen where a worker stands. One kiosk node can drive several, for example an inside and an outside screen, or two doors of a building. Each transaction records its terminal as descriptive attribution. A terminal is never a security boundary. |
 | **Reader** | A physical RFID (LLRP) reader wired to a kiosk node. It reads tags at the point of checkout, for bulk scans or smart-cabinet reconciliation. |
 | **Enclosure** | An access-controlled smart cabinet or locker. It is an inventory partition inside a kiosk node. A serialized unit can live in an enclosure, and a cabinet read compares what is still inside with what left. |
-| **Gateway / Zone** | A location sensor around the site, operated outside the platform. It observes tags and reports sightings. A static gateway maps to a coarse **zone**, and a roaming one reports GPS. The kiosk only consumes these sightings. It never operates a location reader itself. |
 | **Site** | A label that groups several kiosk nodes. It owns nothing. |
 
 The inventory has its own nouns:
@@ -259,12 +235,6 @@ Each capability has its own page. This section gives one paragraph for each.
   a **smart cabinet**. An access-control event opens a session, and a trigger
   reads the cabinet. The kiosk node compares what is still inside with what
   left, and proposes the cart for the worker to confirm. See [RFID](rfid.md).
-- **Advisory asset location.** RFID and BLE gateways around the site, run
-  *outside* the platform, publish sightings on NATS. Each tracked unit gets a
-  coarse "last seen" zone or a GPS position. A custody read counts as a
-  sighting too. Location feeds the reconciliation in
-  [§2](#2-custody-location-and-the-gap-between-them), a Locations view and a
-  reconciliation digest. See [Location & Sightings](https://github.com/stone-age-io/kiosk/blob/main/docs/location-sightings-plan.md).
 - **Reports and notifications.** The reports are: what is out, low stock,
   group activity, instance lifecycle, notification deliverability, adjustment
   audits (controller only), and, with the timeclock on, who is on the clock and
@@ -291,10 +261,6 @@ A few decisions explain most of the design.
   No central database must be up for a kiosk node to operate. This makes the
   system resilient at the edge and ready for federation, without a fragile
   central tier.
-- **Location is advisory and never gates custody.** A wrong or missing
-  sighting gives, at worst, a stale "last seen" cell. The checkout path never
-  reads location. So the authoritative ledger stays clean, and nothing can
-  block the workflow.
 - **Each trust model matches its deployment.** A kiosk node on a trusted
   local network treats the box as the boundary and reads the worker's
   identity from a badge. The timeclock terminal faces the internet, so it does
@@ -312,7 +278,6 @@ A few decisions explain most of the design.
 - Integration over the wire: [Wire Protocol](protocol.md) and
   [API Reference](api.md).
 - More than one site: [Central Controller](controller.md).
-- The optional hardware and location layers: [RFID](rfid.md) and
-  [Location & Sightings](https://github.com/stone-age-io/kiosk/blob/main/docs/location-sightings-plan.md).
+- The optional RFID hardware: [RFID](rfid.md).
 - What is shipped and what is planned: [Shipped & Roadmap](roadmap.md).
 - The feature list: the repository's [README](../README.md).

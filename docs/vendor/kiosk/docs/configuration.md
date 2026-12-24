@@ -79,9 +79,9 @@ KIOSK_TIMECLOCK_VIRTUAL=true       # kiosk-timeclock only
 
 ::: note Some keys are YAML-only
 The per-reader RFID fields (`mode`, `host`, `port`, `tag_file`, `enclosure_id`,
-`zone`, `antennas`) live in the `rfid.readers` map. No flat env var reaches into
+`antennas`) live in the `rfid.readers` map. No flat env var reaches into
 a map entry. Only `rfid.enabled` and `rfid.read_window` have overrides;
-`rfid.allow_mock` has none. The `location.*` keys have no overrides either.
+`rfid.allow_mock` has none.
 :::
 
 Other env vars:
@@ -260,7 +260,7 @@ What to know:
 
 | Key | Type | Default | Meaning |
 | :--- | :--- | :--- | :--- |
-| `controller.enabled` | bool | `false` | Puts the kiosk node under central management. It watches the catalog KV bucket and projects each update into its local tables, and watches the `KIOSK_STATE` replicas (`punch`, `open`, `seen`). |
+| `controller.enabled` | bool | `false` | Puts the kiosk node under central management. It watches the catalog KV bucket and projects each update into its local tables, and watches the `KIOSK_STATE` replicas (`punch`, `open`). |
 | `controller.catalog_bucket` | string | `"KIOSK_CATALOG"` | The catalog KV bucket, holding the items, users and groups families ([Wire Protocol](protocol.md#kv-buckets)). Empty uses the default. The controller and every managed node must agree. |
 
 When `controller.enabled` is `true`, the admin SPA on the kiosk node hides Add,
@@ -294,7 +294,6 @@ Each entry in `rfid.readers`:
 | `port` | int | required | LLRP port. The standard port is `5084`. Required unless the reader has a `tag_file`, and rejected with one. |
 | `tag_file` | string | `""` | Makes this a mock reader: each read returns the EPCs listed in the file, one per line, with `#` comments. Needs `rfid.allow_mock`. `mode` still decides the workflow. A relative path resolves against the working directory, not the config file. The Northwind demo uses it ([demo/rules](https://github.com/stone-age-io/kiosk/blob/main/demo/rules/README.md)). |
 | `enclosure_id` | string | `""` | The access-controlled cabinet id. Required when `mode` is `enclosure_diff`. |
-| `zone` | string | `""` | Optional location label. A read here also stamps each observed unit's advisory "last seen" at this zone. Empty means no location stamping. |
 | `antennas` | list | `[]` | Active reader ports and their TX power, each `{id: 1, tx_power_dbm: 25.0}`. Each `id` is 1 or more, and unique. `tx_power_dbm` must be greater than 0. Empty uses the reader's own baseline. |
 
 ```yaml
@@ -306,7 +305,6 @@ rfid:
       mode: "counter_scan"
       host: "10.0.0.50"
       port: 5084
-      zone: "Main Crib"
       antennas: []
     cabinet-a:
       mode: "enclosure_diff"
@@ -339,34 +337,12 @@ The identity payload served to the SPA carries `rfid_enabled`, `rfid_mode` and
 `rfid_enclosure_ids`, so the frontend shows only the controls that apply.
 `rfid_mode` is set only when exactly one reader is configured, and is empty on
 a multi-reader node. `rfid_enclosure_ids` lists the cabinets of the
-`enclosure_diff` readers, offered when assigning a unit's `enclosure_id`. A reader's `zone` gives
-location data from custody activity, with no separate location reader. Location
-gateways are external publishers (§8). The full design is in [RFID](rfid.md).
+`enclosure_diff` readers, offered when assigning a unit's `enclosure_id`. The full design is in
+[RFID](rfid.md).
 
 ---
 
-## 8. Location
-
-The `location.*` block tunes the L4 report that compares custody with location.
-The report is **observability only**. It never enforces anything.
-
-| Key | Type | Default | Meaning |
-| :--- | :--- | :--- | :--- |
-| `location.stale_after` | duration | `0` (off) | Flags a checked-out unit that no gateway has seen for this long ("possibly lost"). `0` or omitted turns the flag off. The example configs set `72h`. |
-| `location.custody_zones` | string list | `[]` | Zone labels that count as "still in storage", such as a cabinet or counter. A checked-out unit last seen in one is flagged "not taken". |
-
-On a kiosk node, an empty `custody_zones` list defaults to the zones of the
-node's RFID readers, so you usually do not set it. The controller has no reader
-zones. Set the list there to enable the "not taken" flag. The stale and
-unaccounted flags work without it.
-
-Sightings arrive from **external gateways** that publish to NATS. They are
-configured and operated outside the platform, not in this file. See
-[Location & Sightings](https://github.com/stone-age-io/kiosk/blob/main/docs/location-sightings-plan.md).
-
----
-
-## 9. Timeclock
+## 8. Timeclock
 
 The `timeclock.*` block adds an append-only clock-in and clock-out ledger,
 `time_punches`. It follows the same rules as the tool ledger:
@@ -455,7 +431,7 @@ firewall for the superuser UI.
 
 ---
 
-## 10. Branding
+## 9. Branding
 
 | Key | Type | Default | Meaning |
 | :--- | :--- | :--- | :--- |
@@ -542,7 +518,7 @@ the binary.
 
 ---
 
-## 11. What Gets Rejected
+## 10. What Gets Rejected
 
 The binary refuses to start in these cases:
 
@@ -578,7 +554,7 @@ reader that does not connect.
 
 ---
 
-## 12. Where to Go Next
+## 11. Where to Go Next
 
 - Subjects, commands and payloads: [Wire Protocol](protocol.md)
 - Deploy a kiosk node, make backups and recover: [Operations](operations.md)

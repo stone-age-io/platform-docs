@@ -105,7 +105,7 @@ Each item below started as a deferred roadmap item and is now in the binary.
   `notification_send_log`: totals, success rate per event type, and recent
   failures.
 
-### RFID and location
+### RFID
 
 - **RFID (Impinj R700, LLRP).** Two modes share one LLRP client in
   `internal/rfid`. `counter_scan` runs an operator-driven inventory cycle of
@@ -120,12 +120,6 @@ Each item below started as a deferred roadmap item and is now in the binary.
   additive, and a single-reader node does not see it. Its north star is the
   on-site **smart cache** container. See the
   [asset-tracker plan](https://github.com/stone-age-io/kiosk/blob/main/docs/asset-tracker-plan.md).
-- **Location and sightings (L1 to L4).** Merged to `main`. External RFID and
-  BLE gateways publish raw sightings on the lossy `sighting` channel, outside
-  the durable stream. Custody reads also count as sightings. The payoff is the
-  custody-vs-location reconciliation (`not_taken`, `stale`, `unaccounted`), as
-  an endpoint, an admin view and the `digest.reconciliation` email. See the
-  [location & sightings plan](https://github.com/stone-age-io/kiosk/blob/main/docs/location-sightings-plan.md).
 
 ### Timeclock
 
@@ -190,7 +184,3 @@ until a concrete user asks for it.
 - **Cross-building returns.** Return a serialized unit at a building other
   than the one where it was checked out. Deferred because the instance row
   would have to move between databases, which is a separate, harder problem.
-- **Controller-side fleet BLE.** Deferred because standalone BLE already
-  works. See the [location & sightings plan](https://github.com/stone-age-io/kiosk/blob/main/docs/location-sightings-plan.md).
-- **The GPS-polygon theft flag.** Deferred because it needs site-polygon
-  config. See the [location & sightings plan](https://github.com/stone-age-io/kiosk/blob/main/docs/location-sightings-plan.md).

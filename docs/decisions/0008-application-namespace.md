@@ -102,7 +102,8 @@ site-scoped permissions, as ADR 0003 decided.
 
 - **An application may add a channel of its own** for raw input, such as
   access control's `tap` or the kiosk's `sighting`, if no stream filter
-  captures it.
+  captures it. *(Amended 2026-12-24: kiosk v0.5.0 removed `sighting`, with the
+  location feature it served. The rule stands.)*
 - **ADR 0002's disjointness rule follows from the channel.** A stream captures
   `{app}.{*…}.evt.>`, with one `*` per scope token, and an intake stream
   captures `cmd`. Two channels never overlap, so no application chooses a

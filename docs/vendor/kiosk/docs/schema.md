@@ -52,8 +52,6 @@ controller packages, so the shared collections exist in its database too.
 | [`kiosk_items`](#kiosk_items) | Controller | Which kiosk node stocks which SKU. |
 | [`inventory_audit`](#inventory_audit) | Controller | Fleet-wide projection of stock adjustments. |
 | [`instance_lifecycle_audit`](#instance_lifecycle_audit) | Controller | Fleet-wide projection of instance lifecycle events. |
-| [`instance_location`](#instance_location) | Controller | The latest advisory sighting per serialized unit. |
-| [`instance_epc_index`](#instance_epc_index) | Controller | EPC to owning unit map. |
 
 ### Reading the tables
 
@@ -173,12 +171,6 @@ One physical unit of a serialized SKU.
 | `status` | select, required | `in_service`, `maintenance` or `retired`. See below. |
 | `notes` | text | |
 | `enclosure_id` | text, indexed | The access-controlled cabinet this unit lives in. It is the `enclosure_diff` partition key. |
-| `ble_id` | text, indexed | A BLE beacon id, parallel to `rfid_epc`. |
-| `last_observed_at` | date, indexed | Advisory last-observed time. |
-| `last_observed_zone` | text | Advisory last-observed zone. |
-| `last_observed_gateway` | text | Advisory last-observed gateway. |
-| `last_observed_lat` | number | Advisory last-observed latitude. |
-| `last_observed_lon` | number | Advisory last-observed longitude. |
 
 **`status`** is the lifecycle:
 
@@ -190,10 +182,6 @@ One physical unit of a serialized SKU.
   alive.
 
 "Checked out" is **not** a status. It stays derived from `open_checkouts`.
-
-**The `last_observed_*` fields are advisory, lossy and last-write-wins.** RFID
-and BLE gateway sightings and custody reads write them. They stay on the
-kiosk node and are never synced with the catalog. They **never** gate custody.
 
 ### `instance_audit`
 
@@ -372,8 +360,8 @@ are dormant, because sends fire from the controller's rows. See
 
 One row per event type. The event types are `receipt.transaction`,
 `alert.lowstock`, `alert.maintenance`, `digest.open_checkouts`,
-`digest.daily_activity`, `digest.maintenance`, `digest.reconciliation`,
-`digest.timeclock` and `digest.timeclock_self`.
+`digest.daily_activity`, `digest.maintenance`, `digest.timeclock` and
+ `digest.timeclock_self`.
 
 | Field | Type | Meaning |
 | :--- | :--- | :--- |
@@ -426,7 +414,7 @@ Admin-edited schedule rows.
 
 | Field | Type | Meaning |
 | :--- | :--- | :--- |
-| `report_key` | select, required | `open_checkouts`, `daily_activity`, `maintenance`, `timeclock`, `timeclock_self` or `reconciliation`. |
+| `report_key` | select, required | `open_checkouts`, `daily_activity`, `maintenance`, `timeclock` or `timeclock_self`. |
 | `cadence` | select, required | `daily`, `weekly` or `monthly`. |
 | `hour` | number (int), required | |
 | `weekday` | number (int) | For `weekly`. |
@@ -564,45 +552,6 @@ Reports tab reads its local `instance_audit` for the same view.
 | `occurred_at` | date | |
 | `source_audit_id` | text, unique when set | The originating kiosk node's `instance_audit.id`. JetStream redelivery never duplicates a row. |
 
-### `instance_location`
-
-The fleet-wide advisory location view (location and sightings, L3): the latest
-sighting per serialized unit. It holds the latest value only and is never a
-sighting log.
-
-| Field | Type | Meaning |
-| :--- | :--- | :--- |
-| `kiosk_code` | text, required | Unique with `instance_code`. |
-| `instance_code` | text, required | Unique with `kiosk_code`. |
-| `instance_id` | text, indexed | |
-| `item_code` | text | |
-| `last_observed_at` | date, indexed | Mirrors the kiosk node's `last_observed_*` columns. |
-| `last_observed_zone` | text | |
-| `last_observed_gateway` | text | |
-| `last_observed_lat` | number | |
-| `last_observed_lon` | number | |
-
-The `SightingIngest` upserts it **monotonically** on `observed_at`. It is a
-plain core-NATS subscriber on the lossy `sighting` channel, **not** the durable
-consumer. The L4 reconciliation report joins this table against the replayed
-ledger.
-
-### `instance_epc_index`
-
-The EPC to owning unit map. The aggregator fills it from the `rfid_epc` it
-threads onto the `instance.lifecycle` projection. It lets the `SightingIngest`
-resolve a raw gateway sighting, which carries only a tag id, to its owning
-kiosk node. It is bounded: one row per tagged unit.
-
-| Field | Type | Meaning |
-| :--- | :--- | :--- |
-| `rfid_epc` | text, required, unique when set | The tag. |
-| `instance_id` | text | |
-| `instance_code` | text | |
-| `kiosk_code` | text, required | The owning kiosk node. |
-| `item_code` | text | Lets the fleet location report name what the unit is. |
-| `item_name` | text | |
-
 ### Controller migrations
 
 | Migration | What it adds or changes |
@@ -619,13 +568,10 @@ kiosk node. It is bounded: one row per tagged unit.
 | `2001000000_drop_kiosks_last_seen.go` | Drops the old `kiosks.last_seen` |
 | `2001100000_time_punches_source.go` | `source_punch_id` and `source_actor` on `time_punches` |
 | `2001200000_transactions_door_id.go`, `2001300000_rename_door_to_terminal.go` | `2001200000` adds `door_id` to the controller's `transactions`. `2001300000` converges it: it renames `door_id` to `terminal_id` only if `terminal_id` is absent, drops any leftover `door_id` and its index, and ensures `enclosure_id` and both indexes. |
-| `2001400000_instance_location.go` | `instance_location` |
-| `2001500000_instance_epc_index.go` | `instance_epc_index` |
-| `2001600000_epc_index_item.go` | `item_code` and `item_name` on `instance_epc_index` |
+| `2001400000_instance_location.go`, `2001500000_instance_epc_index.go`, `2001600000_epc_index_item.go`, `2001700000_drop_location.go` | Create, then drop, `instance_location` and `instance_epc_index`, the fleet half of the removed location feature. |
 
-The kiosk-side location and sightings fields (`item_instances.last_observed_*`
-and `ble_id`) come from the shared migrations
-`1803000000_instance_last_observed.go` and `1804000000_instance_ble_id.go`.
+The shared migration `1806000000_drop_location.go` drops the kiosk-side half:
+`item_instances.last_observed_*` and `ble_id`, and the reconciliation digest.
 
 ---
 

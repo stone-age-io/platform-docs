@@ -30,9 +30,8 @@ kiosk.{code}.evt.transaction.complete
   writes `kiosk`. Read it as the configured prefix.
 - **`{scope}`** is one token: the kiosk code, which is the node's Thing code.
   Every transaction carries it.
-- **`{channel}`** is `evt`, `cmd`, `heartbeat` or `sighting`. The channel sets
-  the transport. `sighting` is the kiosk's own channel for raw input, which ADR
-  0008 allows because no stream captures it.
+- **`{channel}`** is `evt`, `cmd` or `heartbeat`. The channel sets the
+  transport.
 - **`{rest}`** names the message and ends with the verb.
 
 | Subject | Direction | Transport | Stored | Payload |
@@ -66,16 +65,15 @@ kiosk.{code}.evt.transaction.complete
 | `kiosk.{code}.cmd.cart.start` | external system → node | Request and reply | No | [§3](#cartstart) |
 | `kiosk.{code}.cmd.read.trigger` | external system → node | Request and reply | No | [§3](#readtrigger) |
 | `kiosk.{code}.heartbeat` | node, timeclock terminal → controller | Core publish | Never | [§4](#4-heartbeats) |
-| `kiosk.{code}.sighting.raw` | gateway or managed node → node, controller | Core publish | No | [§5](#5-sightings) |
 
 All payloads are JSON objects. Every event carries `ts`, an RFC 3339 time in
 UTC, and every event publish carries a `Nats-Msg-Id` header
-([§8](#8-duplicate-handling)).
+([§7](#7-duplicate-handling)).
 
 ::: note The stream captures events only
-`KIOSK_EVENTS` binds to `kiosk.*.evt.>` and nothing else. Commands, heartbeats
-and sightings are outside its filter because of their channel, not because of
-an exclusion list.
+`KIOSK_EVENTS` binds to `kiosk.*.evt.>` and nothing else. Commands and
+heartbeats are outside its filter because of their channel, not because of an
+exclusion list.
 :::
 
 ---
@@ -93,7 +91,7 @@ Every event follows ADR 0008 rule 3:
   `ts`. Domain fields such as `completed_at` stay beside it. If a payload has
   no `ts`, the publisher adds the publish time.
 - **`Nats-Msg-Id`** is set on every publish. The id rules are in
-  [§8](#8-duplicate-handling).
+  [§7](#7-duplicate-handling).
 
 ### `evt.transaction.complete`
 
@@ -282,14 +280,10 @@ leave the status unchanged do **not** publish.
 - `prev_status` is empty on `create`.
 - `source_audit_id` is the controller's idempotency anchor when it projects the
   event into `instance_lifecycle_audit`.
-- `rfid_epc` keeps the controller's `instance_epc_index` current. That index is
-  the map from EPC to owning unit that the sighting ingest resolves against
-  (location/sightings L3). Every status transition carries the unit's current
-  tag, including the `to_maintenance` a cart commit's return sends and the
-  `retire` a lost or damaged admin close sends. It is empty only for an
-  untagged unit, and the controller skips an empty `rfid_epc`. A cosmetic EPC
-  change alone publishes no event, so the index picks up a new tag at the
-  unit's next lifecycle event.
+- `rfid_epc` is the unit's tag at the transition. Every status transition
+  carries it, including the `to_maintenance` a cart commit's return sends and
+  the `retire` a lost or damaged admin close sends. It is empty only for an
+  untagged unit. A cosmetic EPC change alone publishes no event.
 
 ### `evt.timeclock.punch`
 
@@ -323,7 +317,7 @@ The controller projects the punch into its own `time_punches`, with
 `source_punch_id` as the dedupe key. It then writes the worker's clocked-in
 state to the `punch` family of `KIOSK_STATE`. With it a worker can clock in at
 one kiosk and clock out at another. The clock-out gate uses a sibling bucket,
-the `open` family. Both are in [§6](#6-streams-and-kv-buckets).
+the `open` family. Both are in [§5](#5-streams-and-kv-buckets).
 
 ### `evt.scan.rfid.observed`
 
@@ -615,7 +609,7 @@ hydrates them through the same `ledger.Hydrate` path as the local report. So
 the DTO shape and the id scheme match the node's own `/reports/open-checkouts`
 exactly. The admin-close flow keys on the `transaction_line` id it returns.
 
-The controller's reconciliation gather uses it to prefer a live snapshot from
+The controller's Currently out report uses it to prefer a live snapshot from
 an online node. For an offline node, the controller replays its projected
 ledger instead.
 
@@ -764,20 +758,13 @@ Read-only. Lists instances, with an optional filter on `item_code`.
       "enclosure_id": "",
       "created": "RFC3339",
       "updated": "RFC3339",
-      "last_observed_at": "RFC3339 or empty",
-      "last_observed_zone": "",
-      "last_observed_gateway": "",
-      "last_observed_lat": 0,
-      "last_observed_lon": 0,
       "out": false
     }
   ]
 }
 ```
 
-The `last_observed_*` fields are the advisory location columns. They stay empty
-until something observes the unit. In managed mode the L3 mirror watcher keeps
-them current. The command handler derives `out` from `open_checkouts`, so the
+The command handler derives `out` from `open_checkouts`, so the
 controller does not replay its ledger to find what is out.
 
 **Idempotency.** Read-only.
@@ -1085,48 +1072,7 @@ The first beat from an unknown node or timeclock terminal also registers a
 
 ---
 
-## 5. Sightings
-
-```text
-kiosk.{code}.sighting.raw
-```
-
-A sighting is a core publish, not stored. The `sighting` channel carries lossy
-data for advisory asset location (see
-[location-sightings](https://github.com/stone-age-io/kiosk/blob/main/docs/location-sightings-plan.md)).
-
-- **Publishers.** A gateway is usually an external publisher, off the platform:
-  RFID over MQTT straight into the MQTT interface of NATS, or an HTTP to NATS
-  bridge. In managed mode a node also publishes its custody reads on its own
-  subject.
-- **The payload is always raw.** It carries `tag_id`, never a resolved instance
-  code. The subscriber resolves it.
-- **Subscribers.** A standalone node subscribes to its own subject and resolves
-  the tag through the scan resolver. The controller subscribes fleet-wide
-  (`kiosk.*.sighting.raw`) and resolves the tag through an EPC index.
-- **Lossy.** The next read replaces a dropped sighting. A sighting is never
-  authoritative and never gates custody.
-
-**Payload.**
-```json
-{
-  "tag_id": "e2801168200082c0a3b400a1",
-  "gateway_id": "yard-gw-1",
-  "zone": "Yard",
-  "lat": 47.6062,
-  "lon": -122.3321,
-  "observed_at": "RFC3339",
-  "rssi": -52
-}
-```
-
-`gateway_id`, `zone`, `lat`, `lon` and `rssi` are optional. A roaming gateway
-sends GPS and no zone. A static gateway sends a zone and no GPS. If
-`observed_at` is missing, the subscriber uses the time of ingest.
-
----
-
-## 6. Streams and KV Buckets
+## 5. Streams and KV Buckets
 
 ### Stream
 
@@ -1188,13 +1134,11 @@ the roles to match.
 | `KIOSK_CATALOG` | `groups.{group_code}` | `{code, name, contact_email?, contact_phone?, notes?, active}` | Managed nodes and timeclock terminals |
 | `KIOSK_STATE` | `punch.{user_code}` | `{user_code, clocked_in, punched_at, source_punch_id}` | Managed nodes and timeclock terminals |
 | `KIOSK_STATE` | `open.{user_code}` | `{user_code, rows: [{item_code, item_name, serial?, kiosk_code}]}` | Managed nodes and timeclock terminals |
-| `KIOSK_STATE` | `seen.{code}.{instance_id}` | `{zone?, gateway?, lat?, lon?, observed_at}` | Managed nodes, each on its own slice (`seen.{code}.>`) |
 
 **Why two buckets, not six.** Each bucket needs its own block of NATS
 permissions. With one bucket per family, the controller's role made a user JWT
 larger than nats-server's default `max_control_line` (4 KB), and the server
-refused its connect. A reader's grants cannot be narrowed to a family without
-more grants, so a timeclock terminal can also read the advisory `seen` family.
+refused its connect.
 
 - **`punch`.** The controller writes it after it projects each
   `evt.timeclock.punch`, and moves it only forward on `punched_at`. A managed
@@ -1215,7 +1159,7 @@ more grants, so a timeclock terminal can also read the advisory `seen` family.
 
 ---
 
-## 7. Service Discovery
+## 6. Service Discovery
 
 Each binary registers as a NATS micro service, so `nats micro ls` (or any
 `$SRV` client) lists every running process with its version.
@@ -1238,7 +1182,7 @@ Each binary registers as a NATS micro service, so `nats micro ls` (or any
 
 ---
 
-## 8. Duplicate Handling
+## 7. Duplicate Handling
 
 **Events.** The node sets `Nats-Msg-Id` on every event publish. For an event
 with a record id the value is stable, `{kind}:{id}`, where `{kind}` is the
@@ -1275,12 +1219,12 @@ the row it writes. A retry returns the earlier result. An absolute or
 read-only command needs no key. Each command in [§3](#3-commands) states its
 rule.
 
-**Heartbeats and sightings** carry no id. Nothing stores them, so a duplicate
-changes nothing.
+**Heartbeats** carry no id. Nothing stores them, so a duplicate changes
+nothing.
 
 ---
 
-## 9. Inspecting Traffic
+## 8. Inspecting Traffic
 
 Watch every event:
 ```bash
@@ -1304,7 +1248,7 @@ nats sub "kiosk.*.heartbeat"
 
 ---
 
-## 10. Where to Go Next
+## 9. Where to Go Next
 
 - The HTTP routes, and which binary serves each one: [API Reference](api.md)
 - The controller, its catalog and its NATS provisioning: [Controller](controller.md)

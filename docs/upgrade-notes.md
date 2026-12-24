@@ -165,6 +165,13 @@ disclosed, and replace them:
     organization, Thing and Location codes, and warns at startup about any
     already stored. Upgrade it before a managed organization uses the
     helpdesk.
+- **Kiosk v0.5.0 removes asset location (sightings).** The kiosk tracks custody
+  only. Its first start deletes the last-seen and BLE columns, the controller's
+  two location collections, and the reconciliation digest with its schedules,
+  so back up first if you want that data. Upgrade the controller and every
+  kiosk node together, then re-apply its `contract/` to drop the
+  `sighting.raw` grants. A gateway that still publishes to
+  `kiosk.{code}.sighting.raw` reaches nobody. RFID checkout is unchanged.
 
 ---
 

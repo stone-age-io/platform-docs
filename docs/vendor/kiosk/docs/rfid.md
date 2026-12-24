@@ -208,11 +208,6 @@ rfid:
       # antennas:
       #   - id: 1
       #     tx_power_dbm: 25.0
-      # zone (optional): a coarse location label. When set, a read here also
-      # stamps each observed unit's advisory "last seen" at this zone, which
-      # gives location data from custody activity. See
-      # docs/location-sightings-plan.md.
-      # zone: "Main Crib"
     cabinet-a:
       mode: "enclosure_diff"
       host: "10.0.0.51"
@@ -230,7 +225,6 @@ rfid:
 | `rfid.readers.{reader_id}.port` | int | | LLRP port, usually `5084`. Required, unless the reader has a `tag_file`. |
 | `rfid.readers.{reader_id}.tag_file` | string | `""` | Makes this a mock reader: each read returns the EPCs listed in the file, one per line, with `#` comments ignored. Needs `rfid.allow_mock`. `mode` still selects the workflow. |
 | `rfid.readers.{reader_id}.enclosure_id` | string | | The cabinet this reader covers. Required when `mode` is `enclosure_diff`. |
-| `rfid.readers.{reader_id}.zone` | string | `""` | Optional location label. Empty means no location stamping. |
 | `rfid.readers.{reader_id}.antennas` | list | `[]` | Optional `id` and `tx_power_dbm` per active port. |
 
 ### Validation at startup
@@ -501,7 +495,6 @@ internal/handlers/
   rfid_scan.go                  counter_scan endpoint + PerformRFIDScan core
   rfid_read_trigger.go          enclosure_diff PerformReadTrigger core + ReadTrigger HTTP wrapper
   rfid_readers.go               ReaderByID, ReaderForEnclosure, enclosureCount
-  rfid_sighting.go              zone stamping of observed units
   cart_events.go                SSE endpoint (GET /api/kiosk/cart/events)
   cart.go                       CartGet (GET /api/kiosk/cart) for the SSE refetch
 
@@ -632,5 +625,4 @@ The frontend has no test suite (see `CLAUDE.md`). SPA correctness depends on
 - Collections, including `item_instances.rfid_epc` and `enclosure_id`: [Schema](schema.md)
 - Every subject and payload on the wire: [Wire Protocol](protocol.md)
 - The rest of `kiosk.yaml`: [Configuration](configuration.md)
-- Zone stamping and fleet location: [Location Sightings Plan](https://github.com/stone-age-io/kiosk/blob/main/docs/location-sightings-plan.md)
 - The system overview: [Overview](overview.md)

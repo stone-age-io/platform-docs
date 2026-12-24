@@ -80,7 +80,7 @@ The subject says **who** and **what kind**. The payload holds the facts.
   | `telemetry` | Measurement | Yes |
 
   An application may add a channel of its own for raw input, such as access
-  control's `tap` and kiosk's `sighting`, as long as no stream captures it.
+  control's `tap`, as long as no stream captures it.
 
   An organization's history service keeps `telemetry` in VictoriaMetrics and
   `evt` in VictoriaLogs, and it reads the channel from token 2

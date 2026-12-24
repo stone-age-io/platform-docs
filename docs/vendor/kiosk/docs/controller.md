@@ -127,10 +127,9 @@ on a customer install. See [Demo plan](https://github.com/stone-age-io/kiosk/blo
 ### Migrations and data directory
 
 The controller uses the same `migrations/` package as the kiosk node, plus
-the controller-only package `migrations/controller/`. That package holds 17
-migrations. They add the `kiosks` registry, `kiosk_items` membership, the two
-audit projections, `instance_location`, `instance_epc_index` and the source
-fields that the projections use as idempotency keys.
+the controller-only package `migrations/controller/`. It adds
+the `kiosks` registry, `kiosk_items` membership, the two audit projections and
+the source fields that the projections use as idempotency keys.
 
 Each migration registers itself through `init()`, and
 `cmd/controller/main.go` blank-imports both packages. The kiosk node binary
@@ -150,7 +149,7 @@ The controller creates these on `serve`, and updates them if they exist.
 | Stream | `KIOSK_EVENTS` (`nats.stream_name`) | Subjects `kiosk.*.evt.>`, limits retention, `MaxAge` 168 h, file storage, 1 replica | Every event the kiosk nodes publish |
 | Durable consumer | `controller-aggregator` | `AckExplicitPolicy`, starts from the start of the stream | The projection (§4) |
 | KV bucket | `KIOSK_CATALOG` (`controller.catalog_bucket`) | History 1 | The catalog: `items.{kiosk_code}.{item_code}`, `users.{user_code}` for the whole organization, `groups.{group_code}` |
-| KV bucket | `KIOSK_STATE` | History 1 | Fleet state: `punch.{user_code}` (clocked in), `open.{user_code}` (fleet-wide open checkouts), `seen.{kiosk_code}.{instance_id}` (last sighting per unit) |
+| KV bucket | `KIOSK_STATE` | History 1 | Fleet state: `punch.{user_code}` (clocked in), `open.{user_code}` (fleet-wide open checkouts) |
 
 Each key's first token is its family ([Wire Protocol](protocol.md#kv-buckets)).
 They were six buckets, one per family, until the controller's NATS role grew
@@ -600,8 +599,6 @@ off.
   nodes come from a replay of the projected ledger. The digest marks the
   source of each kiosk node's rows, so it never drops an offline kiosk node
   without notice.
-- **Reconciliation** needs no fan-out. It reads the controller's own
-  database: the projected ledger and `instance_location`.
 - **Timeclock digests** need no fan-out, because the controller projects the
   whole punch ledger. `digest.timeclock` (one admin email) and
   `digest.timeclock_self` (one private email per active worker) read only the
@@ -610,26 +607,6 @@ off.
 The CRUD endpoints (`/api/controller/notifications`) match the kiosk node's.
 The SPA detects its role at start and points the Templates tab at the right
 base URL. [Notifications](notifications.md) has the full picture.
-
-### Sightings and reconciliation
-
-The controller also runs a **plain** core NATS subscriber, `SightingIngest`,
-apart from the durable consumer. Like the heartbeat registry, it reads a lossy
-family: the `sighting` channel that external gateways publish to. For each
-raw sighting, it does these things:
-
-1. It resolves the sighting through `instance_epc_index`. The `rfid_epc` field
-   on the `instance.lifecycle` projection feeds that index.
-2. It upserts the fleet view `instance_location`.
-3. It writes each unit's last sighting back to its kiosk node through the
-   `seen` family of `KIOSK_STATE`, sliced per kiosk node like `items`.
-
-A movement-not-reads filter drops a sighting that changes nothing before any
-write. The result is the **custody-vs-location reconciliation** report
-(`GET /api/controller/reconciliation` and the Reconciliation view). It joins
-the replayed ledger with `instance_location` and flags `not_taken`, `stale`
-and `unaccounted`. It is advisory only and never gates custody. See
-[Location & Sightings](https://github.com/stone-age-io/kiosk/blob/main/docs/location-sightings-plan.md).
 
 ---
 

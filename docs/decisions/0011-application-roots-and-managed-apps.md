@@ -232,7 +232,8 @@ so a renamed type means recreating the Thing:
   ticket as any tenant.** Roles are the guard inside the operator account.
 - **An application's own channels**, such as access control's `tap` and the
   kiosk's `sighting`, are not in rule 4's list. A scope code equal to one of
-  them would be ambiguous only if that application became managed.
+  them would be ambiguous only if that application became managed. *(Amended
+  2026-12-24: kiosk v0.5.0 removed `sighting`.)*
 
 ## What would make us revisit this
 

@@ -73,13 +73,6 @@ contract between the binaries.
   serves a smart cabinet over NATS. The kiosk node compares what is still
   inside with what left, and proposes the cart for the worker to confirm. See
   [RFID](docs/rfid.md).
-- **Optional asset location (advisory).** RFID and BLE gateways around the
-  site publish sightings onto NATS. They are external publishers, configured
-  and run outside the platform. Each tracked unit gets a coarse "last seen"
-  zone or a GPS position, and a custody read counts as a sighting too.
-  Location is lossy, last-write-wins and never gates a checkout. It feeds
-  reconciliation, such as "checked out to Bob but last seen in Cabinet A". See
-  [Location & Sightings](https://github.com/stone-age-io/kiosk/blob/main/docs/location-sightings-plan.md).
 - **Optional timeclock with tool interlocks.** Workers clock in and out at the
   kiosk against an append-only `time_punches` ledger. `timeclock_only: true`
   makes a device a dedicated punch station. Two interlocks tie the clock to
@@ -154,11 +147,10 @@ decides the type. Otherwise the resolver tries these lookups in order:
 1. Instance code
 2. Item code
 3. Instance RFID EPC
-4. Instance BLE id
-5. User code
+4. User code
 
-EPCs and beacon ids belong to one tag each. So they live on `item_instances`
-(`rfid_epc`, `ble_id`) and never on the SKU.
+An EPC belongs to one tag. So it lives on `item_instances` (`rfid_epc`) and
+never on the SKU.
 
 ---
 
@@ -175,7 +167,6 @@ EPCs and beacon ids belong to one tag each. So they live on `item_instances`
 | Routing | Vue Router |
 | Styling | Tailwind 4 |
 | Headless components | Reka UI (accessibility primitives) |
-| Maps | Leaflet + MapLibre GL |
 | Build | Vite 8 → `internal/ui/dist/` → `//go:embed` into each binary |
 | API client | PocketBase JS SDK 0.27 (admin CRUD), plain `fetch` (kiosk flow) |
 | Messaging | NATS JetStream (optional): durable streams for event aggregation, two KV buckets for catalog distribution (`KIOSK_CATALOG`) and fleet state (`KIOSK_STATE`) |
@@ -213,11 +204,9 @@ kiosk/
 │   ├── metrics/            Point-in-time operational snapshot of one kiosk node
 │   ├── notifications/      Transactional email rendering and dispatch
 │   ├── readiness/          GET /api/ready for each binary
-│   ├── reconcile/          Custody-vs-location discrepancies
 │   ├── rfid/               LLRP reader wrapper
 │   ├── scan/               Scan resolver
 │   ├── scheduler/          Scheduled reports on PocketBase's cron
-│   ├── sightings/          Advisory "last observed" state for serialized units
 │   ├── timeclock/          The punch funnel and derived clocked-in state
 │   └── ui/                 //go:embed seam: dist/ holds the Vite output
 ├── migrations/             Schema as code, applied at startup
@@ -358,7 +347,7 @@ and publishes as a prerelease.
   test suite.
 - **[API Reference](docs/api.md)**: custom endpoints and collection rules.
 - **[Wire Protocol](docs/protocol.md)**: every NATS subject (events, commands,
-  heartbeats, sightings) with its payload and reply shapes.
+  heartbeats) with its payload and reply shapes.
 - **[Schema](docs/schema.md)**: collections, cardinality rules and the CSV
   import format.
 - **[Ledger](docs/ledger.md)**: the append-only design and drift recovery.
@@ -373,6 +362,4 @@ and publishes as a prerelease.
   scheduled digests.
 - **[RFID](docs/rfid.md)**: the `counter_scan` and `enclosure_diff` modes, the
   LLRP reader and the SSE cart-events channel.
-- **[Location & Sightings](https://github.com/stone-age-io/kiosk/blob/main/docs/location-sightings-plan.md)**: advisory asset
-  location from external gateways, the `sighting` family, and reconciliation.
 - **[Shipped & Roadmap](docs/roadmap.md)**: what is live and what is deferred.

@@ -15,7 +15,7 @@ mode, see [Configuration Reference](configuration.md). For the subjects, see
 
 ## 1. Event Types
 
-The **Notifications** tab of the admin SPA manages nine event types:
+The **Notifications** tab of the admin SPA manages eight event types:
 
 | Event type | Kind | What it sends |
 | :--- | :--- | :--- |
@@ -25,7 +25,6 @@ The **Notifications** tab of the admin SPA manages nine event types:
 | `digest.open_checkouts` | scheduled | The open checkouts. |
 | `digest.daily_activity` | scheduled | The daily activity. |
 | `digest.maintenance` | scheduled | "Items in maintenance": serialized units now parked in maintenance. |
-| `digest.reconciliation` | scheduled | The custody-vs-location discrepancies. |
 | `digest.timeclock` | scheduled | "Timeclock digest": the hours of every worker, in one admin email. |
 | `digest.timeclock_self` | scheduled | "Timeclock summary (per worker)": each active worker's own timesheet, emailed to that worker. |
 
@@ -112,7 +111,6 @@ out of the UI.
 | `open_checkouts` | A replay of the local ledger (`ledger.ReplayOpenRows`) | Live first, with a last-known fallback. See below. |
 | `daily_activity` | The local transactions | The projected ledger |
 | `maintenance` | Local `item_instances` with `status=maintenance` | Live first, with a last-known fallback. See below. |
-| `reconciliation` | The node's own `item_instances.last_observed_*` columns | The fleet `instance_location` projection |
 | `timeclock`, `timeclock_self` | The local punch ledger | The projected punch ledger |
 
 The controller does not keep an `open_checkouts` table. The `open_checkouts`
@@ -132,11 +130,6 @@ and `maintenance` digests on the controller ask the kiosk nodes first:
 
 The digest names each node as live, last-known or unavailable, so the operator
 knows when the result is partial.
-
-The `reconciliation` digest (`ReconciliationDigestContext`) emails the
-`not_taken`, `stale` and `unaccounted` rows of the reconciliation report. It
-reads only the database, on both binaries. See
-[Location & Sightings](https://github.com/stone-age-io/kiosk/blob/main/docs/location-sightings-plan.md).
 
 ### Timeclock digests
 

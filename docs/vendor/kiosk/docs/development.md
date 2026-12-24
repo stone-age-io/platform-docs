@@ -164,7 +164,7 @@ Releases are tag-driven through goreleaser. See the repository's
 
   And: the RFID `counter_scan` and `enclosure_diff` cores (`PerformRFIDScan`,
   `PerformReadTrigger`, cabinet partitioning, cross-user skip), reader
-  selection, zone stamping, the SSE cart-events stream, ledger republish
+  selection, the SSE cart-events stream, ledger republish
   (admin closes as `checkout.admin_close`), the integrity replay, low-stock
   crossing and the terminal id stamped on commit.
 - **`internal/timeclock`.** The punch funnel:
@@ -189,7 +189,7 @@ Releases are tag-driven through goreleaser. See the repository's
   - a cascade delete of the parent item is safe
 - **`internal/events`.** `Publish()` calls the installed publisher, and a nil
   publisher does nothing. The stream subject captures every consumer filter
-  and no command, heartbeat or sighting subject. The payload builders keep
+  and no command or heartbeat subject. The payload builders keep
   their key shape.
 - **`internal/commands`.** The kiosk command dispatcher:
   - `inventory.adjust`: the normal path, every validation guard (missing
@@ -217,7 +217,7 @@ Releases are tag-driven through goreleaser. See the repository's
     thresholds, registration at the first beat (once) and tolerance of a
     malformed payload.
   - Also: the audit and punch projections, the open-checkouts replay,
-    notification dispatch, sighting ingest, snapshot enrichment, catalog
+    notification dispatch, snapshot enrichment, catalog
     integrity, scheduled reports and route ordering.
 
 The other packages with tests, one line each:
@@ -234,9 +234,6 @@ The other packages with tests, one line each:
   leaving out the worker's name and email.
 - **`internal/scheduler`.** The daily-activity digest and the per-worker
   timeclock fan-out.
-- **`internal/sightings`.** Resolve and stamp last-observed, monotonic on time,
-  and the KV mirror.
-- **`internal/reconcile`.** The custody-vs-location report.
 - **`internal/csvimport`.** Items, users and groups: dry run, upsert, per-row
   errors, and templates that round-trip.
 - **`internal/exports`.** CSV writers and the low-stock rows.
