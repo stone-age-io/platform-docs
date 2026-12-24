@@ -249,11 +249,12 @@ nats kv create silences gateways '{"reason": "firmware upgrade, ticket #42"}' --
 
 "Turn the lights off after 10 minutes with no motion" is the Watchdog's job
 under another name: a target that stops sending messages. Point a check at the
-motion subject, and turn the `down` state into a command:
+motion sensors, and turn one sensor's `down` state into a command to the light
+it controls. Here, sensor `M01` controls light `L01`:
 
 ```bash
-nats kv put watchdog_checks rooms '{
-  "subject": "room.*.evt.motion",
+nats kv put watchdog_checks motion '{
+  "subject": "sensor.*.evt.motion",
   "target_token": 1,
   "timeout": "10m"
 }'
@@ -262,7 +263,7 @@ nats kv put watchdog_checks rooms '{
 ```yaml
 - trigger:
     nats:
-      subject: "$KV.watchdog_state.rooms.*"
+      subject: "$KV.watchdog_state.motion.M01"
   conditions:
     operator: and
     items:
@@ -271,21 +272,26 @@ nats kv put watchdog_checks rooms '{
         value: "down"
   action:
     nats:
-      subject: "room.{target}.cmd.lights"
+      subject: "light.L01.cmd.set"
       mode: core
-      payload: '{"on": false}'
+      payload: '{"state": "off"}'
 ```
 
+- **Both subjects name a Thing,** by its type and its code
+  ([Thing Types §3](./thing-types.md#subject-layout-past-the-default-is-guidance)).
+  So a dashboard button or another sensor can send the light the same command.
+- **One check covers every sensor.** Each sensor and light pair needs its own
+  rule.
 - **The action uses `mode: core`**, because a command subject usually has no
   stream. A JetStream publish to it waits for an ack that never arrives.
 - **Turn the lights on from the motion itself,** with an ordinary rule on
-  `room.*.evt.motion`. The Watchdog only marks the room `up` on the next
+  `sensor.M01.evt.motion`. The Watchdog only marks the sensor `up` on the next
   evaluation, and only writes when the state changes.
-- **The timer is coarse.** A room goes `down` up to one evaluation interval
+- **The timer is coarse.** A sensor goes `down` up to one evaluation interval
   (10s by default) after the timeout. The shortest timeout is three evaluation
   intervals, 30s by default. For a door held open for 15 seconds, use
   something that runs at the door, such as the Access Control controller.
-- **A room is learned from its first motion.** A room that never reports isn't
+- **A sensor is learned from its first motion.** One that never reports isn't
   tracked unless it's listed in `expected`.
 
 ### Actions at a Time the Message Names
