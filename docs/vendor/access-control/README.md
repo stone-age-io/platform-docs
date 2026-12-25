@@ -223,6 +223,8 @@ self-contained.
 
 ![The Live View map of the demo sites](https://raw.githubusercontent.com/stone-age-io/access-control/main/docs/images/live-view.png)
 
+![The Alarm Console: open alarms by type, each with an Ack button](https://raw.githubusercontent.com/stone-age-io/access-control/main/docs/images/alarms.png)
+
 This is the only management UI. A controller's own `/status` page is a
 read-only view of one box for field troubleshooting, and it changes nothing.
 
