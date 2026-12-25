@@ -587,7 +587,12 @@ the importer reads back cleanly.
 
 Common rules:
 
-- An empty cell is null. `active` accepts `true|false|1|0|yes|no|y|n`.
+- Save the file from Excel as either "CSV UTF-8" or plain "CSV".
+- An optional column that the file does not have leaves existing records as they
+  are, and gives new ones the default. An empty cell in a column it does have
+  clears the field, or resets it to its default: `active` becomes true, and a
+  worker's `role` becomes `worker`.
+- `active` accepts `true|false|1|0|yes|no|y|n`. Any other value counts as true.
 - Rows match existing records by `code` (upsert). The importer leaves records
   that are not in the CSV alone. It never deletes.
 - Validation is per row. A bad row records an error and the rest of the batch
@@ -603,9 +608,6 @@ code,name,type,unit,tracking_mode,category,active,notes,quantity_on_hand,reorder
 DR-IMPACT-042,Impact Driver,tool,each,serialized,Power Tools,true,,,0
 SCREW-DECK-3IN,Deck Screws 3in,consumable,box of 100,quantity,Fasteners,true,,25,5
 ```
-
-`quantity_on_hand` and `reorder_threshold` are optional. If you leave them
-out, existing rows keep their values and new rows default to zero.
 
 - For a **serialized** row the importer ignores `quantity_on_hand`, because
   the count is derived from non-retired instances. `reorder_threshold` still
@@ -623,8 +625,7 @@ FOREMAN-1,Sam,sam@example.com,+1-555-0102,foreman,electrical,true,0007654321
 ```
 
 - `role` defaults to `worker`.
-- `badge` is optional. A file without the column leaves every badge as it is. A
-  blank cell clears that worker's badge, and their `code` scans again.
+- A blank `badge` cell clears that worker's badge, and their `code` scans again.
 - `group` is the group's **code**, not its id.
 - On a real run, the importer creates an unknown group code with
   `code=name=value` and `active=true`. Admins add the contact details later in

@@ -187,6 +187,18 @@ disclosed, and replace them:
   when you upgrade start as not checked in, so check them in by hand if you use
   the **Here now** list. Revoking a visitor's pass now also checks them out.
   Nothing changes on the wire or at a controller.
+- **If you imported a CSV over existing records, check what it changed.** The
+  older importers changed more than their previews said.
+  - **Kiosk before v0.6.1** reset every field that the file had no column for.
+    Look for inactive workers who are active again, foremen who are now workers,
+    and workers with no group.
+  - **Access control before v0.8.0**, with **Update existing**, moved a card to
+    the person on its row, and could give a visitor staff roles and a card with
+    no end date. Its change log records each card's holder before and after.
+- **Access control v0.8.0 reads access roles only from a `roles` column.**
+  Rename the column in an import file that calls it `role`
+  ([Importing people from a
+  CSV](./vendor/access-control/docs/operators.md#importing-people-from-a-csv)).
 
 ---
 
