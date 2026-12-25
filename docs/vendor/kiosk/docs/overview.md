@@ -55,9 +55,9 @@ where it went.
 
 ## 3. The Mental Model
 
-A small set of nouns carries the design. Most deployments use only the first
-few. The others let one tool crib grow into a site with many buildings and
-cabinets, with no change to the model.
+A small set of nouns carries the design. You can start with a single kiosk node.
+The others let one tool crib grow into a site with many buildings and cabinets,
+with no change to the model.
 
 | Concept | What it is |
 | :--- | :--- |
