@@ -210,9 +210,9 @@ of the same streams, such as Telegraf into InfluxDB, needs no change to Layers
 4. Windows, stream joins or aggregation over time: Layer 2.
 5. A question about the past: Layer 3.
 
-Most applications use Layers 0, 1 and 3. Layer 2 comes in for analytical
-behavior such as anomaly detection, cross-stream correlation and windowed
-alerts.
+Start with Layers 0 and 1, and add Layer 3 when you need history. Layer 2 is for
+analytical behavior such as anomaly detection, cross-stream correlation and
+windowed alerts.
 
 Do not move a problem up a layer too early, for example a stream processor for
 work the rule engine can do. Do not force it down either, for example windowed

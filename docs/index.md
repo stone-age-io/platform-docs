@@ -80,8 +80,8 @@ application filter to forget. The Control Plane's own records are the
 exception: on a shared instance every tenant's inventory and issued credentials
 sit in one database, scoped by its API rules ([Authorization](./authorization.md)).
 
-**Adopt one depth at a time.** Most deployments stay at [depth](#start-where-you-need-to)
-2 or 3. You add the stream processor and the history service when a
+**Adopt one depth at a time.** You can stop at any [depth](#start-where-you-need-to).
+You add the stream processor and the history service when a
 question needs them. Each new layer reads the subjects the previous one already
 publishes, so nothing gets rewritten.
 
@@ -185,7 +185,7 @@ different things in these docs. See the [Glossary](./glossary.md).
 ## Start Where You Need To
 
 You do not have to run everything. There are four depths, and you can stop at
-any of them. Most deployments stay at depth 2 or 3.
+any of them.
 
 ### 1. An inventory
 
