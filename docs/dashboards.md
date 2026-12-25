@@ -15,6 +15,8 @@ the widget updates. A widget can see and do only what the viewer's NATS
 credential permits. That permission is set per identity in
 [Connectivity](./connectivity.md) and does not depend on the console role.
 
+![A dashboard with live cold-chain readings from the demo tenant](https://raw.githubusercontent.com/stone-age-io/platform/main/docs/images/dashboard.png)
+
 ---
 
 ## 1. Where a dashboard lives

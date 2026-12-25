@@ -41,6 +41,8 @@ The console shows Locations in two ways:
    to show where they are in a room. A Thing that moves to another Location
    loses its position, because the position belongs to the old plan.
 
+![The Locations map of the demo tenant, with nearby sites clustered](https://raw.githubusercontent.com/stone-age-io/platform/main/docs/images/map.png)
+
 **The map draws one pin per site, not one per Location.** The pin goes to the
 outermost Location that has coordinates, and everything below it opens from
 the pin's drawer. Use floor plans for positions inside a building. Nearby

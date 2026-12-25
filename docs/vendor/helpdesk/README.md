@@ -31,6 +31,8 @@ Token 2 is the **organization code**: the ecosystem's one globally unique
 identifier, and the handle that locations, things and outbound events all use
 to name a tenant (ADR 0002 in `platform-docs`).
 
+![The staff dashboard: ticket counts, active tickets and backlog age](https://raw.githubusercontent.com/stone-age-io/helpdesk/main/docs/images/dashboard.png)
+
 **New here?** Start with the [Overview](docs/overview.md): the ideas the app is
 built on, what each role does day to day, and a five-minute tour on seeded demo
 data. The rest of `docs/` is reference.
@@ -38,6 +40,8 @@ data. The rest of `docs/` is reference.
 ---
 
 ## Features
+
+![A ticket with its on-site visit, replies and an internal note](https://raw.githubusercontent.com/stone-age-io/helpdesk/main/docs/images/ticket.png)
 
 - **Two identity classes**: `staff` (cross-customer; `agent`, `admin` or
   `field`) and requesters (`users`, scoped to one customer). `field` steers the

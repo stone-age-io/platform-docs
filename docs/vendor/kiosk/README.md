@@ -13,6 +13,8 @@ use together. Each binary embeds PocketBase and serves a Vue 3 SPA from the
 same process, so there is no separate API server or database to run. To
 deploy a kiosk node, copy one file: `scp kiosk-app pi@kiosk:/opt/kiosk/`.
 
+![The checkout screen: one cart with a return, a checkout and a consumable](https://raw.githubusercontent.com/stone-age-io/kiosk/main/docs/images/checkout.png)
+
 ---
 
 ## Three Binaries
@@ -118,6 +120,8 @@ contract between the binaries.
   controller the reports cover the fleet; a standalone kiosk node has the same
   view over its local data. Every tab has a server-side Export CSV that
   respects the filters on screen.
+
+![The controller's report of what is out across the fleet, and who has it](https://raw.githubusercontent.com/stone-age-io/kiosk/main/docs/images/currently-out.png)
 
 ---
 

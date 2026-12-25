@@ -166,6 +166,16 @@ pages | while IFS='|' read -r repo src gh file path order extra; do
       GH=$gh DIR=$(dirname "$file") \
       VENDORED=$(pages | awk -F'|' -v r="$repo" '$1 == r { print $4 }') perl -pe '
         BEGIN { %v = map { $_ => 1 } split /\s+/, $ENV{VENDORED} }
+        # An image needs the file itself, not the GitHub page about it.
+        s{(!\[[^\]]*\])\((?![a-z]+:|[#/])([^)\s]+)}{
+          my ($alt, $p) = ($1, $2);
+          my @out;
+          for (split m{/}, "$ENV{DIR}/$p") {
+            next if $_ eq "" || $_ eq ".";
+            $_ eq ".." ? pop @out : push @out, $_;
+          }
+          "$alt(https://raw.githubusercontent.com/$ENV{GH}/main/" . join("/", @out);
+        }ge;
         s{\]\((?![a-z]+:|[#/])([^)\s#]+)\)}{
           my $p = $1;
           my @out;
