@@ -118,8 +118,8 @@ surface.
 
 ### 4.1 The Kiosk Node: `kiosk-app`
 
-The kiosk node is the center of the system, and the only binary most
-deployments need. One process serves the touchscreen checkout flow and the
+The kiosk node is the center of the system, and the only binary a
+single kiosk needs. One process serves the touchscreen checkout flow and the
 admin web UI, and owns its database. It handles the full custody loop:
 
 - checkout, return and consume
