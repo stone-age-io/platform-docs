@@ -42,7 +42,7 @@ There are two RFID input surfaces. We keep them separate on purpose:
 
 | Surface | How it reaches the kiosk node | Role |
 | :--- | :--- | :--- |
-| **USB HID badge reader** | A card scan emits keyboard events, like a barcode gun. The SPA's window-level scan composable receives them, and `scan.Resolver` resolves them against a user `code` or an instance `rfid_epc`. | The cart-start input. Nothing new at this layer: buy the right reader and register the card's internal ID in PocketBase. |
+| **USB HID badge reader** | A card scan emits keyboard events, like a barcode gun. The SPA's window-level scan composable receives them, and `scan.Resolver` resolves them against a user's `badge` (or `code`, if no badge is set) or an instance `rfid_epc`. | The cart-start input. Nothing new at this layer: buy the right reader and register the card's internal ID in PocketBase. |
 | **Networked Impinj R700** (or another LLRP reader) | The kiosk node owns the reader and talks to it directly over LLRP. | The inventory input, for either mode in [§2](#2-modes). |
 
 The rest of this page is about the second surface.

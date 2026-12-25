@@ -956,7 +956,8 @@ false "offline".
 **RFID `enclosure_diff` mode only.** Starts a cart keyed on
 `(user_code, enclosure_id)`, or uses the existing one, so the next
 `read.trigger` has a cart to write into. An access-control system usually sends
-it when a worker badges into the enclosure door.
+it when a worker badges into the enclosure door. `user_code` is the worker's
+`code`, never the value on the card.
 
 **Publisher.** external system (access control)
 
@@ -1130,7 +1131,7 @@ the roles to match.
 | Bucket | Key | Value | Watched by |
 | :--- | :--- | :--- | :--- |
 | `KIOSK_CATALOG` | `items.{code}.{item_code}` | `{code, name, type, unit?, tracking_mode, category?, active, notes?, requires_maintenance_on_return}` | Managed nodes and timeclock terminals, each on its own slice (`items.{code}.>`) |
-| `KIOSK_CATALOG` | `users.{user_code}` | `{code, name, email?, phone?, role, group_code?, active}` | Managed nodes and timeclock terminals |
+| `KIOSK_CATALOG` | `users.{user_code}` | `{code, name, email?, phone?, role, group_code?, active, badge?}` | Managed nodes and timeclock terminals |
 | `KIOSK_CATALOG` | `groups.{group_code}` | `{code, name, contact_email?, contact_phone?, notes?, active}` | Managed nodes and timeclock terminals |
 | `KIOSK_STATE` | `punch.{user_code}` | `{user_code, clocked_in, punched_at, source_punch_id}` | Managed nodes and timeclock terminals |
 | `KIOSK_STATE` | `open.{user_code}` | `{user_code, rows: [{item_code, item_name, serial?, kiosk_code}]}` | Managed nodes and timeclock terminals |

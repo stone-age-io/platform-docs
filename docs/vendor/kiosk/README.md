@@ -147,7 +147,7 @@ decides the type. Otherwise the resolver tries these lookups in order:
 1. Instance code
 2. Item code
 3. Instance RFID EPC
-4. User code
+4. Worker badge, or the worker's code if they have no badge set
 
 An EPC belongs to one tag. So it lives on `item_instances` (`rfid_epc`) and
 never on the SKU.

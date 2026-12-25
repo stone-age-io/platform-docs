@@ -178,6 +178,11 @@ disclosed, and replace them:
   kiosk node together, then re-apply its `contract/` to drop the
   `sighting.raw` grants. A gateway that still publishes to
   `kiosk.{code}.sighting.raw` reaches nobody. RFID checkout is unchanged.
+- **Kiosk v0.6.0 gives a worker a badge separate from their code.** Upgrade the
+  controller and every kiosk node before you set a badge. An older node ignores
+  it, so it refuses the new card and still accepts the lost one. Nothing else
+  changes: a worker with no badge scans their code. The steps are in [Replace a
+  Worker's Card](./vendor/kiosk/docs/operations.md#11-replace-a-workers-card).
 
 ---
 

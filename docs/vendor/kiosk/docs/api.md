@@ -34,7 +34,8 @@ The **Auth** column in each table uses three values:
 The checkout routes are anonymous. They assume that the kiosk node is
 physically secured and bound to `127.0.0.1`, or, when it drives several
 terminals, to an isolated LAN that only those terminals share. The application identifies the
-worker by a badge scan: the scanned `code` resolves to a `users` record.
+worker by a badge scan: the scanned value resolves to a `users` record
+by its `badge`, or by its `code` if no `badge` is set.
 
 ---
 
