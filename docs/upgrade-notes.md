@@ -183,6 +183,10 @@ disclosed, and replace them:
   it, so it refuses the new card and still accepts the lost one. Nothing else
   changes: a worker with no badge scans their code. The steps are in [Replace a
   Worker's Card](./vendor/kiosk/docs/operations.md#11-replace-a-workers-card).
+- **Access control v0.7.0 checks visitors in and out.** Visitors who are on site
+  when you upgrade start as not checked in, so check them in by hand if you use
+  the **Here now** list. Revoking a visitor's pass now also checks them out.
+  Nothing changes on the wire or at a controller.
 
 ---
 
