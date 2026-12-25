@@ -438,7 +438,8 @@ Type ([ADR 0003](./decisions/0003-human-friendly-codes-and-default-subject.md#th
 
 An operation's `subject_suffix` is the other half of the subject, so it is fixed
 in the same way: the server refuses a change while any Thing uses a type that
-links the operation. Create a new operation for the new subject.
+links the operation. Create a new operation for the new subject. An operation
+that a Thing Type links cannot be deleted: remove it from the type first.
 :::
 
 ---

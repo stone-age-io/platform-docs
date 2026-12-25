@@ -284,6 +284,11 @@ bucket sets how long a trail is when the dashboard opens:
 Every write to a key uses one revision, also when the device did not move. After
 a long stop, a dashboard that you open shows a shorter path.
 
+The platform repository's
+[`demo/owntracks`](https://github.com/stone-age-io/platform/tree/main/demo/owntracks)
+is a complete example: the rule that puts phones with the OwnTracks app on a
+map, simulated drivers, and a dashboard to import.
+
 ### Tools
 
 | Widget | What it does |

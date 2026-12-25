@@ -49,6 +49,12 @@ set it to `5368709120`. NATS takes a stream's whole `max_bytes` from this limit
 when the stream is created, so a stream of 1 GiB leaves no room for another
 stream or bucket.
 
+**From v0.30.0 or earlier, check scripts that delete or edit types.** v0.31.0
+refuses three changes with a `400`: to delete a Thing Type or Location Type that
+a record uses, to delete an operation that a Thing Type links, and to change the
+`subject_suffix` of an operation that a Thing uses
+([Thing Types](./thing-types.md)).
+
 ### Nebula certificates
 
 **Issued before v0.19.1.** Every host certificate issued before v0.19.1 came

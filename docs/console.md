@@ -54,6 +54,9 @@ Locations lists match the Location path, so a building's code also finds its
 rooms and the Things in them. A Location's page lists the Things placed directly
 there, and **Include sub-locations** adds the ones below it.
 
+**A list's address includes its search, sort order and page.** Copy it to share
+the same view with a member of the organization, or to bookmark it.
+
 ---
 
 ## 3. The Digital Twin
