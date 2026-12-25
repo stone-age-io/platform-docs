@@ -15,9 +15,10 @@ ADRs 0005 to 0007 decide things in the services repository and live there. These
 - [ADR 0006: History Services for Metrics and Logs](vendor/services/docs/decisions/0006-history-services.md) (deferred; superseded by ADR 0010)
 - [ADR 0007: creds-keeper, Platform-Managed Credentials for Account Services](vendor/services/docs/decisions/0007-creds-keeper.md)
 
-ADRs 0008 to 0011 are ecosystem-scoped, like ADR 0002, and live here.
+ADRs 0008 to 0012 are ecosystem-scoped, like ADR 0002, and live here.
 
 - [ADR 0008: One Namespace, Event Shape and Identity for Applications](decisions/0008-application-namespace.md) (accepted, implemented)
 - [ADR 0009: Applications Keep Their Own Thing Credentials, Through the Kit](decisions/0009-thing-credentials-in-kit.md) (accepted; kit v0.2.0, services v0.5.0, helpdesk v0.3.0, access control v0.4.0, kiosk v0.2.0). [Implementation notes](decisions/0009-thing-credentials-in-kit-implementation.md)
 - [ADR 0010: One History Service per Organization](decisions/0010-history-service.md) (accepted; released in platform v0.27.0, services v0.6.0, access control v0.5.0 and kiosk v0.3.0). [Implementation notes](decisions/0010-history-service-implementation.md)
 - [ADR 0011: One Owner per Root Token, Server Names, and Managed Applications](decisions/0011-application-roots-and-managed-apps.md) (accepted; released in platform v0.28.0, helpdesk v0.4.0, access control v0.6.0 and kiosk v0.4.0)
+- [ADR 0012: One Position Format, and No Tracking Service](decisions/0012-positions-and-tracking.md) (proposed)
