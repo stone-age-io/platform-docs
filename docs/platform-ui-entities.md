@@ -147,6 +147,8 @@ device's identity on the bus and the mesh. See
 The identity relations are optional. A Thing with neither is an asset-tracking
 record and nothing more.
 
+![A Thing in the console: type, code, location, metadata, its NATS and Nebula identities, and its subjects](https://raw.githubusercontent.com/stone-age-io/platform/main/docs/images/thing.png)
+
 ### Concepts
 
 - **Identity:** Things are an auth collection, so a Thing can sign in to the

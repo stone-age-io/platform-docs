@@ -35,6 +35,8 @@ rather than its own database:
 - **The one-shot disarm release.** It resolves an area's base arm-state the way
   a controller does, to decide whether to clear a disarm override (§3).
 
+![The access simulator: a credential, a portal and a time give the decision and its reason](https://raw.githubusercontent.com/stone-age-io/access-control/main/docs/images/simulator.png)
+
 ### Who owns what
 
 This is the canonical split between the two binaries.

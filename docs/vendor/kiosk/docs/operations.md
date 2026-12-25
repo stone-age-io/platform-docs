@@ -250,6 +250,8 @@ Items list all use this same formula.
 
 A controller admin can adjust the stock of a kiosk node without walking to it:
 
+![The live inventory of one kiosk node on the controller, with an Adjust button on each row](https://raw.githubusercontent.com/stone-age-io/kiosk/main/docs/images/inventory.png)
+
 1. Open **Kiosks → {kiosk} → Inventory** on the controller. The SPA gets a live
    snapshot over NATS (`inventory.snapshot`).
 2. Click **Adjust** on a row. The same delta, absolute and reason dialog

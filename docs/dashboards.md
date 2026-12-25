@@ -71,6 +71,8 @@ Unlock it with the padlock in the toolbar (`U`), then:
 - The column selector sets the grid width: 12 columns by default; 4, 6, 8, 10,
   16 or 20; or *Auto*.
 
+![The Add Widget palette over an unlocked dashboard](https://raw.githubusercontent.com/stone-age-io/platform/main/docs/images/widget-palette.png)
+
 A local dashboard saves each change as you make it. A shared one waits for
 **Save** (`S`), and the console asks before you open another dashboard, load a
 newer version or leave the page with its changes unsaved. **Refresh** (`R`)

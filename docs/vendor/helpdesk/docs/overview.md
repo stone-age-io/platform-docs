@@ -165,6 +165,8 @@ to whenever you like. Type changes how the app behaves, so it is a fixed pair.
 The rule if you extend the app: **enums for what the code branches on,
 collections for what only humans read.**
 
+![Reports: time, billable time and visits by customer](https://raw.githubusercontent.com/stone-age-io/helpdesk/main/docs/images/reports.png)
+
 ### A code is the same name everywhere
 
 Locations and things carry an optional `code` (`DOOR-1`, `AP-HS-GYM`). It is
@@ -221,6 +223,8 @@ instead, since anyone can type `[#42]`.
 Customers see **only their own company's** tickets, and never internal notes or
 technician names. The MSP's roster is not the customer's business.
 
+![The customer portal: ticket counts and recent tickets for one company](https://raw.githubusercontent.com/stone-age-io/helpdesk/main/docs/images/portal.png)
+
 They can file a ticket (naming the location and thing if they know them),
 follow the conversation, see what is scheduled, and read a service summary.
 Hours appear only if you have opted that customer in.
@@ -262,6 +266,8 @@ The working day:
    scheduled visit must have both a time and a technician. That is the one rule
    the server enforces.
 
+![The Dispatch board: tickets that need scheduling, and the week of visits](https://raw.githubusercontent.com/stone-age-io/helpdesk/main/docs/images/dispatch.png)
+
 ### Field techs: the mobile shell
 
 Techs get a different shell on the same login. The `field` role steers the UI;
@@ -271,6 +277,8 @@ it is *not* a permission boundary, and field techs are still staff. The
 The core loop is today's visits, then, per visit: **Arrive → timer runs →
 Complete**. Completing stamps the visit and can close out the timer into a time
 entry in one action.
+
+![The field shell on a phone: the visits of today, and the week](https://raw.githubusercontent.com/stone-age-io/helpdesk/main/docs/images/field-phone.png)
 
 The phone bar is `Today · Schedule · Tickets · Time · More`. A phone takes at
 most five thumb targets and there are more destinations than that, so the fifth

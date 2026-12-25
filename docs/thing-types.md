@@ -453,6 +453,8 @@ Admins see the Types menu and its forms ([Authorization](./authorization.md)).
 Members and viewers use Thing Types through the Thing form and the Publisher
 widget.
 
+![The Thing Type form: the subject prefix, the selected operations and the subjects they give](https://raw.githubusercontent.com/stone-age-io/platform/main/docs/images/thing-type.png)
+
 - **Thing Types:** list and edit Thing Types. The form has name, description,
   code (required here, because the default subject starts with it), code prefix (uppercased as you type), subject prefix, an operations
   multi-select with a quick-add dialog for new operations, and the inventory

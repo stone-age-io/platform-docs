@@ -130,6 +130,8 @@ record that matches the current filter**, not only the current page. The button
 shows the count. Records with no code are skipped and **listed** above the
 preview.
 
+![The label preview for every Thing that matches the filter](https://raw.githubusercontent.com/stone-age-io/platform/main/docs/images/labels.png)
+
 - **Sizes match real label stock:** 2″ × 1″ and 4″ × 2″ plain thermal labels,
   laid out in millimetres, so the print is the size of the stock.
 - **Every label prints its code as text, sized to fit.** A scratched or dirty
@@ -148,6 +150,8 @@ What a label holds, and why the payload is the bare code, is in
 `/activity` shows who in the organization changed a record, and when. Every
 role can read it through the API, `dashboard` included. The console shows it to
 every role except `dashboard`, whose only screen is the Visualizer.
+
+![The activity feed: when, who, the action, the record and its kind](https://raw.githubusercontent.com/stone-age-io/platform/main/docs/images/activity.png)
 
 Each entry has the actor, the action, the record and the time, and no record
 *values*. It covers Things, Locations and the three type collections. How it
