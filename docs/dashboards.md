@@ -231,7 +231,7 @@ setting. See [Messaging §4](./concepts/messaging.md#4-request-and-reply).
 | Widget | What it shows |
 | :--- | :--- |
 | **Markdown** | Text and images, such as runbook links, a legend or a note about the screen. It can read a subject or a KV key, and `{field.path}` shows a value from the latest payload. The output is sanitised, so a payload cannot inject script. |
-| **Map** | Live markers on a vector basemap. Up to 50 markers you place by hand, each fixed or moved live from a subject (lat/lon by JSONPath), with up to 10 popup items each: KV values, text from a subject, publish buttons, switches, sliders and gauges. A switch, slider or gauge item uses the same form as the widget of that name. Optional **dynamic markers** come from a KV bucket, one per key under a pattern (`vehicles.>`), up to 500, and can be coloured by state. See below. Clustering and fit-to-markers are optional. |
+| **Map** | Live markers on a vector basemap. Up to 50 markers you place by hand, each fixed or moved live from a subject (lat/lon by JSONPath), with up to 10 popup items each: KV values, text from a subject, publish buttons, switches, sliders and gauges. A switch, slider or gauge item uses the same form as the widget of that name. Optional **dynamic markers** come from a KV bucket, one per key under a pattern (`vehicles.>`), up to 500. They can be coloured by state and can show a trail. See below. Clustering and fit-to-markers are optional. |
 | **Floor Plan** | A Location's floor plan, with its Things on it and their live state. You place Things on the plan on the [Location detail view](./console.md#2-map-and-floor-plans); the widget stores no positions. Each *binding* gives one Thing Type a state source (a subject suffix, or a KV key template such as `thing.{thing}.state`), a colour per value, and the rows its panel shows. The limits are 200 Things on a plan, 10 bindings and 10 rows per binding. |
 | **Console** | A raw live log of every message on the widget's subscription. Add it first when nothing seems to arrive. |
 
@@ -257,6 +257,32 @@ turn clustering off when a fault must always be visible.
 
 A marker that you place by hand can have a colour too, but that colour is fixed: it
 does not follow live data.
+
+#### Map: trails
+
+To draw the path behind each dynamic marker, turn on **Show trails** in the
+widget's settings. It is off by default. A trail has the colour of its marker.
+Markers that you place by hand do not have trails.
+
+- **Points per trail** is the number of positions to keep: 20 by default, and 64
+  at most.
+- **Break the line after** is the longest silence that the line crosses, 10
+  minutes by default. After a longer silence the line stops, and a new line
+  starts at the next position. Set it longer than the device's reporting
+  interval. `0` never breaks the line.
+
+The path comes from the history that the KV bucket keeps for each key, so the
+bucket sets how long a trail is when the dashboard opens:
+
+- The digital twin buckets keep 10 revisions of a key. A trail starts with at
+  most 10 positions, and grows while the dashboard is open.
+- A bucket that keeps one revision starts with no trail.
+- For longer trails, write positions to a bucket of their own with a history of
+  up to 64. Do not change the history of the twin buckets: the Agent creates its
+  local copies with the same settings.
+
+Every write to a key uses one revision, also when the device did not move. After
+a long stop, a dashboard that you open shows a shorter path.
 
 ### Tools
 
