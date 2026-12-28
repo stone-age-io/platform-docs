@@ -156,7 +156,7 @@ The helpdesk creates and owns its inbox stream in the hub account:
 
 | Resource | Default name | Config key | Details |
 | :--- | :--- | :--- | :--- |
-| Stream | `HELPDESK_EVENTS` | `nats.stream` | Subjects `helpdesk.*.cmd.tickets.>`, file storage, 7-day age limit. |
+| Stream | `HELPDESK_EVENTS` | `nats.stream` | Subjects `helpdesk.cmd.tickets.>` and `helpdesk.*.cmd.tickets.>`, file storage, 7-day age limit. 256 MiB when the account requires a maximum size. |
 | Durable consumer | `helpdesk-ingest` | `nats.durable` | Explicit ack. A restart resumes from the last-acked sequence. |
 
 The helpdesk's NATS identity is a hub-account `nats_user` minted by the
@@ -194,7 +194,7 @@ helpdesk.{customerCode}.evt.{event_type}
   `ticket.status_changed`, `visit.scheduled`, ...). Its embedded dot supplies
   the trailing `domain.verb` tokens.
 - **Token 3 is the channel `evt`**, which keeps this stream disjoint from the
-  ingest stream (`helpdesk.*.cmd.tickets.>`). Because `evt` is not `cmd`,
+  ingest stream (`helpdesk.cmd.tickets.>` and `helpdesk.*.cmd.tickets.>`). Because `evt` is not `cmd`,
   JetStream accepts both streams, and an outbound event can never be
   re-ingested as a ticket.
 
@@ -272,14 +272,15 @@ transition. `ticket_events` is the complete record.
 
 - **Stream `HELPDESK_NOTIFICATIONS`** (config `nats.notify_stream`), subjects
   `helpdesk.*.evt.>`, file storage, 7-day age limit, 2-minute `Duplicates`
-  window.
+  window. 256 MiB when the account requires a maximum size.
 - **Each publish carries a `Nats-Msg-Id` header**
   (`{event_type}:{occurrenceKey}`), so a republished event collapses inside
   that window.
 - **The MSP's automation owns the consumer.** The helpdesk only publishes.
-- **Best-effort.** If the creds lack publish or stream-management permission,
-  or the stream cannot be ensured at boot, the helpdesk logs once and email
-  keeps working. NATS publishes become silent no-ops.
+- **Best-effort.** If the stream cannot be set up at boot, for example because
+  the creds lack permission, the helpdesk retries in the background (after 2 s,
+  doubling to a minute) until it succeeds. Until then nothing is published to
+  NATS, and email keeps working.
 - **Not for a history service.** The envelope carries text people write and
   names people: the ticket title, comment bodies, visit notes, and the names
   and email addresses of the assignee and comment authors. The consumers need

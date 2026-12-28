@@ -9,26 +9,26 @@ version says so.
 
 | Component | Version | Where its own docs are |
 | :--- | :--- | :--- |
-| Control Plane and console (`stone-age`) | v0.31.0 | The Platform section. [CHANGELOG](https://github.com/stone-age-io/platform/blob/main/CHANGELOG.md) |
+| Control Plane and console (`stone-age`) | v0.32.0 | The Platform section. [CHANGELOG](https://github.com/stone-age-io/platform/blob/main/CHANGELOG.md) |
 | `stone` CLI | v0.14.1 | [Stone CLI](./stone-cli.md) |
 | Agent | v0.12.2 | [Agent docs](./vendor/agent/README.md) |
-| `rule-router` | v0.28.0 | [Rule Router docs](./vendor/rule-router/README.md) |
-| Services (Watchdog, creds-keeper and history) | v0.7.1 | [Services docs](./vendor/services/README.md). [CHANGELOG](https://github.com/stone-age-io/services/blob/main/CHANGELOG.md) |
+| `rule-router` | v0.29.0 | [Rule Router docs](./vendor/rule-router/README.md) |
+| Services (Watchdog, creds-keeper and history) | v0.8.0 | [Services docs](./vendor/services/README.md). [CHANGELOG](https://github.com/stone-age-io/services/blob/main/CHANGELOG.md) |
 | Access Control | v0.8.0 | [Access Control docs](./vendor/access-control/README.md). [CHANGELOG](https://github.com/stone-age-io/access-control/blob/main/CHANGELOG.md) |
-| Helpdesk | v0.4.2 | [Helpdesk docs](./vendor/helpdesk/README.md). [CHANGELOG](https://github.com/stone-age-io/helpdesk/blob/main/CHANGELOG.md) |
-| Kiosk | v0.6.1 | [Kiosk docs](./vendor/kiosk/README.md). [CHANGELOG](https://github.com/stone-age-io/kiosk/blob/main/CHANGELOG.md) |
-| Application kit (`stone-age-io/kit`) | v0.3.0 | [README](https://github.com/stone-age-io/kit#readme). A Go library the applications build on, not something you run |
-| `stone-esp32` (an ESP32 as a Thing) | v0.3.2 | [Firmware docs](./vendor/stone-esp32/README.md). A device can get its credential from the platform (`stone_platform_bootstrap()`, and `web_config` in ESPHome). It pins nats-esp32 v3.0.0 |
-| `nats-esp32` (the NATS client it uses) | v3.0.0 | [nats-esp32 docs](./vendor/nats-esp32/README.md). v3.0.0 drops libsodium |
+| Helpdesk | v0.5.0 | [Helpdesk docs](./vendor/helpdesk/README.md). [CHANGELOG](https://github.com/stone-age-io/helpdesk/blob/main/CHANGELOG.md) |
+| Kiosk | v0.7.0 | [Kiosk docs](./vendor/kiosk/README.md). [CHANGELOG](https://github.com/stone-age-io/kiosk/blob/main/CHANGELOG.md) |
+| Application kit (`stone-age-io/kit`) | v0.4.0 | [README](https://github.com/stone-age-io/kit#readme). A Go library the applications build on, not something you run |
+| `stone-esp32` (an ESP32 as a Thing) | v0.3.3 | [Firmware docs](./vendor/stone-esp32/README.md). A device can get its credential from the platform (`stone_platform_bootstrap()`, and `web_config` in ESPHome). It pins nats-esp32 v3.0.2 |
+| `nats-esp32` (the NATS client it uses) | v3.0.2 | [nats-esp32 docs](./vendor/nats-esp32/README.md). v3.0.0 drops libsodium. v3.0.2 is a security fix for TLS: update if you use `tls_config` |
 
-Platform v0.31.0 is built on these upstream versions:
+Platform v0.32.0 is built on these upstream versions:
 
 | Upstream | Version |
 | :--- | :--- |
 | PocketBase | v0.43.3 |
 | nats-server (embedded with `serve --nats`) | v2.15.4 |
 | Nebula | v1.12.0 |
-| pb-nats | v0.5.4 |
+| pb-nats | v0.6.0 |
 | pb-nebula | v0.8.0 |
 | pb-audit | v0.3.1 |
 

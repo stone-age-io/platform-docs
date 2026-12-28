@@ -163,7 +163,7 @@ never on the SKU.
 | Layer | Choice |
 | :--- | :--- |
 | Server | Go 1.27, one binary per program |
-| Database | PocketBase 0.41 + SQLite (file at `pb_data/data.db`) |
+| Database | PocketBase 0.43 + SQLite (file at `pb_data/data.db`) |
 | Migrations | Schema as code in Go (`migrations/*.go`), applied at startup |
 | Config | YAML + `KIOSK_*` environment overrides |
 | Frontend | Vue 3 (Composition API, `<script setup>`) + TypeScript |

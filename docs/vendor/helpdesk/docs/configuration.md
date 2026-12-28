@@ -49,6 +49,7 @@ auto_close_resolved_days: 7      # env HELPDESK_AUTO_CLOSE_RESOLVED_DAYS
 nats:
   urls: []                       # e.g. ["nats://hub.example.com:4222"]
   creds_file: ""                 # required when urls is set
+  org_code: ""                   # required when urls is set: code of the organization the helpdesk runs in
   stream: HELPDESK_EVENTS        # helpdesk-owned inbox stream (hub account)
   durable: helpdesk-ingest       # durable consumer name; stable across restarts
   notify_stream: HELPDESK_NOTIFICATIONS  # helpdesk-owned OUTBOUND event stream
@@ -270,9 +271,10 @@ creds file from the platform and point `nats.creds_file` at it. A Regenerate
 or a Revoke then means copying the new file and restarting.
 
 Either way, on first serve the helpdesk creates `HELPDESK_EVENTS` (subjects
-`helpdesk.*.cmd.tickets.>`) and begins consuming, and creates
+`helpdesk.cmd.tickets.>` and `helpdesk.*.cmd.tickets.>`) and begins consuming, and creates
 `HELPDESK_NOTIFICATIONS` (subjects `helpdesk.*.evt.>`) for the outbound
-channel. The `contract/` role grants both. A hand-made credential without the
+channel. On an account that refuses a stream without a maximum size, such as Synadia Cloud,
+a new stream gets 256 MiB; one that exists keeps the size it has. The `contract/` role grants both. A hand-made credential without the
 outbound grants makes that second setup fail softly, and email still sends. What
 the role grants, and why, is in [Wire Protocol](protocol.md#1-the-whole-surface).
 
@@ -360,7 +362,7 @@ schema and settings administration, separate from staff.
 Three daily crons, all wired in `cmd/helpdesk/main.go` and staggered inside the
 03:xx window:
 
-| Time | Job | What it does | Config |
+| Time (UTC) | Job | What it does | Config |
 | :--- | :--- | :--- | :--- |
 | 03:15 | `notifications_retention` | Prunes `notification_send_log` and `notification_dedupe` at 90 days (`sendLogRetentionDays`). | none |
 | 03:30 | `auto_close_resolved` | Promotes tickets left `resolved` past the horizon to `closed`. | `auto_close_resolved_days` (`0` disables) |

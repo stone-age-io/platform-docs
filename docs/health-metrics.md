@@ -133,6 +133,7 @@ but look at this" apart from "ready, nothing to report".
 | `nats_trust` | the server **rejects this database's `$SYS` credential** | See below. |
 | `nats_jetstream_reservations` | never, warns only | The accounts reserve more JetStream than the server has. See below. |
 | `nebula_cert_expiry` | never, warns only | Certificates the platform signed. See [§4](#4-certificate-expiry). |
+| `nats_synadia_api` | never, warns only | With [hosted NATS](./hosted-nats.md) only, in place of `nats_trust` and `nats_jetstream_reservations`. Synadia's API does not answer, or refuses the token. Existing devices keep working. |
 | `nats_websocket_urls` | never, warns only | Empty means the console uses `ws://localhost:9222`. |
 | `encryption_at_rest` | never, warns only | `nats.encryption_key` or `nebula.encryption_key` is unset. When both are set, it says `ok` and what that covers: the minting keys, not issued credentials ([Configuration §2.2](./configuration.md#22-the-encryption-keys)). |
 

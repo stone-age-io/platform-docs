@@ -162,6 +162,11 @@ nats kv add KIOSK_CATALOG --history 1
 nats kv add KIOSK_STATE --history 1
 ```
 
+On an account that requires a maximum size, such as Synadia Cloud, add
+`--max-bytes` to the stream and `--max-bucket-size` to each bucket. When the
+controller creates them there, the stream gets 256 MiB and each bucket 64 MiB.
+One that exists keeps the size it has.
+
 The stream captures only the `evt` channel. Commands (`kiosk.*.cmd.>`) and
 heartbeats (`kiosk.*.heartbeat`) use core NATS. They are outside the stream's
 filter by construction, so the request and reply path never waits on a

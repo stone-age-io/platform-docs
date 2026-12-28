@@ -68,9 +68,10 @@ fields:
 | `hub_domain` | The hub's own JetStream domain |
 
 The two hub fields come from `nats.leaf_url` and `nats.jetstream_domain`
-([Configuration §2](./configuration.md#2-section-reference)). If either is
-empty, the route answers `503` and names the setting, because that hub is not
-set up for gateways (§5).
+([Configuration §2](./configuration.md#2-section-reference)). If
+`nats.leaf_url` is empty, the route answers `503` and names the setting, because
+that hub is not set up for gateways (§5). An empty `nats.jetstream_domain` means
+`hub`.
 
 **A Thing that holds its own key** gets an empty `creds`,
 because the platform never had its seed. The Agent builds the `.creds` from
@@ -331,7 +332,7 @@ credentials allow `$SRV.>` on subscribe: the Agent's own, and the leaf's uplink
 credential. The leaf connection filters `$SRV` like any other subject. On a
 gateway that runs its own leaf, both are the same Thing's credential, and the
 demo seed's `gateway` role allows `$SRV.>`, and `agents.>` for the
-Agent's heartbeat and command subjects ([The Agent §3](./agent.md#3-capabilities)
+Agent's heartbeat and command subjects ([Upgrade Notes §1](./upgrade-notes.md#1-platform)
 says which platform versions seeded it without). A platform test checks this against a real
 hub with a real leaf.
 

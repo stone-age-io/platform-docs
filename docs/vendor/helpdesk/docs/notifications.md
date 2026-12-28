@@ -229,7 +229,7 @@ Admin staff only, under `/api/helpdesk/notifications`:
 ## 8. Retention
 
 `notification_send_log` and `notification_dedupe` are pruned daily at 03:15
-local time, keeping 90 days (`sendLogRetentionDays` in
+UTC, keeping 90 days (`sendLogRetentionDays` in
 `cmd/helpdesk/main.go`). The cron is process-local. If the app is down when it
 should fire, the next live tick clears the backlog.
 

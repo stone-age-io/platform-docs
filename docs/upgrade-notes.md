@@ -55,6 +55,11 @@ a record uses, to delete an operation that a Thing Type links, and to change the
 `subject_suffix` of an operation that a Thing uses
 ([Thing Types](./thing-types.md)).
 
+**Synadia Cloud (platform v0.32.0) is for new installs.** An existing install
+cannot switch to it. The applications need helpdesk v0.5.0, services v0.8.0,
+kiosk v0.7.0 and rule-router v0.29.0. Access control v0.8.0 does not run on it
+([Hosted NATS](./hosted-nats.md#stream-and-bucket-sizes)).
+
 ### Nebula certificates
 
 **Issued before v0.19.1.** Every host certificate issued before v0.19.1 came

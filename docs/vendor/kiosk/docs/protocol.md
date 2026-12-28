@@ -1086,6 +1086,7 @@ to subjects and never names the stream.
 | Subjects | `kiosk.*.evt.>` |
 | Retention | Limits, 7 days |
 | Storage | File, 1 replica |
+| Maximum size | None, or 256 MiB when the account requires one |
 | Duplicate window | Not set, so the server default applies |
 
 The controller reads the stream with one durable consumer:
@@ -1111,7 +1112,8 @@ tap `reason`.
 ### KV buckets
 
 There are two buckets. The controller creates both with CreateOrUpdate and
-`History: 1`, and is the only writer. Each key holds the latest value. The
+`History: 1`, and is the only writer. When the account requires a maximum size,
+each gets 64 MiB. Each key holds the latest value. The
 first token of a key names its **family**, and each family is what one bucket
 per family used to be: `items.KC-DC1-CRIB.PT-2010` is the item `PT-2010` at
 the kiosk `KC-DC1-CRIB`.

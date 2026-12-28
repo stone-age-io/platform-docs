@@ -13,7 +13,7 @@ repository's [README](../README.md#build-and-run). Common errors are in
 
 ## 1. Prerequisites
 
-- **Go 1.27 or later.** PocketBase 0.41 requires it. Import PocketBase from
+- **Go 1.27 or later.** PocketBase 0.43 requires it. Import PocketBase from
   `ganigeorgiev.com/pocketbase`, never from the archived
   `github.com/pocketbase`.
 - **Node 20.19+ or 22.12+, with npm.** Vite 8 requires one of these versions.

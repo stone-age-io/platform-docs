@@ -231,7 +231,7 @@ has the file format.
   both in one commit.
 
 The four applications each have one: access control, kiosk, helpdesk and
-services (watchdog). The [kiosk contract](./vendor/kiosk/contract/README.md)
+services (watchdog and history). The [kiosk contract](./vendor/kiosk/contract/README.md)
 is an example with three kinds of process.
 
 ---

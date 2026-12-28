@@ -90,10 +90,11 @@ Deployment settings that the console needs at runtime and cannot contain at
 build time. Requires a `users` session.
 
 ```json
-{ "natsWebsocketUrls": ["wss://bus.acme.io:9222"] }
+{ "natsWebsocketUrls": ["wss://bus.acme.io:9222"], "natsHosted": false }
 ```
 
-The value is `nats.websocket_urls`, the address a browser dials, never derived
+`natsHosted` is `true` when Synadia Cloud runs the NATS servers
+([Hosted NATS](./hosted-nats.md)). `natsWebsocketUrls` is `nats.websocket_urls`, the address a browser dials, never derived
 from `nats.server_url`
 ([Configuration §2.1](./configuration.md#21-server_url-and-websocket_urls-are-different-addresses)).
 An empty list means "not configured", and the console uses its built-in
@@ -125,8 +126,9 @@ the Thing's code and is not stored, so it cannot disagree with the code. The
 agent writes it into `server_name` and `jetstream { domain }`.
 
 `hub_leaf_url` and `hub_domain` are `nats.leaf_url` and
-`nats.jetstream_domain`. If either is empty, the route answers `503` and names
-the setting, rather than serve a config the agent would reject.
+`nats.jetstream_domain` (`hub` when it is not set). If `nats.leaf_url` is empty,
+the route answers `503` and names the setting, rather than serve a config the
+agent would reject.
 
 `jwt` is the Thing's user JWT, the one inside `creds`. For a
 [device-held key](./concepts/nats-security.md#device-held-keys), `creds` is

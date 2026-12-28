@@ -33,7 +33,7 @@ Each feature is one of:
 The QEMU tests run on ESP-IDF 5.5 (mbedTLS 3.x) and 6.0 (mbedTLS 4.x), target
 ESP32, dialling an IP address. Wi-Fi, real boards and a long run are checked by hand before each
 release ([RELEASING.md](https://github.com/stone-age-io/nats-esp32/blob/main/RELEASING.md)). 2.0.0 was checked on an ESP32-S3 and an
-ESP32-C6, ESP-IDF 6.0. The checklist was not run for 2.1.0 or 3.0.0; 3.0.0 has
+ESP32-C6, ESP-IDF 6.0. The checklist was not run for 2.1.0 or any 3.0.x; 3.0.0 has
 run on an ESP32-S3 only as the client inside stone-esp32 v0.3.1, whose own
 checklist passed.
 
@@ -57,6 +57,7 @@ checklist passed.
 | Permissions violation reported, connection kept | Tested | `TestDeniedSubscription` |
 | TLS (STARTTLS) verified against a CA | Tested, TLS 1.3 | `TestTLS`, `TestTLSMessagesSentTogether` |
 | Mutual TLS | Tested | `TestMTLS` |
+| TLS that cannot be stripped from the connection | Tested | `TestTLSNotDowngraded` |
 | Refusing an untrusted server, by CA or certificate bundle; TLS with neither refused at once, `wss://` included | Tested | `TestUntrustedServerRefused`, `TestWebSocketTLS` |
 | Certificate bundle accepting a public CA | Checked by hand: the handshake completes | ESP32-S3 and ESP32-C6 against `demo.nats.io`; the connection then dies on the server's budget, see "The server's TLS timeout" |
 | TLS 1.2; TLS 1.3 on mbedTLS 3.x (ESP-IDF 5.5) and 4.x (ESP-IDF 6.0) | Tested | `TestTLS12`; every TLS scenario runs on both ESP-IDF lines |
@@ -275,7 +276,7 @@ NATS nats("nats.example.com", 4222, "user", "pass", &tls_config);
 
 ### TLS Configuration Options
 
-- **enabled**: Set to `true` to enable TLS/SSL encryption
+- **enabled**: Set to `true` to enable TLS/SSL encryption. The client then never talks in plain text, whatever the server says
 - **ca_cert**: PEM-encoded CA certificate for server verification
 - **ca_cert_len**: Length of the CA certificate buffer
 - **client_cert**: PEM-encoded client certificate for mutual TLS (optional)
@@ -299,7 +300,7 @@ nats_tls_config_t tls_config = {
     .ca_cert_len = 0,
     .skip_cert_verification = false,
     .server_name = "nats.example.com",
-    .crt_bundle_attach = esp_crt_bundle_attach  // Use system CA bundle
+    .crt_bundle_attach = (void*)esp_crt_bundle_attach  // Use system CA bundle
 };
 ```
 
@@ -377,15 +378,8 @@ Connect to NATS servers using WebSocket transport (ws:// and wss://), allowing c
 
 ### Requirements
 
-1. Enable WebSocket client in ESP-IDF menuconfig:
-   ```
-   Component config → ESP-TLS → [*] Enable WebSocket Client
-   ```
-
-2. Or add to your project's `sdkconfig.defaults`:
-   ```
-   CONFIG_ESP_WEBSOCKET_CLIENT_ENABLE=y
-   ```
+Nothing to enable. This component depends on `esp_websocket_client`, and
+WebSocket support is compiled in when that component is present.
 
 ### Basic WebSocket Connection
 
@@ -1198,7 +1192,7 @@ nats.exponential_backoff_enabled = true;
 // Each delay is random, between 0 and a cap that doubles per attempt:
 // 1s, 2s, 4s, 8s, 16s, then 30s. The randomness keeps a fleet that lost
 // its server together from reconnecting all at once.
-// Configure in espidf_nats.h:
+// To change them, define before including espidf_nats.h:
 // #define NATS_RECONNECT_INTERVAL 1000UL        // Initial delay
 // #define NATS_MAX_RECONNECT_DELAY 30000UL      // Maximum delay
 ```
@@ -1218,6 +1212,14 @@ Common configuration options can be customized by defining them before including
 ```
 
 ## Version History
+
+### 3.0.2 (2026-12-25)
+- **Security:** with `tls_config.enabled` the client always starts TLS. Before, someone on the network could take the request for TLS out of the server's INFO, and the client sent its credentials and messages in the clear.
+- A client set to use TLS no longer connects to a server without it. The board checklist was not run for this release.
+
+### 3.0.1 (2026-12-25)
+- **Faster receiving:** the client reads the socket in blocks, not a byte at a time. A `kv_mirror` of 2,022 keys on an ESP32-S3 over Wi-Fi takes 3.6 s instead of 14.4 s. Each `NATS` object is 1 KB larger.
+- The API is unchanged. The board checklist was not run for this release.
 
 ### 3.0.0 (2026-12-13)
 - **No libsodium.** Ed25519 is a vendored Monocypher, so the component links into any ESP-IDF project, an ESPHome build with an encrypted `api:` included. The example image on an ESP32-C3 is 108 KB smaller.

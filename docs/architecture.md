@@ -82,7 +82,7 @@ stop the Data Plane. Add every other component when you need it.
 | Component | Role | Binary | Add it when you need... |
 |---|---|---|---|
 | **Control Plane** | Identity, inventory, provisioning, embedded UI | `stone-age` | Always required |
-| **NATS** | Messaging, streams, KV | `nats-server`, or embedded with `serve --nats` | Always required, as its own process or inside the Control Plane |
+| **NATS** | Messaging, streams, KV | `nats-server`, or embedded with `serve --nats` | Always required: as its own process, inside the Control Plane, or [hosted by Synadia Cloud](./hosted-nats.md) |
 | **Nebula Lighthouse** | Mesh VPN directory and hole punching | `nebula` | Secure edge connectivity |
 | **Agent** | Edge telemetry, service checks, remote exec | `agent` | Devices or servers to manage |
 | **Rule engine** | Layer 1 event logic (router, gateway, scheduler) | `rule-router` | Automation, webhooks, scheduled publishes |

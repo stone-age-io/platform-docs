@@ -107,7 +107,7 @@ normally. A plan repeats one of two ways:
 A plan can also open its ticket a few days early, so the work is on the board
 before it is late. Generation runs nightly. `./helpdesk maintenance-run` runs it
 on demand, which is how you catch up after downtime (and how you watch a plan
-work without waiting for 3:45am).
+work without waiting for 03:45 UTC).
 
 Tickets carry a **due date**: the date somebody agreed to. It is a date, not a
 timer, and nothing escalates off it. The queue can filter on it, and the

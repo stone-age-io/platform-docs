@@ -114,6 +114,10 @@ flowing.
 
 > **Devices must know both URLs.** A device with only the embedded node's URL still disconnects when that node restarts.
 
+If you do not want to run a NATS server at all, Synadia Cloud can host it. That
+is a choice for a new install, not a move from one of these options
+([Hosted NATS](./hosted-nats.md)).
+
 Two moves are not only additive: a server with data that joins a cluster, and
 the embedded node leaving one
 ([§5.5](#55-moving-the-nats-server-out-of-the-control-plane)). The reasons are in

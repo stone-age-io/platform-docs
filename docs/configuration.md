@@ -30,10 +30,13 @@ tenancy:
 
 nats:
   operator_name: "stone-age.io"
-  server_url: "nats://localhost:4222"       # where THIS PROCESS dials
+  synadia:                                  # Synadia Cloud instead of your own servers
+    system_id: ""
+    api_token: ""
+  server_url: ""                            # where THIS PROCESS dials
   websocket_urls: []                        # where a BROWSER dials. Not the same thing.
   leaf_url: ""                              # where an EDGE box's leaf remote dials. Not the same thing either.
-  jetstream_domain: "hub"                   # this hub's own JetStream domain
+  jetstream_domain: ""                      # this hub's own JetStream domain
   encryption_key: ""                        # encrypts the minting keys at rest (§2.2)
   managed_export_subject: "helpdesk.>"
   log_to_console: false
@@ -93,10 +96,11 @@ imports, and the System Account connection.
 | Key | Type | Default | Purpose |
 |---|---|---|---|
 | `operator_name` | string | `"stone-age.io"` | The NATS Operator name, written into the NATS Operator JWT on first run. |
-| `server_url` | string | `"nats://localhost:4222"` | Where the Control Plane connects to NATS as a System Account client. **Not** the browser address (§2.1). |
+| `synadia.system_id`, `synadia.api_token` | string | `""` | Set both, before the first `init`, to use Synadia Cloud instead of your own NATS servers. Setting only one stops the platform from starting. The token controls your whole Synadia team, so set it with `STONE_AGE_NATS_SYNADIA_API_TOKEN`. It changes the defaults of the four addresses below, and which other keys apply: see [Hosted NATS](./hosted-nats.md). |
+| `server_url` | string | `""`, which means `nats://localhost:4222` | Where the Control Plane connects to NATS as a System Account client. **Not** the browser address (§2.1). |
 | `websocket_urls` | string list | `[]` | The WebSocket addresses a **browser** connects to. `GET /api/client-config` gives them to the console at runtime (§2.1). |
 | `leaf_url` | string | `""` | Where an **edge box's** leaf remote connects to this hub, usually port 7422 and often another hostname. [`GET /api/me/leaf-config`](./leaf-nodes.md) gives it to gateways as `hub_leaf_url`. Empty means no edge box can bootstrap: that route answers `503` and names this key. Must start with `nats-leaf://` or `tls://`, or the platform does not start. |
-| `jetstream_domain` | string | `"hub"` | This hub's JetStream domain, which an edge uses to address the hub across the link (`$JS.<domain>.API`). Given to gateways as `hub_domain`. `nats export` writes it into `jetstream { domain }` in the hub's `nats.conf`, which must keep matching it: the export does not rewrite an existing file, so a later change needs a hand edit there too. Agents cache it, so a later change reaches a gateway only when that gateway runs `agent -leaf-config` again. Empty makes the leaf-config route answer `503`. |
+| `jetstream_domain` | string | `""`, which means `hub` | This hub's JetStream domain, which an edge uses to address the hub across the link (`$JS.<domain>.API`). Given to gateways as `hub_domain`. `nats export` writes it into `jetstream { domain }` in the hub's `nats.conf`, which must keep matching it: the export does not rewrite an existing file, so a later change needs a hand edit there too. Agents cache it, so a later change reaches a gateway only when that gateway runs `agent -leaf-config` again. |
 | `encryption_key` | string | `""` | 32-character key that encrypts the NATS **minting keys** at rest: NATS Operator, account and user seeds and private keys, and signing keys. **Not** issued credentials (§2.2). Empty means plaintext in SQLite. |
 | `managed_export_subject` | string | `"helpdesk.>"` | The subject subtree a **managed** organization exports into the provider's hub account. The hub-side import remaps it to `<subtree>.<organization code>.>`, so the tenant token is in the account JWT that the NATS Operator signs, and nobody can forge it. So a managed organization needs a [code](./platform-ui-entities.md#organizations) before its export goes anywhere. Must end in `.>`, or the platform does not start. See [ADR 0002](./decisions/0002-organization-code-namespace.md). |
 | `log_to_console` | bool | `false` | Verbose NATS-library logging. |

@@ -68,8 +68,8 @@ certificate.
 ::: warning A change to groups does nothing until the host has a new certificate
 Firewall *rules* are config. Group *membership* is in the certificate. If you
 change a host's groups, peers apply the old groups until the host gets a new
-certificate and loads it. In Stone-Age.io, use **renew** on the host, then let
-it fetch its config. See
+certificate and loads it. In Stone-Age.io, saving the change signs a new
+certificate at once. It applies when the host fetches its config. See
 [Connectivity §2](../connectivity.md#host-based-firewalls).
 :::
 
