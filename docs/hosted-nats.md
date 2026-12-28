@@ -87,9 +87,10 @@ is empty.
 - **The applications** ask for a size only when Synadia requires one: 256 MiB for
   a stream, 64 MiB for a bucket. To use another size, create the stream yourself
   before the first start, or change it later. They keep the size it has. This
-  needs helpdesk v0.5.0, services v0.8.0, kiosk v0.7.0 or rule-router v0.29.0.
-- **access-control v0.8.0 does not run on Synadia Cloud.** Making its streams
-  yourself does not help. Use the release after it.
+  needs helpdesk v0.5.0, services v0.8.0, kiosk v0.7.0, access-control v0.9.0
+  or rule-router v0.29.0. Making the streams yourself does not help an older
+  access-control, helpdesk or kiosk: they update the streams when they start, and
+  Synadia refuses that too.
 - **The `stone` CLI:** pass `--max-bytes`.
 
 Your plan also limits how many streams an account can have, and a bucket counts

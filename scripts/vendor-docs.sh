@@ -176,15 +176,15 @@ pages | while IFS='|' read -r repo src gh file path order extra; do
           }
           "$alt(https://raw.githubusercontent.com/$ENV{GH}/main/" . join("/", @out);
         }ge;
-        s{\]\((?![a-z]+:|[#/])([^)\s#]+)\)}{
-          my $p = $1;
+        s{\]\((?![a-z]+:|[#/])([^)\s#]+)(#[^)\s]*)?\)}{
+          my ($p, $f) = ($1, $2 // "");
           my @out;
           for (split m{/}, "$ENV{DIR}/$p") {
             next if $_ eq "" || $_ eq ".";
             $_ eq ".." ? pop @out : push @out, $_;
           }
           my $r = join("/", @out);
-          $v{$r} ? "]($p)" : "](https://github.com/$ENV{GH}/blob/main/$r)";
+          $v{$r} ? "]($p$f)" : "](https://github.com/$ENV{GH}/blob/main/$r$f)";
         }ge'
   } > "$dest"
 done

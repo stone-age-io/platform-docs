@@ -57,7 +57,7 @@ a record uses, to delete an operation that a Thing Type links, and to change the
 
 **Synadia Cloud (platform v0.32.0) is for new installs.** An existing install
 cannot switch to it. The applications need helpdesk v0.5.0, services v0.8.0,
-kiosk v0.7.0 and rule-router v0.29.0. Access control v0.8.0 does not run on it
+kiosk v0.7.0, access control v0.9.0 and rule-router v0.29.0
 ([Hosted NATS](./hosted-nats.md#stream-and-bucket-sizes)).
 
 ### Nebula certificates
@@ -200,6 +200,10 @@ disclosed, and replace them:
   - **Access control before v0.8.0**, with **Update existing**, moved a card to
     the person on its row, and could give a visitor staff roles and a card with
     no end date. Its change log records each card's holder before and after.
+- **Access control v0.9.0 corrects the Pi5R8 relay board**, which earlier
+  versions drove backwards. If you set `lock_type` the wrong way round to make a
+  Pi5R8 door work, set it to the real lock type when you upgrade that controller,
+  or the door is unlocked at rest. Aux outputs were inverted too. Test each door.
 - **Access control v0.8.0 reads access roles only from a `roles` column.**
   Rename the column in an import file that calls it `role`
   ([Importing people from a

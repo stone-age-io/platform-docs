@@ -78,6 +78,7 @@ it.
 | `acc.{location}.evt.ctrl.{code}.state` | accessd → | core NATS → JetStream | `{"status","lastSeen","ts"}` |
 | `acc.{location}.heartbeat.ctrl.{code}` | ctrl → accessd | core NATS (**not** JetStream) | `{"code","location","ts"}` |
 | `acc.{location}.cmd.ctrl.{code}.health` | → ctrl, request/reply | core NATS (**not** JetStream) | any request body; the reply is the [health report](#controller-health) |
+| `acc.{location}.cmd.ctrl.{code}.update` | → ctrl (ESP32 board only), request/reply | core NATS (**not** JetStream) | the name of an object in the bucket `ACC_FIRMWARE`; the reply is a line of text ([updates](https://github.com/stone-age-io/access-control/blob/main/firmware/esp32/README.md#update-a-board)) |
 
 \* → ctrl: the controller subscribes. ctrl →: the controller publishes.
 accessd →: accessd publishes. ↔: both (see fire under
@@ -168,7 +169,7 @@ the `events` collection. That takes in the location-scoped fire
 literal `acc`, so it does not overlap a sibling stream rooted at another
 literal (`agents.>`, `kiosk.>`, `helpdesk.>`, …) on a shared account.
 
-The stream is created with CreateOrUpdate, so a deployment that ran an older
+The stream is created with CreateOrUpdate (from v0.9.0, 256 MiB when the account requires a maximum size), so a deployment that ran an older
 version picks up this subject at startup.
 
 ### Controller heartbeat
@@ -870,11 +871,16 @@ The controller, not `Decide`, resolves the effective posture fed to step 2: a
 runtime command override, else scheduled posture (`autoPosture` while
 `autoSchedule` is open), else the standing `posture`.
 
+The ESP32 board denies every tap with `deny_no_time`, before step 1, until it
+knows the time: a schedule or a credential's dates cannot be judged without it.
+It then denies with `deny_no_policy` until it has a whole policy that is not
+too old.
+
 | Concept | Values |
 | :--- | :--- |
 | Posture | `secure` · `free_access` · `unlocked` · `lockdown` · `disabled` |
 | Status (user/cred) | `active` (anything else denies: `suspended`, `revoked`) |
-| Reason codes | `allow_grant` · `allow_posture_unlocked` · `allow_posture_free_access` · `allow_command_grant` · `deny_unknown_credential` · `deny_revoked` · `deny_not_yet_valid` · `deny_expired` · `deny_no_access` · `deny_schedule_closed` · `deny_lockdown` · `deny_point_disabled` · `deny_unknown_point` |
+| Reason codes | `allow_grant` · `allow_posture_unlocked` · `allow_posture_free_access` · `allow_command_grant` · `deny_unknown_credential` · `deny_revoked` · `deny_not_yet_valid` · `deny_expired` · `deny_no_access` · `deny_schedule_closed` · `deny_lockdown` · `deny_point_disabled` · `deny_unknown_point` · `deny_no_time` · `deny_no_policy` (ESP32 board only, both) |
 
 ::: warning Reason codes are a public contract
 They flow verbatim into `tap` events and the `events` collection, and
