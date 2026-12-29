@@ -673,7 +673,7 @@ Do not write the `twin` bucket by hand. The device is its one writer
 
 The console's digital twin and KV Dashboard use the same buckets and streams,
 and so do the rule engine and stream processors. See
-[Platform Entities](./console.md#4-jetstream-streams-and-kv-buckets)
+[The Console §4](./console.md#4-jetstream-streams-and-kv-buckets)
 and [Automation](./automation.md).
 
 > **`stone` does not manage JetStream consumers.** Use the `nats` CLI for that.
@@ -877,7 +877,7 @@ When command shapes change, update both files.
 - There is no CLI upload for file fields: a Thing's and a Location's `photo`, a
   Location's `floorplan`, an Organization's `logo` and a user's `avatar`. Set
   them in the console. All are **protected**, so reading one needs a file token,
-  not the auth token ([Platform Entities](./console.md#7-photos-and-file-fields)).
+  not the auth token ([The Console §7](./console.md#7-photos-and-file-fields)).
 - **The CLI's flags are written by hand**, so a `stone` release can lag a
   platform release. Its tests check every flag against a copy of the
   platform's schema that `scripts/vendor-schema.sh` takes from a live server,

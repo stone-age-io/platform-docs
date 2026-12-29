@@ -114,7 +114,7 @@ imports, and the System Account connection.
 
 > **The limits go into each new organization's signed account JWT, at provisioning only.** A change here does not reach an existing account. To change one, edit its `nats_accounts` record. Only a Platform Operator can, because the limits are what the tenant bought.
 >
-> **`-1` means unlimited. `0` on either JetStream field turns off JetStream for the account**, and with it the [digital twin](./thing-types.md), which is two KV buckets. Never use `0` for "no limit".
+> **`-1` means unlimited. `0` on either JetStream field turns off JetStream for the account**, and with it the [digital twin](./architecture.md#4-the-digital-twin-concept-live-state), which is two KV buckets. Never use `0` for "no limit".
 >
 > **`0` is refused on the other three.** These values go into the account JWT, where `0` means none, not "use the server default" as it does in `nats.conf`. So `stone-age` refuses to start with `0` for `max_connections`, `max_subscriptions` or `max_payload`, and a write that sets an account's connection, subscription, payload or data limit to `0` gets a `400`. A role's limits follow the same rule ([Connectivity §1](./connectivity.md#core-pubsub--subject-namespacing)).
 >

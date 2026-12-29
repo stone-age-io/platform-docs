@@ -127,6 +127,6 @@ usually doing.
 - The Thing, its identity and its permissions: [Connect Your First Device](./first-device.md)
 - What the device writes, and what operators write: [Architecture §4](./architecture.md#4-the-digital-twin-concept-live-state)
 - A site that works when its link is down: [Leaf Nodes](./leaf-nodes.md)
-- A device you manage remotely, with store and forward: [The Agent](./agent.md)
+- A device you manage remotely: [The Agent](./agent.md)
 - Declare what the device publishes: [Thing Types](./thing-types.md)
 - The versions these docs describe: [Versions](./versions.md)

@@ -44,8 +44,9 @@ Organizations.
   nothing by itself: setting it gives that user an `owner` membership, and the
   membership role is the authority. The console offers **Leave Org** to every role but `owner`, though the API lets an owner leave too ([Authorization, footnote 13](./authorization.md#2-capability-matrix)). Only a **Platform Operator** can create, edit
   or delete the Organization record. The record holds the tenancy flags and
-  drives NATS Account and Nebula CA provisioning. Deleting it does not cascade:
-  it orphans the whole inventory. See [Authorization §3](./authorization.md#3-cross-organization-identities).
+  drives NATS Account and Nebula CA provisioning. The platform refuses to delete
+  an Organization until it is suspended and has no Things, Locations or Nebula
+  hosts. See [Authorization §3](./authorization.md#3-cross-organization-identities).
 - **Suspension:** a Platform Operator can clear an Organization's **Active**
   flag. This withdraws its NATS account, and every device, agent and browser in
   the tenant disconnects from the hub at once. Devices on a site's leaf node

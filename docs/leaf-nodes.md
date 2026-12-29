@@ -316,9 +316,9 @@ whatever its allow list says. If the request times out for one organization and
 not another, this is the likely cause. You see only a timeout, because the real
 error arrives on the connection's error handler, not on the request.
 
-Narrowing the deny to `$SYS.REQ.SERVER.>` does not help either: the account
-boundary already blocks the operator-wide endpoints, so the platform ships no
-`$SYS` deny.
+A narrower deny on `$SYS.REQ.SERVER.>` lets the request through, but it adds
+nothing. The account boundary already blocks the operator-wide endpoints, so the
+platform ships no `$SYS` deny.
 :::
 
 ### Which Agents are running
