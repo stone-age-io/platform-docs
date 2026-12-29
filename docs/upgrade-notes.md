@@ -200,6 +200,11 @@ disclosed, and replace them:
   - **Access control before v0.8.0**, with **Update existing**, moved a card to
     the person on its row, and could give a visitor staff roles and a card with
     no end date. Its change log records each card's holder before and after.
+- **Access control v0.10.0 updates KinCony F8 boards from the console.** To use
+  it, apply the
+  [`accessd` role](https://github.com/stone-age-io/access-control/blob/main/contract/nats_roles/accessd.yaml)
+  to NATS again: it gained the `ACC_FIRMWARE` bucket. Everything else works
+  without it.
 - **Access control v0.9.0 corrects the Pi5R8 relay board**, which earlier
   versions drove backwards. If you set `lock_type` the wrong way round to make a
   Pi5R8 door work, set it to the real lock type when you upgrade that controller,

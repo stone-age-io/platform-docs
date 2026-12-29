@@ -84,6 +84,7 @@ access-control|$ac_src|stone-age-io/access-control|docs/controller.md|access-con
 access-control|$ac_src|stone-age-io/access-control|docs/protocol.md|access-control/protocol|30|
 access-control|$ac_src|stone-age-io/access-control|docs/configuration.md|access-control/configuration|40|
 access-control|$ac_src|stone-age-io/access-control|docs/operators.md|access-control/operators|50|
+access-control|$ac_src|stone-age-io/access-control|docs/choosing-a-controller.md|access-control/choosing-a-controller|55|
 access-control|$ac_src|stone-age-io/access-control|docs/hardware.md|access-control/hardware|60|
 access-control|$ac_src|stone-age-io/access-control|demo/README.md|access-control/demo|70|
 kiosk|$ki_src|stone-age-io/kiosk|README.md|kiosk|55|access: public

@@ -152,7 +152,8 @@ to `config/local*.yaml` (gitignored) and edit them, or point
 both binaries for Linux and macOS on amd64 and arm64, and Windows on amd64
 (`linux_arm64` is the controller build for the KinCony boards). Each archive holds its
 example config at the path the binary loads by default, plus the docs. What
-changed in each version is in [CHANGELOG.md](https://github.com/stone-age-io/access-control/blob/main/CHANGELOG.md).
+changed in each version is in [CHANGELOG.md](https://github.com/stone-age-io/access-control/blob/main/CHANGELOG.md). `board-setup`, for the
+same systems, [sets up a KinCony F8](https://github.com/stone-age-io/access-control/blob/main/firmware/esp32/README.md#set-a-board-up).
 `./accessd --version` and `./access-controller -version` report the build.
 
 ### accessd
@@ -367,6 +368,8 @@ and running it again moves an organization to a newer contract.
   `audit_logs` change log.
 - **[Hardware & Readers](docs/hardware.md)**: physical I/O. Supported boards,
   pin maps, relay and input polarity, transports, and how to add a board.
+- **[Choosing a Controller](docs/choosing-a-controller.md)**: the ESP32 board
+  and the Raspberry Pi boards compared, and when to use which.
 - **[Demo Data](demo/README.md)**: dev and demo tooling around
   `accessd demo-seed`. rule-router rules that keep the event feed live, keeping
   the events in the history service, and the older PowerShell seed and
@@ -379,3 +382,5 @@ Design record (in the repo, not on the wiki):
 - [`docs/plan-esp32.md`](https://github.com/stone-age-io/access-control/blob/main/docs/plan-esp32.md): the work plan for running the controller
   on an ESP32-S3 (KinCony F8 or B8) as a pure core in WebAssembly, and the spike
   behind it.
+- [`docs/plan-firmware.md`](https://github.com/stone-age-io/access-control/blob/main/docs/plan-firmware.md): the work plan for releasing that
+  board's firmware, setting a board up, and updating it from the console.

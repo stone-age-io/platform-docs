@@ -100,7 +100,7 @@ as one. The free plan allows 5:
 | | Streams and buckets |
 |---|---|
 | Digital twin | 2 |
-| access-control | 3 |
+| access-control | 3, or 4 once you upload firmware for KinCony F8 boards |
 | kiosk | 3 |
 | helpdesk | 2 |
 | watchdog (services) | 2 |
