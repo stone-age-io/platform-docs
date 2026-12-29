@@ -1,5 +1,5 @@
 ---
-path: platform/decisions/0009-thing-credentials-in-kit-implementation
+path: platform/reference/decisions/0009-thing-credentials-in-kit-implementation
 nav_order: 91
 ---
 # ADR 0009: Implementation Notes

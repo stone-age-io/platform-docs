@@ -1,6 +1,6 @@
 ---
-path: platform/console
-nav_order: 65
+path: platform/manage/console
+nav_order: 30
 ---
 # The Console
 
@@ -8,10 +8,6 @@ The Stone Age Console is the Vue web UI inside the Control Plane binary. This
 page covers what it shows and how it behaves. The records it edits are on
 [Platform Entities](./platform-ui-entities.md), and what each role may do is in
 [Authorization & Roles](./authorization.md).
-
-The console is not the security boundary. It shows what the API rules already
-permit, and a hidden button is still a reachable endpoint
-([Authorization & Roles](./authorization.md)).
 
 ---
 
@@ -68,29 +64,20 @@ detail view. It shows the keys under `thing.<code>` or `location.<code>` in the
 organization's twin buckets. It is the same KV browser as for other buckets,
 with tree and flat views, filters, revision history and a detail drawer.
 
-It has two tabs, one for each [bucket](./architecture.md#41-two-buckets-one-writer-each):
+It has two tabs, one for each [bucket](./digital-twin.md#1-two-buckets-one-writer-each):
 
-- **Reported** (`twin`) is what the device says. It is **read-only**, because
-  the edge overwrites it on the next sync.
-- **Desired** (`twin_desired`) is what you want, and you can edit it. Put
-  setpoints and configuration here. Send commands such as `reboot` as a NATS
-  message instead. Put thresholds and alarm ranges in
-  [rules](./automation.md) over reported state.
+- **Reported** (`twin`) is what the device says. It is **read-only**.
+- **Desired** (`twin_desired`) is what you want, and you can edit it.
+  [What belongs there](./digital-twin.md#2-what-belongs-in-twin_desired-and-what-does-not)
+  is setpoints and configuration, not commands or alarm limits.
 
 Where the two differ, the row shows both values, for example
 `"auto" → "manual"`, and the detail pane shows them in adjacent columns. The
-console says **differs**, never "pending". Nothing in the platform pushes a
-desired value into a device. `twin_desired` delivers the value to the edge's
-local KV, and your firmware or rules act on it.
+console says **differs**, never "pending", because
+[nothing applies a desired value](./digital-twin.md#3-nothing-applies-desired-values)
+for you. Only the keys in a desired value are compared.
 
-Only the keys in a desired value are compared, so extra reported fields are
-ignored.
-
-Layer 1 rules also read and write these buckets, for example for alarm
-stacking. See [Architecture §4](./architecture.md#4-the-digital-twin-concept-live-state)
-and [Automation](./automation.md).
-
-> **The Control Plane does not create these buckets.** It holds the NATS Operator key but cannot act inside an organization's own account. The console's **Initialize** button or the Agent at the edge creates them. Whichever runs first defines the bucket, so the two use the same retention settings.
+If the buckets do not exist yet, **Initialize** creates them.
 
 ---
 

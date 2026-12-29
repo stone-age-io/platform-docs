@@ -29,15 +29,25 @@ can adopt only what you need now.
 - **Enterprise IT** teams who manage infrastructure across buildings, offices,
   factories or cloud providers and must keep their data under their own control.
 
-## Your first page
+## Find your page
 
-| | Start here |
+| Section | What it covers |
 | :--- | :--- |
-| **Just show me what it does** | [Getting Started](./getting-started.md). One container, then `demo-seed` gives you three tenants, a map, floor plans, signed identities and edge gateways. |
-| **I run an integration business** | [Onboard a Tenant](./onboard-a-tenant.md) for a customer's first day, [Authorization & Roles](./authorization.md) for the tenancy model, then [Stone CLI](./stone-cli.md) to configure many sites from one workspace. |
-| **I have a device to connect** | [Connect Your First Device](./first-device.md). A record, a signed identity and a first message on the bus. |
-| **I run IT or operations for a facility** | [Connectivity](./connectivity.md) for how equipment reaches the bus, then [Observability](./observability.md) to send events to the stack you already run. |
-| **I am evaluating the engineering** | [Architecture](./architecture.md), [API Reference](./api-reference.md), the [decision records](./decisions.md), and [Stability](./stability.md) for what 1.0 will keep stable. |
+| **[Start Here](./sections/start.md)** | Run the platform, add a customer, connect a device. |
+| **[How It Works](./sections/design.md)** | The two planes, the layers, tenancy and the digital twin. |
+| **[Records and Tools](./sections/manage.md)** | What you manage, the console, dashboards and the `stone` CLI. |
+| **[Devices and Sites](./sections/devices.md)** | NATS, MQTT and Nebula, the Agent, and sites that work offline. |
+| **[Automation and History](./sections/data.md)** | Rules, stream processing, long-term storage and your own applications. |
+| **[Run the Platform](./sections/operate.md)** | Configuration, backups, upgrades and monitoring. |
+| **[Reference](./sections/reference.md)** | Roles, API routes, stability, versions, terms and decisions. |
+
+| If you... | Start with |
+| :--- | :--- |
+| **want to see what it does** | [Getting Started](./getting-started.md). One container, then `demo-seed` gives you three tenants, a map, floor plans, signed identities and edge gateways. |
+| **run an integration business** | [Onboard a Tenant](./onboard-a-tenant.md), then [Authorization & Roles](./authorization.md) and [Stone CLI](./stone-cli.md). |
+| **have a device to connect** | [Connect Your First Device](./first-device.md). |
+| **run IT or operations for a facility** | [Connectivity](./connectivity.md), then [Observability](./observability.md) to send events to the stack you already run. |
+| **are evaluating the engineering** | [Architecture](./architecture.md), the [decision records](./decisions.md) and [Stability](./stability.md). |
 
 ---
 
@@ -145,40 +155,20 @@ is no proprietary protocol.
 | **Nebula** | Connectivity: a peer-to-peer mesh with NAT traversal, identity-based firewall rules and outbound-only connections. No port opens on an edge network. |
 | **Stone-Age.io** | The console, [`rule-router`](./automation.md) for YAML automation across NATS, HTTP and cron, and an [agent](./agent.md) that reports on and controls one device. |
 
-Other tools connect to the same bus. A [history service](./observability.md)
-keeps each organization's telemetry and events in VictoriaMetrics and
-VictoriaLogs.
-[Stream processors](./stream-processing.md) such as eKuiper (windowed
-aggregations and anomaly detection) or Benthos (transforming and routing
-events) publish their results back for the rules to act on.
-
-### Protocols
-
-| Protocol | How |
-| :--- | :--- |
-| **NATS** | Native |
-| **MQTT** | Built into the NATS server, MQTT 3.1.1 only, sessions in JetStream. The listener is off in the exported `nats.conf` until you enable it ([Connectivity](./connectivity.md#mqtt-clients)) |
-| **HTTP** | Webhooks in and API calls out, through the [rule engine's gateway](./automation.md) |
-| **WebSocket** | The browser's connection to the bus |
-
-### Deployment
+A [history service](./observability.md) and
+[stream processors](./stream-processing.md) connect to the same bus. MQTT is
+built into the NATS server ([Connectivity](./connectivity.md#mqtt-clients)), and
+HTTP goes in and out through the [rule engine's gateway](./automation.md).
 
 Each component is a single binary, and the smallest working deployment is one
-process: `./stone-age init`, then `./stone-age serve --nats`
-([Getting Started](./getting-started.md)). Add Nebula, `rule-router` and the
-Agent when you need them, on bare metal, containers or VMs. A gateway can also
-run one binary, the Agent, which can host the Nebula host and the leaf server
-([The Agent](./agent.md)). The Control Plane, the Agent and `rule-router` run
-on Linux, Windows and FreeBSD. The Control Plane also runs on macOS. See
+process. The Control Plane, the Agent and `rule-router` run on Linux, Windows
+and FreeBSD. The Control Plane also runs on macOS. See
 [Architecture §2](./architecture.md#2-component-topology) for every component,
 when to add it, and how each one scales.
 
 Self-hosted and hosted accounts run the same binaries, so you can move between
 them without a rebuild. Where a feature applies only to hosted accounts, the
 page says so.
-
-"The platform", "the Control Plane", "the console" and "`stone`" are four
-different things in these docs. See the [Glossary](./glossary.md).
 
 ---
 
@@ -233,34 +223,8 @@ stays the same record. It gains identities, contracts and consumers.
 
 ---
 
-## Key Features
-
-| Feature | What it means |
-| :--- | :--- |
-| [Inventory-as-Identity](./architecture.md#31-inventory-as-identity) | A Thing is an auth record that can hold a NATS user and a Nebula host. "The camera in the lobby" is one row: inventory entry, login, messaging identity and mesh node. There is no separate device registry. |
-| Infrastructure-as-Tenant | A Platform Operator creates an Organization, and the platform provisions its NATS Account and Nebula CA with it. Suspending the Organization withdraws the NATS Account and disconnects every device and browser in the tenant from the hub at once. Devices on a site's leaf node keep working locally ([Leaf Nodes §8.1](./leaf-nodes.md#81-what-reaches-a-site-and-when)). You can reverse a suspension. |
-| [A contract layer](./thing-types.md) | Thing Types declare where a participant speaks (a subject prefix). Their operations declare what it does (`publish`, `subscribe`, `request`, `reply`). Payload shape is not described. |
-| [Role-scoped access](./authorization.md) | Five roles per organization (`owner`, `admin`, `member`, `viewer`, `dashboard`) and a Platform Operator flag, enforced by PocketBase API rules. One hook refuses any relation into another Organization's records. Each user can read and rotate only their own credential. |
-| Digital twins | Live device state is in NATS KV buckets and streams to the browser over WebSocket, with no database polling. At the edge, [KV bucket sync](./leaf-nodes.md#6-offline-autonomy-and-kv-bucket-sync) keeps a site's buckets current through a WAN outage. |
-| [Activity feed and audit log](./authorization.md#5-two-histories-the-audit-log-and-the-activity-feed) | Every role can read the org's activity feed: actor, action, record and time, with no values. Only Platform Operators read the audit log, which records changed field names and, for collections with no credentials, the old and new values. |
-| [Organization codes](./decisions/0002-organization-code-namespace.md) | An Organization's code is the one globally unique name. Everything under it is unique only within the Organization. Subjects, join keys and printed QR labels use codes, not ids. A label holds only the bare code, so a forged sticker cannot redirect anyone. |
-| Outbound-only connections | Devices and Agents connect outward to NATS and Nebula. Edge nodes need no inbound ports. |
-| [Declarative automation](./automation.md) | One rule engine handles NATS routing, webhooks in and out, and scheduled publishes, all as YAML rules. |
-| [Your own storage](./observability.md) | Each organization's history service keeps its telemetry in VictoriaMetrics and its events in VictoriaLogs, on hosts you run. Grafana or Perses reads them. |
-
----
-
-## Planes and Layers
-
-The platform has a **Control Plane** (management) and a **Data Plane** (runtime).
-The Data Plane has four layers around NATS:
-
-> **NATS is the bus. The rule engine is the reflexes. Stream processors are the thinking. The history service is the memory.**
-
-The layers and the depths answer different questions. The depths tell you how
-much to adopt. The layers tell you which component solves a given problem. The
-Control Plane is depth 1, and it sits beside the layers, not in them. See
-[Platform Layers](./platform-layers.md).
+The depths tell you how much to adopt. [Platform Layers](./platform-layers.md)
+tells you which component solves a given problem.
 
 ---
 

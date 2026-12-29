@@ -1,6 +1,6 @@
 ---
-path: platform/configuration
-nav_order: 190
+path: platform/operate/configuration
+nav_order: 10
 ---
 # Configuration Reference
 
@@ -114,17 +114,17 @@ imports, and the System Account connection.
 
 > **The limits go into each new organization's signed account JWT, at provisioning only.** A change here does not reach an existing account. To change one, edit its `nats_accounts` record. Only a Platform Operator can, because the limits are what the tenant bought.
 >
-> **`-1` means unlimited. `0` on either JetStream field turns off JetStream for the account**, and with it the [digital twin](./architecture.md#4-the-digital-twin-concept-live-state), which is two KV buckets. Never use `0` for "no limit".
+> **`-1` means unlimited. `0` on either JetStream field turns off JetStream for the account**, and with it the [digital twin](./digital-twin.md), which is two KV buckets. Never use `0` for "no limit".
 >
-> **`0` is refused on the other three.** These values go into the account JWT, where `0` means none, not "use the server default" as it does in `nats.conf`. So `stone-age` refuses to start with `0` for `max_connections`, `max_subscriptions` or `max_payload`, and a write that sets an account's connection, subscription, payload or data limit to `0` gets a `400`. A role's limits follow the same rule ([Connectivity §1](./connectivity.md#core-pubsub--subject-namespacing)).
+> **`0` is refused on the other three.** These values go into the account JWT, where `0` means none, not "use the server default" as it does in `nats.conf`. So `stone-age` refuses to start with `0` for `max_connections`, `max_subscriptions` or `max_payload`, and a write that sets an account's connection, subscription, payload or data limit to `0` gets a `400`. A role's limits follow the same rule ([NATS Roles §4](./nats-permissions.md#4-role-limits)).
 >
 > **The two storage limits do different jobs.** Disk is what a plan sells. Memory is shared: a memory-backed stream uses RAM that every other tenant on the box needs, so a breach affects other accounts too. **Connections and subscriptions need headroom.** A breach means a device cannot connect or a subscription fails quietly, so set them well above expected load and alert as you get close. Clients behind an edge leaf node do **not** count toward `max_connections`: the hub sees one leaf connection per gateway. The count is browsers, the `stone` CLI, services and devices that connect to the hub directly.
 
-> **`embedded` does not configure the NATS server.** The `nats.conf` does: ports, JetStream, WebSockets, clustering, TLS. `embedded` only decides whether the Control Plane runs that config or a separate `nats-server` does. Both give the same server, so moving between them is a config change, not a migration. See [Operations §2.1](./operations.md#21-where-the-nats-server-runs).
+> **`embedded` does not configure the NATS server.** The `nats.conf` does: ports, JetStream, WebSockets, clustering, TLS. `embedded` only decides whether the Control Plane runs that config or a separate `nats-server` does. See [Operations §2.1](./operations.md#21-where-the-nats-server-runs) for the choice, and [Move NATS](./move-nats.md) to change it later.
 >
 > The **port** must agree across the two files. `server_url` is where the Control Plane connects, and `port` in `nats.conf` is where the server listens. `--nats` refuses to start when they differ, because the process could not reach the server it started.
 >
-> **An edit to `nats.conf` applies on `SIGHUP`** under `--nats`, without a restart, except for the few settings nats-server cannot change live, such as the port. See [Operations §2.2](./operations.md#22-reloading-natsconf).
+> **An edit to `nats.conf` applies on `SIGHUP`** under `--nats`. See [Operations §2.2](./operations.md#22-reloading-natsconf).
 
 ### 2.1 `server_url` and `websocket_urls` are different addresses
 
@@ -246,9 +246,8 @@ The `pb-audit` library: logs create, update, delete and auth events.
 | `retention.max_records` | int | `0` | Max records to keep. `0` turns off count-based pruning. |
 | `retention.interval` | string | `"0 2 * * *"` | Cron expression for the retention job. |
 
-> **What the audit log holds:** every create, update, delete and auth event records `changed_fields`, the *names* of the changed fields. It keeps old and new *values* only for an allowlist of collections (`auditSnapshotCollections` in the platform's `main.go`: organizations, memberships, users, the inventory and type collections, NATS roles, Nebula networks and email templates). Collections with credentials (NATS users and accounts, Nebula hosts and CAs, invites, exports and imports) record field names only.
->
-> **Who can read it:** `audit_logs` list and view are `@request.auth.is_operator = true`. Only Platform Operators and SuperUsers can read it. **No tenant role, `owner` included, can**, and the console's `/audit` route uses the same check. A tenant admin must ask a Platform Operator for an audit export. A tenant can read its own `activity` feed (actor, action, record, time, no values), which is a separate collection with no retention setting here. See [Authorization §5](./authorization.md#5-two-histories-the-audit-log-and-the-activity-feed).
+What the audit log holds and who can read it:
+[Authorization §5](./authorization.md#5-two-histories-the-audit-log-and-the-activity-feed).
 
 ### `branding`
 
@@ -479,6 +478,5 @@ the account claims on the NATS server fall behind the database.
 ## 6. Where to Go Next
 
 - Initial setup: [Getting Started](./getting-started.md)
-- Roles, API rules and the audit log: [Authorization & Roles](./authorization.md)
 - What the NATS section provisions: [Architecture](./architecture.md)
 - Cross-account imports and exports: [Connectivity](./connectivity.md)

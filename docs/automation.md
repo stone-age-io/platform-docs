@@ -1,6 +1,6 @@
 ---
-path: platform/automation
-nav_order: 150
+path: platform/data/automation
+nav_order: 10
 ---
 # Automation
 
@@ -352,12 +352,10 @@ another rule acts on it.
 
 ## 5. When to Use Something Else
 
-Anything with a **time window**, a **join** of two streams, **retractable**
-results, **SQL** over streams or **complex event processing** belongs in a
-stream processor that runs beside your rules on the same bus. Logic specific to
-your domain (a physics model, ML inference, your own libraries) belongs in a
+A stream processor does what rules cannot: time windows, joins and aggregation.
+[Stream Processing §1](./stream-processing.md#1-when-you-need-a-stream-processor)
+has the list. Logic specific to your domain belongs in a
 small service that reads from and publishes to NATS. The
 [services repository](./vendor/services/README.md) holds the ones useful to
-every tenant, such as the Watchdog. [Stream Processing](./stream-processing.md)
-covers both and says when each fits.
+every tenant, such as the Watchdog.
 

@@ -1,6 +1,6 @@
 ---
-path: platform/thing-types
-nav_order: 110
+path: platform/manage/thing-types
+nav_order: 20
 ---
 # Thing Types
 
@@ -49,7 +49,7 @@ The contract record for a kind of participant.
 | `name`, `description` | Labels for people. |
 | `prefix` | Optional, 1 to 4 capital letters (`^[A-Z]{1,4}$`), for example `CA`. The platform puts it at the start of every code it generates for a Thing of this type (`CA-9KD-4PX`). See [Generated codes](#generated-codes). Unique in the organization, and never the same as a Location Type's prefix. You can change it, and the change applies to future codes only. |
 | `subject_prefix` | A template such as `camera.{thing}`, stored as typed. If empty, consumers use `{thing_type_code}.{thing}`. |
-| `operations` | Relations to `thing_type_operations`: the verbs this type declares. |
+| `operations` | Relations to `thing_type_operations`: the verbs this type declares. Optional: a type with none only categorizes. |
 | `metadata_schema` | A JSON Schema for the inventory fields usually tracked in a Thing's `metadata`. The Thing form renders it (§7). It is a **form hint**: nothing validates `metadata` against it, a Thing may carry keys it does not list, and the form never blocks a save on it. It is not a message contract either, and nothing validates a payload against it. |
 
 ### `thing_type_operations`
@@ -104,9 +104,7 @@ looks valid and matches nothing.
 - **An organization with no code leaves `{org}` literal.** The platform does
   not use the name, which can contain spaces and dots. Every new organization
   gets a code ([ADR 0002](./decisions/0002-organization-code-namespace.md)).
-- **A Thing with no location leaves `{location}` literal.** This is another
-  reason not to put `{location}` in a prefix for things that move or are not
-  placed yet.
+- **A Thing with no location leaves `{location}` literal.**
 
 ### Default prefix
 
@@ -119,10 +117,10 @@ When `subject_prefix` is empty, consumers use `{thing_type_code}.{thing}`
   write `*.sensor.>`, and streams do not overlap by accident. Do not use
   `sensor.>`: a stream that captures `cmd` answers each request with its own
   ack, ahead of the device.
-- **There is no location.** Things move, and a subject built from the current
-  location would move with them (see the constraints below). A Thing code is
-  unique in its organization, and the organization is the NATS account, so the
-  subject is unique without the location.
+- **There is no location**, because Things move
+  ([below](#two-constraints-worth-knowing-before-you-design-a-prefix)). A Thing
+  code is unique in its organization, and the organization is the NATS account,
+  so the subject is unique without the location.
 
 To put the location in a type's subjects, set an explicit prefix, such as
 `freezer.{location}` for equipment fixed to a building, and keep the channel
@@ -334,16 +332,9 @@ from each type first.
 
 ## 5. Relationship to NATS Roles
 
-Thing Types describe what a participant does. NATS roles control what a NATS
-user may publish or subscribe to. They are **separate**. Thing Types do not
-produce role permissions.
-
-An organization's Owners and Admins write NATS role permissions on the
-`nats_roles` record. This is a tenant action. `nats_roles` has no Platform
-Operator branch in its API rules, and no role below admin can read it. A Thing
-Type's templates help when you write permissions, because a role usually needs
-the wildcard forms of the type's resolved subjects. You write the permissions
-by hand.
+Thing Types do **not** produce NATS permissions. An Owner or Admin writes those
+by hand on a NATS role or user. See
+[NATS Roles and Permissions](./nats-permissions.md).
 
 ---
 
@@ -447,11 +438,9 @@ that a Thing Type links cannot be deleted: remove it from the type first.
 ## 7. Using Thing Types in the UI
 
 Both collections are in the **Types** menu in the sidebar, with Location Types.
-**Every role in the organization can read them through the API**, because a
-member's widgets need them to resolve subjects. In the console, only Owners and
-Admins see the Types menu and its forms ([Authorization](./authorization.md)).
-Members and viewers use Thing Types through the Thing form and the Publisher
-widget.
+Only Owners and Admins see that menu
+([Platform Entities §4](./platform-ui-entities.md#4-types)). Members and viewers
+use Thing Types through the Thing form and the Publisher widget.
 
 ![The Thing Type form: the subject prefix, the selected operations and the subjects they give](https://raw.githubusercontent.com/stone-age-io/platform/main/docs/images/thing-type.png)
 
@@ -511,25 +500,9 @@ and the bus, or platform behavior around it?* Contract fields such as
 
 ---
 
-## 9. Optional Fields
-
-`subject_prefix` and `operations` are both optional:
-
-- A Thing Type with no operations only categorizes. It emits no subjects and
-  defines no contract.
-- A Thing Type with operations gives consumers (widgets, CLI tools, rules) the
-  data to resolve subjects.
-
-An operation's `capability` is `publish`, `subscribe`, `request` or `reply`. It
-belongs to the operation, not the type. It tells a `request` from a `reply` on
-the same suffix (§6).
-
----
-
-## 10. Where to Go Next
+## 9. Where to Go Next
 
 - [Architecture](./architecture.md): the Control Plane, the Data Plane and the digital twin
-- [Platform Entities](./platform-ui-entities.md): the records the console manages
 - [Authorization & Roles](./authorization.md): who can read and change a contract
 - [Connectivity](./connectivity.md): NATS, where the resolved subjects go
 - [Automation](./automation.md): rules that use the subjects Thing Types declare

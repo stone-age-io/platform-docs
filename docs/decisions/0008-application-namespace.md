@@ -1,5 +1,5 @@
 ---
-path: platform/decisions/0008-application-namespace
+path: platform/reference/decisions/0008-application-namespace
 nav_order: 80
 ---
 # ADR 0008: One Namespace, Event Shape and Identity for Applications

@@ -1,6 +1,6 @@
 ---
-path: platform/platform-ui-entities
-nav_order: 60
+path: platform/manage/platform-ui-entities
+nav_order: 10
 ---
 # Platform Entities
 
@@ -48,14 +48,8 @@ Organizations.
   an Organization until it is suspended and has no Things, Locations or Nebula
   hosts. See [Authorization §3](./authorization.md#3-cross-organization-identities).
 - **Suspension:** a Platform Operator can clear an Organization's **Active**
-  flag. This withdraws its NATS account, and every device, agent and browser in
-  the tenant disconnects from the hub at once. Devices on a site's leaf node
-  keep working locally
-  ([Leaf Nodes §8.1](./leaf-nodes.md#81-what-reaches-a-site-and-when)). No
-  credential is revoked, so everything reconnects
-  when you set the flag again. Nebula is not affected, and the tenant can still
-  sign in to the console and read its records. You cannot suspend the operator
-  or system organizations. See [Authorization §3.1](./authorization.md#31-suspending-an-organization).
+  flag, which disconnects the whole tenant from the hub until the flag is set
+  again. See [Authorization §3.1](./authorization.md#31-suspending-an-organization).
 - **Invites:** Owners and Admins invite users by email. The invite contains a
   secure token for onboarding. An invite can offer any role except `owner`.
 
@@ -83,12 +77,6 @@ database service account that ignores API rules, for infrastructure work in the
 admin UI (`/_/`). See
 [Authorization §3](./authorization.md#3-cross-organization-identities).
 
-### Permissions
-
-PocketBase API rules are the only enforcement. The console hides what a role
-cannot reach, but a hidden button is still a reachable endpoint for anyone with
-a token. See [Authorization & Roles](./authorization.md).
-
 ---
 
 ## 2. Locations
@@ -102,9 +90,8 @@ Locations are the physical or logical hierarchy of your sites. They answer
   `Global > North America > Chicago > Warehouse A > Row 4`.
 - **Location code:** an identifier such as `CHI-W-A`, unique within the
   Organization (ignoring case).
-  - It must match `^[A-Za-z0-9][A-Za-z0-9_-]{0,62}$`: no dots, NATS wildcards
-    or spaces, and it can't be a channel name such as `cmd`
-    ([why](./thing-types.md#what-a-code-may-contain)).
+  - It has no dots, NATS wildcards or spaces, and it can't be a channel name
+    such as `cmd` ([the full rule](./thing-types.md#what-a-code-may-contain)).
   - Use the name already on the door or drawing (`RM-204`). A Location saved
     with no code gets a [generated one](./thing-types.md#generated-codes) under
     its type's prefix.
@@ -205,7 +192,7 @@ A Thing usually links to:
 - **A NATS user:** so the device can publish telemetry. Its publish and
   subscribe permissions come from the `nats_roles` record on that NATS user,
   plus any per-user overrides. An Owner or Admin writes these. They do not come
-  from the Thing Type. See [Thing Types §5](./thing-types.md#5-relationship-to-nats-roles).
+  from the Thing Type. See [NATS Roles and Permissions](./nats-permissions.md).
 - **A Nebula host:** for encrypted access to the device, such as maintenance or
   SSH.
 
@@ -235,11 +222,8 @@ Types classify your inventory and locations.
   request, reply), each with a subject suffix. One `heartbeat` operation is
   usually linked from every Thing Type that sends heartbeats.
 
-Both kinds of type have an optional **code prefix** of 1 to 4 capital letters
-(`CA`, `BLD`). The platform puts it at the start of every code it generates for
-a record of that type. Thing prefixes and Location prefixes are separate sets
-in an organization, so a generated Thing code never looks like a Location code.
-A prefix change applies to future codes only.
+Both kinds of type have an optional **code prefix** (`CA`, `BLD`), which starts
+every [generated code](./thing-types.md#generated-codes) of that type.
 
 All three are in the **Types** menu in the sidebar. **Only Owners and Admins
 can create, edit and delete them**, and only they see the Types menu, because

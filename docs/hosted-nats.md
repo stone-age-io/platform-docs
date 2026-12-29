@@ -1,6 +1,6 @@
 ---
-path: platform/hosted-nats
-nav_order: 195
+path: platform/operate/hosted-nats
+nav_order: 20
 ---
 # Hosted NATS (Synadia Cloud)
 

@@ -1,5 +1,5 @@
 ---
-path: platform/decisions/0012-positions-and-tracking
+path: platform/reference/decisions/0012-positions-and-tracking
 nav_order: 120
 ---
 # ADR 0012: One Position Format, and No Tracking Service

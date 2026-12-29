@@ -203,7 +203,7 @@ publish allow, publish deny, subscribe allow and subscribe deny.
 In Stone-Age.io, a **NATS Role** is a reusable set of permissions. The platform
 copies a role's lists, and the user's own overrides, into each user JWT that it
 signs. So only Owners and Admins can write roles. See
-[Connectivity §1](../connectivity.md#core-pubsub--subject-namespacing).
+[NATS Roles and Permissions](../nats-permissions.md).
 
 ::: warning An empty allow list means everything in NATS, and nothing in Stone-Age.io
 In plain NATS, a user JWT with no permissions can publish and subscribe to
@@ -233,7 +233,7 @@ The cutoff explains how Stone-Age.io handles credentials:
 | Platform action | What changes in NATS | An old `.creds` file |
 | :--- | :--- | :--- |
 | **Rotate** or **Regenerate** | A new user JWT, for the same key pair. | Keeps working. It stops only when its JWT expires, if the JWT has an expiry. |
-| **Revoke** | A new key pair. The old public key goes on the revocation list. | Refused. |
+| **Revoke** | A new key pair. The old public key goes on the revocation list. The identity stays active. | Refused. |
 | **Suspend** (`active = false`, or deactivate the Thing) | The key goes on the revocation list. Nothing new is issued. | Refused. |
 | **Re-enable** | A new user JWT, issued after the cutoff. | Still refused, because it was issued before the cutoff. |
 

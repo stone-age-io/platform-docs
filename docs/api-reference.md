@@ -1,6 +1,6 @@
 ---
-path: platform/api-reference
-nav_order: 90
+path: platform/reference/api-reference
+nav_order: 20
 ---
 # API Reference
 
@@ -121,32 +121,30 @@ to the `things` collection, and the target is the caller's own record.
 }
 ```
 
-`domain` is the same string as `code`. The JetStream domain is computed from
-the Thing's code and is not stored, so it cannot disagree with the code. The
-agent writes it into `server_name` and `jetstream { domain }`.
+| Field | What it is |
+| :--- | :--- |
+| `code` | The Thing's code |
+| `domain` | The leaf's JetStream domain, **the same string as `code`** |
+| `creds` | This Thing's own NATS credential. Empty for a device-held key |
+| `jwt` | This Thing's user JWT, the one inside `creds` |
+| `account_jwt`, `account_pub` | The organization's NATS account |
+| `operator_jwt` | The NATS Operator |
+| `sys_account_jwt`, `sys_account_pub` | The `$SYS` account ([Leaf Nodes §4](./leaf-nodes.md#4-two-required-directives)) |
+| `hub_leaf_url` | Where the leaf remote connects to the hub: `nats.leaf_url` |
+| `hub_domain` | The hub's own JetStream domain: `nats.jetstream_domain`, or `hub` when it is not set |
 
-`hub_leaf_url` and `hub_domain` are `nats.leaf_url` and
-`nats.jetstream_domain` (`hub` when it is not set). If `nats.leaf_url` is empty,
-the route answers `503` and names the setting, rather than serve a config the
-agent would reject.
+| Response | When |
+| :--- | :--- |
+| `503` | `nats.leaf_url` is empty, so this hub is not set up for gateways. The answer names the setting. |
+| `409` | The Thing has a [device-held key](./concepts/nats-security.md#device-held-keys) and has not enrolled it. The answer names `POST /api/me/keys`. The Agent enrolls on that `409`, so `agent -leaf-config` works on a box that has never synced. |
 
-`jwt` is the Thing's user JWT, the one inside `creds`. For a
-[device-held key](./concepts/nats-security.md#device-held-keys), `creds` is
-empty, because the seed never left the device, and the agent builds the
-`.creds` from `jwt` and its own seed. Until that device has enrolled its key,
-the route answers `409` and names `POST /api/me/keys`.
+For a device-held key, the Agent builds the `.creds` from `jwt` and its own
+seed.
 
-**The route checks only that the caller is an authenticated Thing.** Everything
-it returns is public trust material or the caller's own credential. It does
-**not** return account seeds, signing keys or any `$SYS` *user* credential.
-[Leaf Nodes §3](./leaf-nodes.md#3-get-apimeleaf-config) describes each field
-and gives the reasons for the missing check.
-
-::: warning Do not add a device read branch to `nats_*` or `nebula_*`
-Extend this route instead. The route keeps the edge's exposure to a fixed list
-of named fields, not to rules that change for other reasons. See
-[Leaf Nodes §3](./leaf-nodes.md#3-get-apimeleaf-config).
-:::
+**The route checks only that the caller is an authenticated Thing.** The reasons
+are in [Leaf Nodes §3](./leaf-nodes.md#3-get-apimeleaf-config). To give the edge
+more data, extend this route. Do not add a device read branch to `nats_*` or
+`nebula_*` ([Authorization §6](./authorization.md#6-gateways-and-the-edge)).
 
 The field names are a **contract with the agent repository**. The agent reads
 them by name, so a rename breaks every deployed site.
@@ -238,17 +236,12 @@ identity a membership links to. See
 | `403` | The linked identity is **suspended** (`active = false`) |
 | `404` | No membership in the active organization, or no linked identity |
 
-::: note A suspended identity cannot rotate itself back to life
-pb-nats treats `active = false` as "revoked, issue nothing". A new credential
-would have a JWT issued *after* the account's revocation cutoff, and NATS would
-accept it. Without the `403`, this route would end the suspension. Owners and
-admins suspend and reactivate through the normal update rule on `nats_users`,
-or by [deactivating the device](./authorization.md#42-taking-a-device-out-of-service)
-that holds the identity.
+Why a suspended identity cannot rotate is in
+[Authorization §4](./authorization.md#self-service-rotation).
 
-Rotation does not retire a **leaked** file. `regenerate` signs again for the
-same seed, so the leaked `.creds` keeps working. Use `revoke`, which moves to a
-new key pair (owner/admin).
+::: note Rotation does not retire a leaked file
+`regenerate` signs again for the same seed, so the leaked `.creds` keeps
+working. Use `revoke`, which moves to a new key pair (owner/admin).
 :::
 
 ### `POST /api/me/keys`
@@ -283,12 +276,8 @@ request. `enrolled` names only the identities whose key was sent.
 | `404` | The Thing has no such identity |
 | `409` | A different key is already enrolled |
 
-The route writes with `app.Save()`, because the update rules on `nats_users`
-and `nebula_hosts` admit only an owner or admin. It repeats none of the key
-checks: pb-nats and pb-nebula refuse a write that changes `device_key`, replaces
-an enrolled key or sends an invalid or revoked one, for this route and for REST
-alike. An owner or admin pastes a key for a device with no Agent through the
-normal update rule, and the same checks apply.
+pb-nats and pb-nebula check the key, for this route and for REST alike. The
+rules they enforce are in [Authorization §4](./authorization.md#device-held-keys).
 
 ---
 
@@ -434,10 +423,8 @@ With [Synadia Cloud](./hosted-nats.md), only `rotate` works (from platform
 v0.33.0). The other two are refused.
 
 The route's `switch` statement is the allowlist. Each action sets one field,
-and an unknown action is rejected. `nats_accounts.updateRule` is
-Platform-Operator-only, because the record also holds the account limits the
-tenant bought and the signed account `jwt`. See
-[Authorization §4.1](./authorization.md#41-account-signing-keys).
+and an unknown action is rejected. Why this is a route and not a record update is
+in [Authorization §4.1](./authorization.md#41-account-signing-keys).
 
 ### `POST /api/org/nebula-ca/rotate`
 
@@ -464,8 +451,9 @@ tells you what to do.
 
 **The wait between steps is the point.** `prepare` makes the new trust reach
 every host before issuance moves.
-[Authorization §4.3](./authorization.md#43-rolling-a-nebula-ca) explains why
-the roll takes three steps and why the tenant controls it.
+Why the roll takes three steps is in
+[Overlay Network §5](./concepts/overlay.md#replacing-a-ca), and why the tenant
+controls it is in [Authorization §4.3](./authorization.md#43-rolling-a-nebula-ca).
 
 ---
 
@@ -496,7 +484,7 @@ by default. Protect it with `metrics.token` (Bearer or Basic) or a proxy.
   admin panel can. `users.updateRule` and every branch of `users.createRule`
   refuse `is_operator`, so an operator cannot create an operator.
 - **No server-side twin push.** Nothing in the platform applies a desired value
-  to a device. See [Architecture §4.3](./architecture.md#43-nothing-applies-desired-values).
+  to a device. See [The Digital Twin §3](./digital-twin.md#3-nothing-applies-desired-values).
 - **No HTTP API for JetStream and KV.** The browser creates streams and buckets
   over its own NATS connection. The caller's **NATS** permissions limit them,
   not API rules. The account's JetStream storage limits
@@ -507,8 +495,4 @@ by default. Protect it with `metrics.token` (Bearer or Basic) or a proxy.
 
 ## 7. Where to Go Next
 
-- Who can call what: [Authorization & Roles](./authorization.md)
 - The same operations from a terminal: [Stone CLI](./stone-cli.md)
-- The edge identity model behind `leaf-config`: [Leaf Nodes](./leaf-nodes.md)
-- Every check and metric: [Health & Metrics](./health-metrics.md)
-- Config keys the routes read: [Configuration Reference](./configuration.md)

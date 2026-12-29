@@ -1,13 +1,12 @@
 ---
-path: platform/agent
-nav_order: 130
+path: platform/devices/agent
+nav_order: 40
 ---
 # The Agent
 
 The **Stone-Age.io Agent** is a small management and observability daemon for
 Windows, Linux and FreeBSD, built on NATS. It connects your hardware to the Data
-Plane. It takes instructions only over a connection that it opened itself, so
-there is no inbound management API to expose, forward or firewall.
+Plane.
 
 With the Agent, a server or IoT gateway publishes telemetry that Layer 1 rules
 react to, Layer 2 stream processors aggregate, and Layer 3 tools archive. See
@@ -21,11 +20,8 @@ The Agent is one Go binary with no external dependencies.
 
 - **Small:** under 50 MB of RAM and very little CPU.
 - **No inbound management API:** every instruction arrives over the
-  authenticated NATS connection that the Agent opened outbound. You never need a
-  port forward to manage a device. It does have listening ports: `/ready` and
-  `/metrics` bind `127.0.0.1:10063` unless you set `observability.addr` empty,
-  and a site gateway hosts a NATS server that local devices connect *in* to.
-  See [§6](#6-what-listens-and-what-dials-out).
+  authenticated NATS connection that the Agent opened. What does listen is in
+  [§6](#6-what-listens-and-what-dials-out).
 - **Reconnects by itself:** it handles NATS reconnection and backoff.
 - **Cross-platform:** Windows services, Linux systemd and FreeBSD rc.d.
 
@@ -135,10 +131,6 @@ start, the Agent picks up the new credential.
 
 ### 2.2 Rotation
 
-Any identity can rotate its **own** NATS credential through
-`POST /api/me/nats-creds/rotate`. It takes no record id and writes one field.
-See [Authorization](./authorization.md).
-
 An Agent's credential rotates in two ways:
 
 - **From the device:** the `cmd.rotate_creds` command (§3.D).
@@ -147,11 +139,9 @@ An Agent's credential rotates in two ways:
 
 Rotation and Regenerate keep the same key pair, so an old `.creds` file keeps
 working. If a `.creds` file leaked, use **Revoke** on the NATS identity
-instead; see [Revocation and expiry](./concepts/nats-security.md#6-revocation-and-expiry).
-If the device itself is compromised, a Revoke is not enough, because the
-replacement goes to whoever holds the Agent's session: deactivate the Thing
-first ([Authorization §4.4](./authorization.md#44-a-leaked-credential-or-a-compromised-device)).
-The Agent picks up the replacement on its next sync.
+instead, and the Agent picks up the replacement on its next sync. If the device
+itself is compromised, a Revoke is not enough
+([Authorization §4.4](./authorization.md#44-a-leaked-credential-or-a-compromised-device)).
 
 Revocation needs no manual step at the edge. The credential sync does not use
 NATS, so it still works when NATS rejects the credential. The Agent exits, the
@@ -162,11 +152,10 @@ credential. **Deactivating** the Thing stops this recovery on purpose; see
 ### 2.3 Device-held keys
 
 A Thing provisioned with **Key held by device** keeps its own
-NATS seed and Nebula private key, and the platform holds only the public halves.
-The Agent makes each key pair on first boot, enrolls the public half with
-`POST /api/me/keys`, and builds its `.creds` from the JWT the platform signs.
-You configure nothing. **Revoke** empties the key, and the Agent enrolls a new
-one on its next sync. Key file names, the enrollment rule and recovery:
+NATS seed and Nebula private key
+([NATS Security §4](./concepts/nats-security.md#device-held-keys)). The Agent
+makes and enrolls each key, and you configure nothing. Key file names, the
+enrollment rule and recovery:
 [Device-Held Keys](./vendor/agent/docs/credentials.md#device-held-keys).
 
 ---

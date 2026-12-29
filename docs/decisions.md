@@ -1,6 +1,6 @@
 ---
-path: platform/decisions
-nav_order: 210
+path: platform/reference/decisions
+nav_order: 60
 ---
 # Decisions
 

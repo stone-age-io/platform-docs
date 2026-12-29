@@ -126,11 +126,8 @@ removes a value after a set age.
 
 **In Stone-Age.io:**
 
-- **The digital twin** uses two buckets: `twin` holds the state that devices
-  report, and `twin_desired` holds the state that people want. Keys are
-  `<kind>.<code>.<prop>`, such as `thing.S01.temp`. The console watches both
-  buckets over its NATS WebSocket connection. See
-  [Architecture §4](../architecture.md#4-the-digital-twin-concept-live-state).
+- **The digital twin** is two buckets, `twin` and `twin_desired`. See
+  [The Digital Twin](../digital-twin.md).
 - **Rules keep state** in KV, such as alarm status and presence keys. See
   [Automation §2](../automation.md#2-stateful-patterns-via-kv).
 
@@ -168,9 +165,7 @@ combine many buckets with the same name. See
 
 ::: warning Give each bucket one writer
 If the hub and a leaf both write one synced bucket, a conflict has no winner.
-The two values swap across the link without end. Each synced bucket must have
-one writer: the hub or the edge, never both. The Agent refuses to start if one
-bucket syncs in both directions.
+The two values swap across the link without end.
 :::
 
 ---
@@ -198,6 +193,6 @@ cannot read them unless an export and an import share them
 - How messages move before they are stored: [Messaging](./messaging.md)
 - Consumers that are safe to run twice: [Message Design §6](./message-design.md#6-make-each-consumer-safe-to-run-twice)
 - Who can manage streams and buckets: [NATS Security](./nats-security.md)
-- The twin in detail: [Architecture §4](../architecture.md#4-the-digital-twin-concept-live-state)
+- The twin in detail: [The Digital Twin](../digital-twin.md)
 - Buckets across a leaf link: [Leaf Nodes §6](../leaf-nodes.md#6-offline-autonomy-and-kv-bucket-sync)
 - Telemetry and events into long-term storage: [Observability](../observability.md)

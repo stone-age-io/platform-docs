@@ -1,6 +1,6 @@
 ---
-path: platform/glossary
-nav_order: 20
+path: platform/reference/glossary
+nav_order: 50
 ---
 # Glossary
 
@@ -43,9 +43,9 @@ each one works.
 | :--- | :--- | :--- |
 | **Thing** | A record for anything that produces or consumes data, or an asset you want to track. It is an auth record, and it can carry the device's NATS and Nebula identities. | [Platform Entities §3](./platform-ui-entities.md#3-things) |
 | **Account** (NATS Account) | The tenant boundary on the bus. Each Organization has one, signed by the NATS Operator. Another account cannot see its subjects, streams or buckets unless an export and an import share them. | [Architecture §3](./architecture.md#3-multi-tenancy--infrastructure-isolation) |
-| **subject** | The dot-separated name a NATS message is published to, such as `camera.CA-9KD-4PX.evt.motion`. Subscribers match subjects with wildcards: `*` matches one token, `>` matches all remaining tokens. NATS permissions are lists of subjects. These docs number a subject's tokens from 0, as rule-router's `{@subject.N}` does. ADR 0002 and the Helpdesk protocol number them from 1. | [Connectivity §1](./connectivity.md#core-pubsub--subject-namespacing) |
+| **subject** | The dot-separated name a NATS message is published to, such as `camera.CA-9KD-4PX.evt.motion`. Subscribers match subjects with wildcards: `*` matches one token, `>` matches all remaining tokens. NATS permissions are lists of subjects. These docs number a subject's tokens from 0, as rule-router's `{@subject.N}` does. ADR 0002 and the Helpdesk protocol number them from 1. | [Connectivity §1](./connectivity.md#subjects) |
 | **JetStream** | The NATS persistence layer. A **stream** stores the messages on chosen subjects, so consumers can read history. Core NATS stores nothing. | [Connectivity §1](./connectivity.md#jetstream) |
 | **KV** (key-value bucket) | A JetStream stream used as a key-value store. It keeps the latest value for each key. The twin is in KV. | [Connectivity §1](./connectivity.md#key-value-buckets-live-state) |
 | **leaf** (leaf node) | A NATS server that connects out to the central cluster, usually at a site. Local devices keep working when the link is down. It runs on a gateway. | [Leaf Nodes](./leaf-nodes.md) |
 | **domain** (JetStream domain) | The name that separates the JetStream data on one server from another's, so a leaf and the hub can each have a bucket with the same name. A leaf's domain is its Thing's code. | [Leaf Nodes §3](./leaf-nodes.md#the-domain-is-the-code-computed-and-never-stored) |
-| **twin** (reported / desired) | The live state of a Thing or Location, in two KV buckets with one writer each. `twin` holds **reported** state, written by the device. `twin_desired` holds **desired** state, written at the hub by people and rules. The platform delivers a desired value but does not apply it. | [Architecture §4](./architecture.md#4-the-digital-twin-concept-live-state) |
+| **twin** (reported / desired) | The live state of a Thing or Location, in two KV buckets with one writer each. `twin` holds **reported** state, written by the device. `twin_desired` holds **desired** state, written at the hub by people and rules. The platform delivers a desired value but does not apply it. | [The Digital Twin](./digital-twin.md) |

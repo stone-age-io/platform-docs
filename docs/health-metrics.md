@@ -1,6 +1,6 @@
 ---
-path: platform/health-metrics
-nav_order: 180
+path: platform/operate/health-metrics
+nav_order: 50
 ---
 # Health & Metrics
 
@@ -447,5 +447,4 @@ The Control Plane's keys (`readiness.interval`, `readiness.timeout`,
 
 ## 8. Where to Go Next
 
-- Telemetry history: [Observability](./observability.md)
 - The production checklist: [Operations §7](./operations.md#7-production-checklist)

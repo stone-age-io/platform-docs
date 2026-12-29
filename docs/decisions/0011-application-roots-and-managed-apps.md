@@ -1,5 +1,5 @@
 ---
-path: platform/decisions/0011-application-roots-and-managed-apps
+path: platform/reference/decisions/0011-application-roots-and-managed-apps
 nav_order: 110
 ---
 # ADR 0011: One Owner per Root Token, Server Names, and Managed Applications

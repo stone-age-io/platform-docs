@@ -1,6 +1,6 @@
 ---
-path: platform/stability
-nav_order: 205
+path: platform/reference/stability
+nav_order: 30
 ---
 # Stability and the 1.0 Contract
 
@@ -43,7 +43,7 @@ a record or a payload is an addition, not a break.
 | Surface | What is stable | Reference |
 | :--- | :--- | :--- |
 | The twelve platform routes | The path, the method, who can call it, the request fields and the response fields | [API Reference §1](./api-reference.md#1-the-whole-surface) |
-| `GET /api/me/leaf-config` | The eleven field names. The Agent reads them by name. | [Leaf Nodes §3](./leaf-nodes.md#3-get-apimeleaf-config) |
+| `GET /api/me/leaf-config` | The eleven field names. The Agent reads them by name. | [API Reference §3](./api-reference.md#get-apimeleaf-config) |
 | `GET /api/me/inventory` | The field names, that an empty optional field is left out, and `403` for a Thing without `reads_inventory`. The history service reads the fields by name. | [API Reference §3](./api-reference.md#get-apimeinventory) |
 | `POST /api/me/keys` | The body fields `nats_public_key` and `nebula_public_key`, the `enrolled` response, `200` for the key already enrolled and `409` for a different one. The Agent sends the fields by name and acts on the status. | [API Reference §3](./api-reference.md#post-apimekeys) |
 | `GET /api/ready` | The response fields, the four states, the check names, and `503` only on `fail` | [Health & Metrics §2](./health-metrics.md#2-get-apiready) |
@@ -69,7 +69,7 @@ a record or a payload is an addition, not a break.
 | Generated codes | The `PFX-XXX-XXX` shape and its alphabet | [Thing Types §3](./thing-types.md#generated-codes) |
 | The default subject | `{thing_type_code}.{thing}.{operation_suffix}`, and the four template variables | [Thing Types §3](./thing-types.md#3-subject-templates-and-resolution) |
 | A Thing's login email | `<thing code>@<organization code>.thing.local` | [API Reference §4](./api-reference.md#post-apiorgthings) |
-| The twin | The bucket names `twin` and `twin_desired`, the key shape `<kind>.<code>.<prop>`, and one writing side for each bucket | [Architecture §4](./architecture.md#4-the-digital-twin-concept-live-state) |
+| The twin | The bucket names `twin` and `twin_desired`, the key shape `<kind>.<code>.<prop>`, and one writing side for each bucket | [The Digital Twin](./digital-twin.md) |
 | A leaf's JetStream domain | The gateway Thing's code | [Leaf Nodes §3](./leaf-nodes.md#the-domain-is-the-code-computed-and-never-stored) |
 | A QR label's payload | The bare code | [Platform Entities §5](./platform-ui-entities.md#5-codes-and-qr-labels) |
 | A Location's `path` | Codes from the root down, with `/` between them and at both ends | [Platform Entities §2](./platform-ui-entities.md#2-locations) |
@@ -164,6 +164,4 @@ deployment:
 
 ## 5. Where to Go Next
 
-- The versions these docs describe: [Versions](./versions.md)
-- How to upgrade: [Operations §5](./operations.md#5-upgrades)
 - Why the surfaces have this shape: [Decisions](./decisions.md)

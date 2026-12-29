@@ -1,6 +1,6 @@
 ---
-path: platform/observability
-nav_order: 170
+path: platform/data/observability
+nav_order: 30
 ---
 # Observability
 
@@ -155,8 +155,7 @@ The channel in the subject picks the store
   ([Thing Types §3](./thing-types.md#3-subject-templates-and-resolution)).
 - **Text in telemetry is not kept.** A text field never becomes a label,
   because nothing bounds it. Put a text fact in an event or in the twin.
-- **A stream must never hold `cmd`.** It would answer each request with its own
-  ack, ahead of the device. Give each kind two filters, `{kind}.*.telemetry.>`
+- **A stream must never hold `cmd`** ([Thing Types §3](./thing-types.md#default-prefix)). Give each kind two filters, `{kind}.*.telemetry.>`
   and `{kind}.*.evt.>`, not `{kind}.>`.
 - **An event never holds a secret, and it names a person only by a code or an
   id** ([Message Design §4](./concepts/message-design.md#leave-out-what-readers-must-not-see)).
@@ -320,10 +319,4 @@ system.
 
 ## 9. Where to Go Next
 
-- How to run the history service, what it stores and its endpoints:
-  [History](./vendor/services/docs/history.md)
-- Why history works this way: [ADR 0010](./decisions/0010-history-service.md)
-- The layer model: [Platform Layers](./platform-layers.md)
 - Layer 1 alert patterns: [Automation](./automation.md)
-- The platform's own readiness checks and metrics:
-  [Health & Metrics](./health-metrics.md)

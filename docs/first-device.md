@@ -1,6 +1,6 @@
 ---
-path: platform/first-device
-nav_order: 54
+path: platform/start/first-device
+nav_order: 30
 ---
 # Connect Your First Device
 
@@ -46,7 +46,7 @@ choice, and one role then serves the whole fleet. To limit each device to its
 own subjects, leave the role's publish list empty and put
 `temp-probe.<thing code>.>` in the publish permissions of that device's NATS
 user. The platform combines the two lists
-([Connectivity §1](./connectivity.md#core-pubsub--subject-namespacing)).
+([NATS Roles §1](./nats-permissions.md#1-roles-and-users)).
 
 ---
 

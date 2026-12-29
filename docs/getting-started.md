@@ -1,6 +1,6 @@
 ---
-path: platform/getting-started
-nav_order: 50
+path: platform/start/getting-started
+nav_order: 10
 ---
 # Getting Started
 
@@ -38,10 +38,8 @@ organization is your own organization, `Operator`.
 - All data is on the `/data` volume: the database, the NATS config, the account
   JWTs and the JetStream store. Back up the whole volume
   ([Operations §3.5](./operations.md#35-the-container)).
-- **Check the free disk.** By default, the NATS server reserves 1 GiB of
-  JetStream storage for each organization, and it offers 75% of the free disk.
-  So you need about 1.4 GiB free for each organization, your own included. An
-  organization that does not fit gets no JetStream, and so no twin
+- **Check the free disk.** You need about 1.4 GiB free for each organization,
+  your own included. An organization that does not fit gets no JetStream, and so no twin
   ([Health & Metrics §2](./health-metrics.md#control-plane-checks)).
 - **For real data, set the encryption keys before the first run.** Encryption
   at rest is off by default, and turning it on later does not encrypt what is
@@ -161,7 +159,7 @@ To send messages, your membership in the organization needs a NATS identity. In
 the console:
 
 1. Under **NATS → Roles**, create a **Role**. Fill in its permissions, because
-   [an empty allow list grants nothing](./connectivity.md#core-pubsub--subject-namespacing):
+   [an empty allow list grants nothing](./nats-permissions.md#2-an-empty-allow-list-grants-nothing):
    - **Publishing → Allow Subjects:** `test.>`
    - **Subscribing → Allow Subjects:** `test.>` and `_INBOX.>`. Replies to
      requests arrive on `_INBOX` subjects.

@@ -1,5 +1,5 @@
 ---
-path: platform/decisions/0009-thing-credentials-in-kit
+path: platform/reference/decisions/0009-thing-credentials-in-kit
 nav_order: 90
 ---
 # ADR 0009: Applications Keep Their Own Thing Credentials, Through the Kit

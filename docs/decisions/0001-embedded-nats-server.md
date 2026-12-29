@@ -1,5 +1,5 @@
 ---
-path: platform/decisions/0001-embedded-nats-server
+path: platform/reference/decisions/0001-embedded-nats-server
 nav_order: 10
 ---
 # ADR 0001: Embed the NATS Server in the Control Plane Binary
@@ -11,7 +11,7 @@ nav_order: 10
 
 ---
 
-> **Amended 2026-11-10: the topology ladder is not free of data migration.** A rehearsal on nats-server 2.14.2 showed that a standalone server that gains a `cluster` block deletes its existing streams and KV buckets as orphans. So rung 1 to rung 2 loses JetStream data, not only rung 2 to rung 3 as [The sharp edge](#the-sharp-edge) says. The prototype in [Verification](#verification) joined a second node to a server with no stored data. The runbook in [Operations §5.5](../operations.md#55-moving-the-nats-server-out-of-the-control-plane) has the tested paths.
+> **Amended 2026-11-10: the topology ladder is not free of data migration.** A rehearsal on nats-server 2.14.2 showed that a standalone server that gains a `cluster` block deletes its existing streams and KV buckets as orphans. So rung 1 to rung 2 loses JetStream data, not only rung 2 to rung 3 as [The sharp edge](#the-sharp-edge) says. The prototype in [Verification](#verification) joined a second node to a server with no stored data. The runbook in [Move NATS](../move-nats.md) has the tested paths.
 
 ---
 
@@ -76,7 +76,7 @@ Because the embedded server is an ordinary server reading an ordinary config, th
 
 Rung 2 is reached by adding a `cluster` block to both configs. Rung 3 is reached by turning `--nats` off.
 
-> **Amended 2026-11-11:** neither move is only a config edit. Rung 1 to rung 2 loses JetStream data (see the amendment at the top), and leaving a cluster takes the multi-step procedure in [Operations §5.5](../operations.md#removing-the-embedded-node-from-a-cluster-you-already-run).
+> **Amended 2026-11-11:** neither move is only a config edit. Rung 1 to rung 2 loses JetStream data (see the amendment at the top), and leaving a cluster takes the multi-step procedure in [Move NATS](../move-nats.md#removing-the-embedded-node-from-a-cluster-you-already-run).
 
 <center>
 ```mermaid
@@ -185,7 +185,7 @@ This needs a written runbook before `--nats` ships, not after. People hit this e
 
 ## As implemented
 
-Shipped as `stone-age serve --nats` (`nats.embedded` in `config.yaml`), off by default, loading `./nats-config/nats.conf`. Guidance for running it lives in [Operations §2.1](../operations.md#21-where-the-nats-server-runs) and the migration runbook in [§5.5](../operations.md#55-moving-the-nats-server-out-of-the-control-plane).
+Shipped as `stone-age serve --nats` (`nats.embedded` in `config.yaml`), off by default, loading `./nats-config/nats.conf`. Guidance for running it lives in [Operations §2.1](../operations.md#21-where-the-nats-server-runs) and the migration runbook in [Move NATS](../move-nats.md).
 
 Two deviations from the plan above, both forced:
 

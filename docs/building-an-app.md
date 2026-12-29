@@ -1,6 +1,6 @@
 ---
-path: platform/building-an-app
-nav_order: 165
+path: platform/data/building-an-app
+nav_order: 40
 ---
 # Building an Application on the Platform
 
@@ -238,9 +238,6 @@ is an example with three kinds of process.
 
 ## 10. Where to Go Next
 
-- Subjects, payloads, duplicates and bad messages: [Message Design](./concepts/message-design.md)
-- The decisions this page follows: [ADR 0008](./decisions/0008-application-namespace.md)
-- A device from start to finish: [Your First Device](./first-device.md)
 - Three complete contracts: [Helpdesk protocol](./vendor/helpdesk/docs/protocol.md),
   [Access control protocol](./vendor/access-control/docs/protocol.md),
   [Kiosk protocol](./vendor/kiosk/docs/protocol.md)

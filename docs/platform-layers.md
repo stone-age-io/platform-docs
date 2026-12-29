@@ -1,6 +1,6 @@
 ---
-path: platform/platform-layers
-nav_order: 30
+path: platform/design/platform-layers
+nav_order: 20
 ---
 # Platform Layers
 
@@ -149,13 +149,9 @@ the engine publishes, it does not coordinate commits.
 **Components:** eKuiper, Benthos / RedPanda Connect, Wombat, or any stream
 processor that reads from and publishes to NATS.
 
-Layer 2 does computation that needs state across events: sliding windows,
-aggregations, joins and retraction of earlier results. It reads from and
-publishes to the same NATS subjects as your Layer 1 rules, and the two share
-nothing else.
-
-When you need one, how it hands off to Layer 1, and which processor to pick:
-[Stream Processing](./stream-processing.md).
+Layer 2 does computation that needs state across events, on the same NATS
+subjects as your Layer 1 rules. When you need one, how it hands off to Layer 1,
+and which processor to pick: [Stream Processing](./stream-processing.md).
 
 ---
 
@@ -296,9 +292,5 @@ of them without changes to the others.
 
 ## 9. Where to Go Next
 
-- Control Plane and Data Plane: [Architecture](./architecture.md)
 - Layer 0: [Connectivity](./connectivity.md), [Platform Entities](./platform-ui-entities.md), [The Console](./console.md)
-- Layer 1: [Automation](./automation.md)
-- Layer 2: [Stream Processing](./stream-processing.md)
-- Layer 3: [Observability](./observability.md)
 - The edge, all layers: [The Agent](./agent.md)

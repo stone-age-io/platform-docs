@@ -1,6 +1,6 @@
 ---
-path: platform/stone-cli
-nav_order: 100
+path: platform/manage/stone-cli
+nav_order: 50
 ---
 # Stone CLI
 
@@ -295,10 +295,9 @@ stone nebula-host edit edge-west                             # opens $EDITOR as 
 ### Provisioning a real device
 
 `thing create` writes only an inventory record. For a device that must connect,
-use `thing provision`. It calls [`POST /api/org/things`](./api-reference.md),
-which creates the Thing, its NATS identity and its Nebula host in **one
-server-side transaction**. A failure leaves no orphaned credential or overlay
-IP.
+use `thing provision`. It calls
+[`POST /api/org/things`](./api-reference.md#post-apiorgthings), which creates
+the Thing and both identities in one transaction.
 
 ```sh
 stone thing provision --code gw-01 --name "Gateway 01" \
@@ -319,21 +318,20 @@ stone thing provision --code gw-01 --name "Gateway 01" \
 identities. A member can provision with both modes at `none`. The organization
 comes from your active context.
 
-**Device-held keys.** Add `--nats-device-key`
-and `--nebula-device-key` to an `auto` mode, and the device makes its own key
-pairs. The platform holds only the public halves, and issues no credential until
-the device's Agent enrolls its keys. For a device with no Agent, pass the public
-keys at provision (`--nats-public-key` from `nk -gen user -pubout`,
-`--nebula-public-key @host.pub` from `nebula-cert keygen`), or later:
+**Device-held keys.** Add `--nats-device-key` and `--nebula-device-key` to an
+`auto` mode, and the device makes its own key pairs
+([NATS Security §4](./concepts/nats-security.md#device-held-keys)). For a device
+with no Agent, pass the public keys at provision (`--nats-public-key` from
+`nk -gen user -pubout`, `--nebula-public-key @host.pub` from
+`nebula-cert keygen`), or later:
 
 ```sh
 stone nats-user update device-01 --public-key UDXU4R…
 stone nebula-host update gw-01 --public-key @host.pub
 ```
 
-The choice is made at provision and cannot be changed. A key can be set only
-while the identity has none. See
-[NATS Security §4](./concepts/nats-security.md#device-held-keys).
+The choice cannot change after provision. A key can be set only while the
+identity has none.
 
 **Reading the inventory.** A Thing that runs
 the history service needs `reads_inventory` before
@@ -407,12 +405,10 @@ stone thing update reader-01 --active=true         # return to service
 ```
 
 ::: warning `--active=false` is not a status label
-It is the same as the console's Deactivate button. It ends the device's
-sessions, suspends its NATS identity and blocklists its Nebula certificate.
+It is the same as the console's Deactivate button, and it cuts the device off
+([Authorization §4.2](./authorization.md#42-taking-a-device-out-of-service)).
 Reactivating issues a *new* `.creds` file, so give the device the new file.
 Owner/Admin only.
-[Authorization §4.2](./authorization.md#42-taking-a-device-out-of-service) has
-the four effects and when each one applies.
 
 This matters most for `apply`. `pull` writes `active` into the workspace YAML,
 so a file with `active: false` decommissions real hardware on the next `apply`.
@@ -432,20 +428,12 @@ stone nebula ca-rotate commit       # switch issuance to it, re-sign every activ
 stone nebula ca-rotate finish       # drop the outgoing CA
 ```
 
-**`ca-rotate` has three steps, and you must wait between them.**
-[Authorization §4.3](./authorization.md#43-rolling-a-nebula-ca) explains why.
+**Wait between the steps.** After `prepare`, wait until every host has fetched
+its config. What each step does, and when it is refused, is in the
+[API Reference](./api-reference.md#post-apiorgnebula-carotate).
 
-- `prepare` changes no issuance and is fully reversible. Wait here until every
-  host has fetched.
-- You can run `commit` again. It re-signs only the hosts still on the old CA,
-  which is how you finish a partial sweep.
-- `finish` is refused while any active host still has a certificate from the
-  old CA. The error names the host.
-
-Owner/Admin of the active organization only. It takes no id: the CA comes from
-your active org. You cannot renew a CA, only rotate it, so start months before
-it expires. `stone nebula-ca ls` shows the date. See
-[Authorization §4.3](./authorization.md#43-rolling-a-nebula-ca).
+Owner/Admin of the active organization only. You cannot renew a CA, only rotate
+it, so start months before it expires. `stone nebula-ca ls` shows the date.
 
 **A network's `cidr_range` is fixed once the network exists.** Host
 certificates carry it, and changing it would re-sign none of them, so every host
@@ -576,18 +564,11 @@ server and stops. It is not a reconciliation loop like Flux or Argo CD.
 | Detects drift when someone edits in the console | ⚠️ When you run `apply --dry-run --exit-code`, and at `apply`, which refuses a file older than its record | ✅ Continuously |
 | Runs unattended in a control loop | ❌ You run it | ✅ |
 
-- **The workspace is not the source of truth.** It is a snapshot from the last
-  `pull`, plus your edits. A Thing someone created in the console this morning
-  is not in your workspace until you pull again.
-- **A refused file means someone changed the record.** If people share a
-  workspace, `pull` before `apply`, as you would `git pull` before a push.
-  `--force` makes the last `apply` win.
-- **Deletion is manual.** Removing a file does nothing. This protects you from a
-  stray `rm -rf`, but git history does not show the current server state.
-
-Do not build a process that expects convergence. For the same reason,
-[Operations §3](./operations.md#3-backups) treats a workspace as an audit and
-rebuild aid, **not** a backup.
+**The workspace is not the source of truth.** It is a snapshot from the last
+`pull`, plus your edits, so git history does not show the current server state.
+If people share a workspace, `pull` before `apply`, as you would `git pull`
+before a push. For the same reason, [Operations §3](./operations.md#3-backups)
+treats a workspace as an audit and rebuild aid, **not** a backup.
 
 ### Templates: one folder for many organizations
 
@@ -669,7 +650,7 @@ stone js stream delete CAMERA
 ```
 
 Do not write the `twin` bucket by hand. The device is its one writer
-([Architecture §4.1](./architecture.md#41-two-buckets-one-writer-each)).
+([The Digital Twin §1](./digital-twin.md#1-two-buckets-one-writer-each)).
 
 The console's digital twin and KV Dashboard use the same buckets and streams,
 and so do the rule engine and stream processors. See
@@ -744,32 +725,23 @@ stone nats creds rotate      # rotate my own credential (any role, incl. dashboa
 stone nats sync-context      # then write the local creds file again
 ```
 
-`creds rotate` returns `403` while your identity is suspended. A rotation mints
-a credential issued after the revocation cutoff, so it would end the
-suspension.
+`creds rotate` returns `403` while your identity is suspended
+([Authorization §4](./authorization.md#self-service-rotation)).
 
-Three operations change a NATS identity's credential. Only one takes it out of
-service:
-
-| Operation | What it does | Use it when |
-| :--- | :--- | :--- |
-| `--regenerate` | Signs a new JWT for the **same** key. Copies of the old file keep working. | A JWT field changed, or a device lost its file. |
-| `--revoke` | Makes a new key pair and puts the **old** public key on the account's revocation list. Every copy of the old file is rejected permanently: at the hub at once, and on a site's leaf node at its next refresh ([Leaf Nodes §8.1](./leaf-nodes.md#81-what-reaches-a-site-and-when)). The record gets a working replacement and **stays active**. | Credentials leaked. Give the new file to the real holder. |
-| `active` to `false` | Revokes the key and issues **nothing**. Setting it back to `true` issues a new credential. The old one stays revoked. | The identity must stop connecting. |
+Three operations change a NATS identity's credential. What each one does to an
+old `.creds` file is in
+[NATS Security §6](./concepts/nats-security.md#6-revocation-and-expiry):
 
 ```sh
-stone nats-user update device-01 --revoke        # leaked: kill every copy, issue a replacement
+stone nats-user update device-01 --regenerate    # new JWT, same key: a device lost its file
+stone nats-user update device-01 --revoke        # leaked: refuse every copy, issue a replacement
 stone thing update reader-01 --active=false      # a device: suspend through the Thing (§4)
 stone nats-user update svc-01 --active=false     # an identity with no Thing (owner/admin)
 ```
 
 ::: note Suspend a device through its Thing
-For a device, suspend the **Thing**. Its `active` flag suspends the linked NATS
-identity, its sessions and its Nebula host. While the Thing is deactivated, the
-server refuses a change to `active` on its NATS user. Use
-`stone nats-user update <username> --active=false` only for an identity with no
-Thing. `pull` leaves out `active` on
-`things` and `nats_users`, so a pulled workspace cannot change it.
+While a Thing is deactivated, the server refuses a change to `active` on its NATS
+user.
 :::
 
 See [Authorization §4](./authorization.md#4-the-row-scoped-credential-model).
@@ -867,8 +839,6 @@ When command shapes change, update both files.
 
 ## 10. Limitations
 
-- `apply` never deletes server records that have no local file.
-- No JetStream **consumer** management. Use the `nats` CLI.
 - `nats-account` and `nebula-ca` are read-only for every tenant role. Only a
   Platform Operator can update them. Owners and admins manage signing keys with
   `stone nats account-keys`, not `stone nats-account update`.
@@ -891,11 +861,5 @@ When command shapes change, update both files.
 
 ## 11. Where to Go Next
 
-- Start a server for `stone`: [Getting Started](./getting-started.md)
-- The records the CLI manages: [Platform Entities](./platform-ui-entities.md)
-- What your role can change: [Authorization & Roles](./authorization.md)
-- The HTTP routes behind non-record commands: [API Reference](./api-reference.md)
 - Thing Types and operations: [Thing Types](./thing-types.md)
-- How per-membership NATS credentials fit the account model: [Connectivity](./connectivity.md)
-- Declarative configuration at a site: [Leaf Nodes](./leaf-nodes.md)
 - Server config keys and `STONE_AGE_*` variables: [Configuration Reference](./configuration.md)

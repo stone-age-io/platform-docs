@@ -1,6 +1,6 @@
 ---
-path: platform/dashboards
-nav_order: 70
+path: platform/manage/dashboards
+nav_order: 40
 ---
 # Dashboards & Widgets
 
@@ -13,7 +13,7 @@ All of it runs over **the browser's own NATS connection**. There is no
 server-side rendering and no database polling. When a value changes on the bus,
 the widget updates. A widget can see and do only what the viewer's NATS
 credential permits. That permission is set per identity in
-[Connectivity](./connectivity.md) and does not depend on the console role.
+its [NATS role](./nats-permissions.md) and does not depend on the console role.
 
 ![A dashboard with live cold-chain readings from the demo tenant](https://raw.githubusercontent.com/stone-age-io/platform/main/docs/images/dashboard.png)
 
@@ -389,19 +389,13 @@ To set up the screen:
 ## 8. Live State is not a widget
 
 The twin browser on a Thing or Location detail view is separate from the
-Visualizer. It shows the KV keys under `thing.<code>` or `location.<code>`, with
-reported and desired values side by side. See
-[The Console §3](./console.md#3-the-digital-twin) and
-[Architecture §4](./architecture.md#4-the-digital-twin-concept-live-state).
-
-A KV or KV Table widget can read the same buckets, but it shows one bucket. The
-twin view compares reported and desired values and shows where they differ.
+Visualizer ([The Console §3](./console.md#3-the-digital-twin)). A KV or KV Table
+widget can read the same buckets, but it shows one bucket. The twin view
+compares reported and desired values and shows where they differ.
 
 ---
 
 ## 9. Where to Go Next
 
-- What a widget can see: [Connectivity](./connectivity.md) (NATS roles and permissions)
-- Subject contracts for the Publisher: [Thing Types](./thing-types.md)
-- The live-state model: [Architecture §4](./architecture.md#4-the-digital-twin-concept-live-state)
+- The live-state model: [The Digital Twin](./digital-twin.md)
 - Actions from values: [Automation](./automation.md)

@@ -1,5 +1,5 @@
 ---
-path: platform/decisions/0010-history-service-implementation
+path: platform/reference/decisions/0010-history-service-implementation
 nav_order: 101
 ---
 # ADR 0010: Implementation Notes

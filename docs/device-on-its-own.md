@@ -1,6 +1,6 @@
 ---
-path: platform/device-on-its-own
-nav_order: 125
+path: platform/devices/device-on-its-own
+nav_order: 30
 ---
 # A Device on Its Own
 
@@ -54,7 +54,7 @@ twin, read its desired state, or take its replies. For Thing `S01` with prefix
 
 A device that only publishes events needs the first row. The rest are for a
 device that reports live state, takes desired state, or answers commands.
-[Architecture §4](./architecture.md#4-the-digital-twin-concept-live-state) owns
+[The Digital Twin](./digital-twin.md) owns
 what belongs in `twin` and `twin_desired`, and the rule that the device writes
 the first while operators write the second.
 
@@ -62,7 +62,7 @@ Because the code appears in every subject, the list is per Thing and goes in
 the Thing's own NATS user rather than in a shared role. A shared role with the
 code wildcarded (`$KV.twin.thing.*.>`) is less work and lets every Thing of
 that type write every other's twin. For how roles and users relate, see
-[Authorization](./authorization.md).
+[NATS Roles and Permissions](./nats-permissions.md).
 
 ---
 
@@ -125,7 +125,7 @@ usually doing.
 
 - An ESP32, in C++ or in ESPHome: the [Firmware](./vendor/stone-esp32/README.md) section
 - The Thing, its identity and its permissions: [Connect Your First Device](./first-device.md)
-- What the device writes, and what operators write: [Architecture §4](./architecture.md#4-the-digital-twin-concept-live-state)
+- What the device writes, and what operators write: [The Digital Twin](./digital-twin.md)
 - A site that works when its link is down: [Leaf Nodes](./leaf-nodes.md)
 - A device you manage remotely: [The Agent](./agent.md)
 - Declare what the device publishes: [Thing Types](./thing-types.md)

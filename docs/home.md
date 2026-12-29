@@ -45,9 +45,7 @@ examples of [how to build an application](./building-an-app.md).
 ## Start here
 
 - **New to the platform:** [Getting Started](./getting-started.md) runs it in one
-  container and seeds a demo.
-- **Adding a customer:** [Onboard a Tenant](./onboard-a-tenant.md).
-- **Connecting a device:** [Connect Your First Device](./first-device.md).
+  container and seeds a demo. The [Platform](./index.md) page lists the rest.
 - **New to NATS:** [Messaging](./concepts/messaging.md), then
   [NATS Security](./concepts/nats-security.md).
 - **Installing an agent:** the [Linux](./vendor/agent/docs/linux.md),
@@ -65,5 +63,4 @@ examples of [how to build an application](./building-an-app.md).
   [edge controller](./vendor/access-control/docs/controller.md) pages.
 - **Running a tool crib:** the [Kiosk overview](./vendor/kiosk/docs/overview.md),
   then its [central controller](./vendor/kiosk/docs/controller.md) for a fleet of kiosks.
-- **Going to production:** the [Operations checklist](./operations.md#7-production-checklist).
 - **Looking up a term:** [Glossary](./glossary.md).

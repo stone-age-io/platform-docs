@@ -1,6 +1,6 @@
 ---
-path: platform/connectivity
-nav_order: 120
+path: platform/devices/connectivity
+nav_order: 10
 ---
 # Connectivity
 
@@ -17,7 +17,7 @@ NATS carries all platform messaging, from simple telemetry to durable streams.
 This is a short overview. See the [NATS documentation](https://docs.nats.io)
 for detail.
 
-### Core Pub/Sub & Subject Namespacing
+### Subjects
 
 NATS sends messages to **subjects**. Each NATS account has its own subject
 namespace, so two accounts can use the same subject without sharing data. The
@@ -33,12 +33,8 @@ default Stone-Age.io pattern puts the Thing Type first:
   `telemetry`. The history service keeps only `telemetry` and `evt`, and it
   reads the channel from token 2
   ([Message Design §2](./concepts/message-design.md#2-identity-in-the-subject-facts-in-the-payload)).
-- **No location by default.** Things move. A subject built from the current
-  location would move with the Thing, split its history across two sites, and
-  leave its NATS permissions on the old site. A Thing code is already unique in
-  the organization, which is the NATS account. See
-  [Thing Types](./thing-types.md#two-constraints-worth-knowing-before-you-design-a-prefix)
-  and [ADR 0003](./decisions/0003-human-friendly-codes-and-default-subject.md).
+- **No location by default,** because Things move
+  ([Thing Types §3](./thing-types.md#two-constraints-worth-knowing-before-you-design-a-prefix)).
 - **The Agent uses the same shape.** It is a management daemon, not a device
   with a Thing Type contract. Its subjects are `{subject_prefix}.{code}.…`, so a
   gateway's heartbeat is `agents.gw-99.heartbeat`. See
@@ -47,57 +43,18 @@ default Stone-Age.io pattern puts the Thing Type first:
   `{thing_type_code}` (or a custom prefix) and the operation suffix come from the
   Thing Type. See [Thing Types](./thing-types.md).
 - **Wildcards** match subject tokens. Subscribe to `camera.>` for every camera
-  message, or `camera.*.evt.motion` for every camera's motion events. With the
-  type first, one JetStream stream can hold one kind of Thing, on
-  `camera.*.telemetry.>` and `camera.*.evt.>`. Do not give a stream `camera.>`:
-  it would also capture `cmd`, and answer each request ahead of the device
-  ([Thing Types](./thing-types.md#default-prefix)).
+  message, or `camera.*.evt.motion` for every camera's motion events. A stream
+  needs narrower filters ([Thing Types §3](./thing-types.md#default-prefix)).
 - **You can change the layout.** The platform enforces only what an empty
-  prefix resolves to and which characters a code can contain. A Thing Type can
-  add `{location}` (`freezer.{location}` for equipment that never moves, with
-  the Thing's code after the channel), and an application can own its own tree, such as `acc.>` or `kiosk.>`
-  in the demo. The account owner decides the rest.
+  prefix resolves to and which characters a code can contain
+  ([Thing Types §3](./thing-types.md#subject-layout-past-the-default-is-guidance)).
 
 **Subjects are the contract between layers.** Rules, stream processors and
 observability consumers name their inputs and outputs by subject. Set a clean
 prefix on a Thing Type once, and every Thing of that type follows it.
 
-Subject permissions belong to the NATS user, usually through a reusable **NATS
-Role** (`nats_roles`) with optional per-user overrides. Permissions are publish
-and subscribe allow and deny patterns. Deny is evaluated after allow, so with
-wildcards you can express complex cases.
-
-**An empty allow list grants nothing.** The role's lists and the user's own
-lists are combined. If together they allow no subject in one direction, the
-signed JWT denies everything in that direction. To allow everything in the
-account, write `>` explicitly. Publish and subscribe are separate, so a role
-with only subscribe subjects gives a subscribe-only user. Two request/reply
-details follow from this:
-
-- A user that **sends** requests needs `_INBOX.>` on subscribe to receive the
-  replies. It is not added for you.
-- A user that **answers** requests needs either *Response Permissions* on its
-  role, or `_INBOX.>` on publish.
-- A NATS micro service that should be **discoverable** needs `$SRV.>` on
-  subscribe. The Agent is one ([The Agent §3E](./agent.md#e-service-discovery)),
-  and so are access-control's two binaries
-  ([protocol](./vendor/access-control/docs/protocol.md#service-discovery)),
-  the helpdesk ([protocol](./vendor/helpdesk/docs/protocol.md#1-the-whole-surface)),
-  the kiosk's three binaries ([protocol](./vendor/kiosk/docs/protocol.md#6-service-discovery)),
-  watchdog ([watchdog](./vendor/services/docs/watchdog.md))
-  and rule-router
-  ([observability](./vendor/rule-router/docs/12-observability.md#service-discovery)).
-
-**A role limit left unset is `-1`, and `0` is refused.** A role's
-`max_subscriptions`, `max_data` and `max_payload` go into each user JWT it
-signs. On a role, `-1` means the role sets no limit of its own, and the
-account's limit still applies, because NATS uses the lower of the two. In a
-JWT, `0` means none: a credential with 0 subscriptions is disconnected as soon
-as it connects, so it cannot publish either. A write that sets a role limit to
-`0` gets a `400` that says so. For a publish-only user, leave the subscribe
-allow list empty instead.
-
-> **A NATS role is not a membership role.** `nats_roles` records are Data Plane permission sets for NATS users. The five **membership** roles (`owner`, `admin`, `member`, `viewer`, `dashboard`) control who can read or write platform records. Only Owners and Admins can read or write `nats_roles`, because the platform copies a role's permission fields **exactly** into the user JWT it signs. See [Authorization](./authorization.md).
+What each identity may publish and subscribe to is in
+[NATS Roles and Permissions](./nats-permissions.md).
 
 ### JetStream
 
@@ -112,7 +69,7 @@ its subscriber was down ([Observability §3](./observability.md#3-data-flow-arch
 ### Key-Value Buckets (Live State)
 
 The platform uses KV for the digital twin
-([Architecture §4](./architecture.md#4-the-digital-twin-concept-live-state))
+([The Digital Twin](./digital-twin.md))
 and for rule state such as alarm status and presence keys
 ([Automation §2](./automation.md#2-stateful-patterns-via-kv)). Both share the
 org's NATS Account as their isolation boundary. How buckets work is in
@@ -121,14 +78,11 @@ org's NATS Account as their isolation boundary. How buckets work is in
 ### Leaf Nodes
 
 A **leaf node** is a NATS server at a customer site that connects to the hub
-with an outbound connection only. During a WAN outage, local devices, streams,
-KV buckets and any rule engine or stream processor at the edge keep working.
-After it, only stored data crosses: a stream the hub sources from, or a synced
-KV bucket. Plain core NATS messages from the outage are not replayed
-([Persistence §4](./concepts/persistence.md#4-leaf-nodes-and-domains)).
-
-The box that runs a leaf is a **gateway**: an ordinary **Thing**, whose Agent
-sets up the leaf server and can host it. See [Leaf Nodes](./leaf-nodes.md).
+with an outbound connection only. The site keeps working during a WAN outage.
+What crosses the link afterwards is in
+[Leaf Nodes §6](./leaf-nodes.md#6-offline-autonomy-and-kv-bucket-sync). The box
+that runs a leaf is a **gateway**: an ordinary **Thing**, whose Agent sets up the
+leaf server and can host it.
 
 ### MQTT Clients
 
@@ -296,7 +250,7 @@ lighthouses, relays, firewall groups and revocation are explained in
 [Overlay Network](./concepts/overlay.md). This section covers the platform's
 Nebula records and fields.
 
-> **Who can manage Nebula:** only Owners and Admins can read or write `nebula_networks` and `nebula_hosts`, because a host's `config_yaml` contains its private key. Every lower role gets an empty list. A Thing can read the Nebula host assigned to it, and a host can read its own record. Any role can read the org's `nebula_ca` record, and only a Platform Operator can write it. Owners and Admins roll the CA through a three-step route, `POST /api/org/nebula-ca/rotate`. See [Authorization §4.3](./authorization.md#43-rolling-a-nebula-ca).
+> **Who can manage Nebula:** only Owners and Admins can read or write `nebula_networks` and `nebula_hosts`, because a host's `config_yaml` contains its private key. Every lower role gets an empty list. A Thing can read the Nebula host assigned to it, and a host can read its own record. Owners and Admins roll the CA through a route. See [Authorization §4.3](./authorization.md#43-rolling-a-nebula-ca).
 
 ### Lighthouses & Discovery
 
@@ -431,16 +385,3 @@ stays on the mesh. It goes on the blocklist only when you deactivate the host.
 A device presents signed material to both NATS and Nebula, and you revoke a
 compromised device in both. No shared secret, VPN concentrator or inbound port
 is needed.
-
----
-
-## 4. Where to Go Next
-
-- Layer 1: [Automation](./automation.md)
-- Layer 2: [Stream Processing](./stream-processing.md)
-- Layer 3: [Observability](./observability.md)
-- Who can manage roles, hosts and account wiring: [Authorization & Roles](./authorization.md)
-- CA rotation: [Stone CLI](./stone-cli.md#nebula-operations-that-are-not-record-writes)
-- The edge: [The Agent](./agent.md)
-- Setting up a gateway and syncing its buckets: [Leaf Nodes](./leaf-nodes.md)
-- The layer model: [Platform Layers](./platform-layers.md)

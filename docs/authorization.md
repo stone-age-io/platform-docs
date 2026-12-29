@@ -1,6 +1,6 @@
 ---
-path: platform/authorization
-nav_order: 80
+path: platform/reference/authorization
+nav_order: 10
 ---
 # Authorization & Roles
 
@@ -290,32 +290,25 @@ device that holds the identity also suspends it (§4.2).
 
 ### Device-held keys
 
-A Thing provisioned with **Key held by device** has `device_key`
-set on its NATS identity, its Nebula host, or both. The platform then stores no
-seed, no `creds_file` and no Nebula private key for it, only the public key.
-The device enrolls that key itself:
+A Thing provisioned with **Key held by device** enrolls its own public keys with
+`POST /api/me/keys`. The platform then stores no private key for it. How that
+works is in [NATS Security §4](./concepts/nats-security.md#device-held-keys).
 
-```
-POST /api/me/keys      { "nats_public_key": "U…", "nebula_public_key": "-----BEGIN NEBULA X25519 PUBLIC KEY-----…" }
-```
-
-Only a `things` session can call it, and it takes **no id**. It targets the
-caller's own linked identities. A `users` session of any role, `dashboard`
-included, is refused. It is a route for the same reason as rotation: the update
-rules on `nats_users` and `nebula_hosts` are owner/admin only, and a rule cannot
-let a Thing write one field on its own row.
+Only a `things` session can call the route, and it takes **no id**. It targets
+the caller's own linked identities. A `users` session of any role is refused.
+It is a route for the same reason as rotation: the update rules on `nats_users`
+and `nebula_hosts` are owner/admin only, and a rule cannot let a Thing write one
+field on its own row.
 
 **No API rule changed for this.** pb-nats and pb-nebula enforce the rest, for
 the route and for REST alike: `device_key` is set at create and never changes,
 `public_key` changes only from empty, an invalid or revoked key is refused, and
-a NATS identity cannot have both `device_key` and `bearer_token`. An owner or
-admin can paste a key for a device with no Agent through the normal update
-rule. On an identity whose key the platform holds, `public_key` changes only
-through **Revoke**: a hand edit is refused.
+a NATS identity cannot have both `device_key` and `bearer_token`. On an identity
+whose key the platform holds, `public_key` changes only through **Revoke**: a
+hand edit is refused.
 
 Whoever can sign in as the Thing enrolls its next key after a Revoke. So if the
-device itself is compromised, a Revoke is not enough: follow §4.4. See also
-[NATS Security §4](./concepts/nats-security.md#device-held-keys).
+device itself is compromised, a Revoke is not enough: follow §4.4.
 
 ### 4.1 Account signing keys
 
@@ -328,19 +321,11 @@ through a route:
 POST /api/org/nats-account/keys      { "action": "rotate" | "add_signing" | "remove_signing" }
 ```
 
-| Action | Effect |
-| :--- | :--- |
-| `add_signing` | Routine rotation: adds a new signing key. Existing user JWTs stay valid. |
-| `remove_signing` | Removes one key by `public_key`. You cannot remove the last key. |
-| `rotate` | **Emergency replacement:** deletes every signing key and generates one. Every user JWT in the account stops validating and must be minted again. |
-
 It takes no record id. The account comes from the caller's active
-organization, so it cannot target another tenant. Each action writes one
-field. Use `add_signing` for routine rotation. Use `rotate` only if you suspect
-a key is compromised.
-
-With [Synadia Cloud](./hosted-nats.md), only `rotate` works (from platform
-v0.33.0). The other two are refused.
+organization, so it cannot target another tenant. Use `add_signing` for routine
+rotation. Use `rotate` only if you suspect a key is compromised, because every
+user JWT in the account must then be minted again. What each action does is in
+the [API Reference](./api-reference.md#post-apiorgnats-accountkeys).
 
 `nebula_ca.updateRule` is also Platform-Operator-only, because the record holds
 the trust anchor for the organization's whole mesh. Owners and admins roll a
@@ -374,10 +359,9 @@ before the failure stays revoked; deactivate again once the cause is fixed. The
 same holds for any later save of an inactive Thing: an identity linked to it
 then is revoked by that save.
 
-**Deactivation sets `active`, never `revoke`.** In pb-nats, `revoke` is for
-leaked credentials. It generates a **new** key pair, puts the old public key on
-the account's revocation list, and returns a *working* replacement. The identity
-stays active. `active = false` is the suspend: revoke, and issue nothing.
+**Deactivation sets `active`, never `revoke`.** A Revoke is for a leaked
+credential, and it returns a *working* replacement. A suspend issues nothing
+([NATS Security §6](./concepts/nats-security.md#6-revocation-and-expiry)).
 
 **Deactivate, then delete.** A Thing delete does not cascade to either
 identity, so it cannot revoke anything. The server refuses to delete a Thing
@@ -396,11 +380,8 @@ certificate stays on every blocklist, so a key that leaked before the
 deactivation stays refused.
 
 For a device, use `things.active`, which moves the NATS identity, the Nebula
-host and the session together. The NATS user's detail view also has **Revoke**
-(replace leaked credentials, stay active), which the Thing's page has too, and
-**Re-enable** (reactivate a suspended identity with a new `.creds`). On the
-NATS user, `active` is a real control: true to false revokes and issues
-nothing, and false to true mints a credential issued after the cutoff.
+host and the session together. For an identity that no Thing holds, use
+**Re-enable** and **Revoke** on the NATS user's detail view.
 
 **A deactivated Thing's identities stay down until the Thing is reactivated.**
 While the Thing is deactivated, the server refuses to make its NATS user or
@@ -424,18 +405,10 @@ The tenant controls this, because the risky part of a CA roll is the **wait**
 between steps. Only whoever operates the devices knows when the fleet has
 caught up.
 
-| Step | What it does | Reversible |
-| :--- | :--- | :--- |
-| `prepare` | Publishes the new CA as *trusted*. Issuance does not change. | Yes, fully. |
-| `commit` | Moves issuance to the new CA and re-signs every active host. | The old CA is still trusted. |
-| `finish` | Removes the old CA. **Refused** while any active host still has a certificate signed by it. | No. |
-
-**It takes three steps because Nebula checks certificates in both directions and
-hosts pull their config.** If one write changed the trust bundle and the
-certificate together, the mesh would split until every host fetched it. A host
-with the new certificate would meet a host that still trusts only the old CA,
-and the handshake would fail both ways. `prepare` makes the new trust reach
-every host before issuance moves.
+What each step does, and when it is refused, is in the
+[API Reference](./api-reference.md#post-apiorgnebula-carotate). Why a CA cannot
+change in one step is in
+[Overlay Network §5](./concepts/overlay.md#replacing-a-ca).
 
 ### 4.4 A leaked credential or a compromised device
 
@@ -583,9 +556,4 @@ for any new column a rule reads; and add a paired "can" and "cannot" check to
 ## 8. Where to Go Next
 
 - The records these rules protect: [Platform Entities](./platform-ui-entities.md)
-- Every route on this page: [API Reference](./api-reference.md)
-- The same rules from the terminal: [Stone CLI](./stone-cli.md)
-- The edge identity model: [Leaf Nodes](./leaf-nodes.md)
-- NATS roles and permissions: [Connectivity](./connectivity.md)
-- Creating the first Platform Operator and SuperUser: [Configuration §4.1](./configuration.md#41-what-init-runs)
-- Audit retention: [Configuration Reference](./configuration.md)
+- What an identity can do on the bus: [NATS Roles and Permissions](./nats-permissions.md)

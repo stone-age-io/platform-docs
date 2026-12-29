@@ -1,6 +1,6 @@
 ---
-path: platform/stream-processing
-nav_order: 160
+path: platform/data/stream-processing
+nav_order: 20
 ---
 # Stream Processing
 
@@ -11,9 +11,6 @@ time. Use it when a problem is awkward in the rule engine. See
 ---
 
 ## 1. When You Need a Stream Processor
-
-Layer 1 rules keep no state between messages. Durable state is in NATS KV, and
-the engine holds only its in-memory throttle windows.
 
 **You need a stream processor when:**
 
@@ -196,6 +193,4 @@ JetStream when it returns.
 
 ## 7. Where to Go Next
 
-- The layer model: [Platform Layers](./platform-layers.md)
-- Layer 1 rules: [Automation](./automation.md)
 - Long-term storage of results: [Observability](./observability.md)

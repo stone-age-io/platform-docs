@@ -1,6 +1,6 @@
 ---
-path: platform/versions
-nav_order: 25
+path: platform/reference/versions
+nav_order: 40
 ---
 # Versions
 

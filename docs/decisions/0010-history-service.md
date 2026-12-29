@@ -1,5 +1,5 @@
 ---
-path: platform/decisions/0010-history-service
+path: platform/reference/decisions/0010-history-service
 nav_order: 100
 ---
 # ADR 0010: One History Service per Organization

@@ -1,6 +1,6 @@
 ---
-path: platform/onboard-a-tenant
-nav_order: 52
+path: platform/start/onboard-a-tenant
+nav_order: 20
 ---
 # Onboard a Tenant
 
@@ -28,11 +28,9 @@ the owner and invite the customer's administrator as `admin`. `admin` and
 reach it. Check them before you create the Organization
 ([Configuration §2](./configuration.md#2-section-reference)).
 
-**Room for its JetStream storage.** A standalone NATS server reserves each
-Organization's whole JetStream limit, 1 GiB by default, out of 75% of the free
-disk. An Organization that does not fit gets no JetStream: no twin and no
-streams. The check only warns, so `/api/ready` still answers `200`. After you
-create the Organization, check that `nats_jetstream_reservations` is `ok`:
+**Room for its JetStream storage.** The disk needs about 1.4 GiB free for each
+Organization at the default limit. An Organization that does not fit gets no
+JetStream: no twin and no streams. After you create the Organization, check that `nats_jetstream_reservations` is `ok`:
 
 ```bash
 curl -s https://platform.example.com/api/ready \
@@ -40,8 +38,7 @@ curl -s https://platform.example.com/api/ready \
 ```
 
 If it warns, [Health & Metrics §2](./health-metrics.md#control-plane-checks) has
-the fix. A JetStream cluster reserves nothing up front, and there the check is
-`skipped`.
+the fix. On a JetStream cluster the check is `skipped`.
 
 **The encryption keys.** Before the first real customer, check that
 `encryption_at_rest` is `ok` in the same `/api/ready` report. Each Organization
@@ -103,7 +100,7 @@ The account must show `active` as `true`.
 A new Organization has **no NATS roles and no NATS users**. Nobody in it can
 connect to the bus until an Owner or Admin creates a role with permissions and
 a user with that role. An empty allow list grants nothing
-([Connectivity §1](./connectivity.md#core-pubsub--subject-namespacing)).
+([NATS Roles §2](./nats-permissions.md#2-an-empty-allow-list-grants-nothing)).
 
 ---
 

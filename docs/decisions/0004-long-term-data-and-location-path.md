@@ -1,5 +1,5 @@
 ---
-path: platform/decisions/0004-long-term-data-and-location-path
+path: platform/reference/decisions/0004-long-term-data-and-location-path
 nav_order: 40
 ---
 # ADR 0004: Long-Term Data Carries Codes; Location Comes From Inventory

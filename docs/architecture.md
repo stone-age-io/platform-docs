@@ -1,6 +1,6 @@
 ---
-path: platform/architecture
-nav_order: 40
+path: platform/design/architecture
+nav_order: 10
 ---
 # Architecture
 
@@ -54,10 +54,8 @@ inventory and identity.
 - **Credentials:** NATS JWTs, Nebula certificates and API tokens.
 - **Provisioning:** PocketBase hooks provision infrastructure when you change
   records.
-- **Authorization:** the PocketBase API rules on each collection are the only
-  permission layer. One hook also enforces a tenancy invariant that the rules
-  cannot express. See [§3](#authorization-inside-an-organization) and
-  [Authorization & Roles](./authorization.md).
+- **Authorization:** the PocketBase API rules on each collection
+  ([Authorization & Roles](./authorization.md)).
 
 ### The Data Plane
 
@@ -232,27 +230,9 @@ needs it suspended and empty first ([Authorization §3](./authorization.md#3-cro
 
 ### Authorization inside an Organization
 
-Cryptography separates tenants. Inside a tenant, five roles on the Membership
-record control access: `owner`, `admin`, `member`, `viewer` and `dashboard`.
-Two identities work across organizations: the **Platform Operator**
-(`users.is_operator`) and the **SuperUser**.
-
-- `owner` and `admin` are the same in every rule.
-- `member` manages inventory.
-- `viewer` reads inventory.
-- `dashboard` can open only the Visualizer.
-- Only Platform Operators can edit the Organization record and read the audit
-  log.
-
-**The PocketBase API rules on each collection are the only permission layer.**
-The provisioning libraries (`pb-nats`, `pb-nebula`) have no tenancy logic. The
-console's capability map decides what it shows, not what is permitted.
-
-One hook enforces an invariant: it refuses any relation into another
-Organization's records, also for superusers. A rule cannot follow a submitted id
-to its target, and without the hook `pb-nats` would sign a credential in
-whichever Account that id named. See [Authorization & Roles](./authorization.md)
-for the capability matrix and the credential design.
+Cryptography separates tenants. Inside a tenant, the role on the Membership
+record controls access, and the PocketBase API rules enforce it. See
+[Authorization & Roles](./authorization.md).
 
 ```mermaid
 graph TB
@@ -297,108 +277,12 @@ graph TB
 
 ---
 
-## 4. The Digital Twin Concept (Live State)
+## 4. Live State
 
-PocketBase stores the **inventory** of a thing. The **NATS KV store** holds its
-live **state**. This live state is the digital twin.
-
-- **PocketBase** holds data that changes slowly or seeds a new thing: serial
-  number, type, location, owner.
-- **NATS KV** holds data that changes fast: current temperature, switch status,
-  last heartbeat, firmware version.
-
-The console connects to NATS over WebSocket. When a KV value changes, the
-console updates with no database polling.
-
-### 4.1 Two buckets, one writer each
-
-Each organization has **two** KV buckets, split by who writes the data:
-
-| Bucket | Who writes it | Direction |
-| :--- | :--- | :--- |
-| `twin` | the device | edge to hub (**reported** state) |
-| `twin_desired` | people and rules, at the hub | hub to edge (**desired** state) |
-
-Keys are `<kind>.<code>.<prop>`, for example `thing.S01.temp` or
-`location.CHI-W-A.occupancy`. The two buckets use the *same* key for a
-property. The bucket gives the direction, so keys carry no sync data. These
-buckets are per organization, keyed by code. There is no bucket per Location or
-Thing.
-
-**One writer per bucket is what keeps the data safe.** "One writer" means one
-end of the leaf link: the edge writes `twin`, and the hub writes
-`twin_desired`. If both ends write one
-bucket, a conflict has no winner. The two values swap back and forth across the
-leaf link with no end.
-
-At the edge, the twin is a preset. An agent takes lists of buckets to mirror
-down and relay up, and `sync.twin: true` expands to these two buckets
-([Leaf Nodes §6](./leaf-nodes.md#6-offline-autonomy-and-kv-bucket-sync)). The
-rules on this page apply to every bucket a gateway declares. The agent refuses to
-start if two lists give one bucket two writers.
-
-Reported state is written by the edge, so **it is read-only in the console.**
-An edit to a reported key would be overwritten on the next sync. `twin_desired`
-is the writable bucket.
-
-### 4.2 What belongs in `twin_desired`, and what does not
-
-| Job | Where it goes |
-| :--- | :--- |
-| Reported state | `twin` KV, written by the device |
-| Setpoints and configuration | `twin_desired` KV. It is durable, so a device that boots after three days offline reads the current value from its local mirror. |
-| Commands (`reboot`) | A NATS message on a command subject, such as `camera.CA-9KD-4PX.cmd.ptz`, **not** a KV value. A "reboot now" that stays in a bucket is a bug. |
-| Ranges, thresholds, alarms, hysteresis | A [rule](./automation.md) over `twin`, not a desired value. |
-
-**Pair a desired key with an echo, not a measurement.** Put a desired value on
-a property the device echoes back to acknowledge an instruction, such as
-`setpoint` or `mode`. Those values match exactly when the device accepts the
-instruction, so a difference means the device has not accepted it. A desired
-`temp = 20` against a reported `temp = 20.3` compares an instruction to a
-continuous reading. It differs permanently, and no single tolerance fixes that
-for all properties, devices and seasons. "Alarm when temp leaves 18 to 22" is a
-rule over reported state.
-
-A desired value is a **partial assertion**. Only the keys in the desired object
-are compared, and extra fields in the reported object are ignored. With full
-equality, one new reported field would make every older assertion "differ".
-Objects use subset comparison. Arrays and scalars must match exactly.
-
-### 4.3 Nothing applies desired values
-
-No hook, agent or subscription pushes a desired value into a device.
-`twin_desired` only delivers it to the edge's local KV, and your firmware or
-rules act on it. So the console shows that the two **differ** and never says
-"pending" ([The Console §3](./console.md#3-the-digital-twin)).
-
-Layer 1 rules also keep durable state in KV, such as alarm status and presence
-keys. See [Automation §2](./automation.md#2-stateful-patterns-via-kv).
-
-**Thing Types** declare the subjects each kind of participant uses: what it
-publishes, subscribes to, requests and replies to. They do not describe payload
-shape. See [Thing Types](./thing-types.md).
-
-```mermaid
-graph LR
-    subgraph Control["Control Plane"]
-        PB_DB[("PocketBase SQLite<br/>Inventory")]
-    end
-    
-    subgraph Data["Data Plane"]
-        KV[("NATS KV Store<br/>Live State")]
-    end
-    
-    subgraph Thing["Thing: temp_sensor_01"]
-        Meta["Metadata:<br/>• Serial: ABC123<br/>• Location: Building A"]
-        State["Live State:<br/>• Temperature: 23.5°C<br/>• Last Heartbeat: 2s ago<br/>• Firmware: v2.1.0"]
-    end
-    
-    PB_DB -->|"Seed/Bootstrap"| Meta
-    KV <-->|"Real-time Updates"| State
-    
-    UI["Browser UI"] -.->|"WebSocket"| KV
-    UI -.->|"REST API"| PB_DB
-```
+PocketBase holds the inventory of a Thing. NATS KV holds its live state, in two
+buckets for each organization: `twin` for what the device reports, and
+`twin_desired` for what people and rules want. See
+[The Digital Twin](./digital-twin.md).
 
 ---
 
@@ -429,20 +313,14 @@ receives data can connect. Webhooks, WebSockets and MQTT clients all work.
 
 ### MQTT
 
-NATS has native MQTT support through JetStream. Enable the MQTT listener on
-your hub server or cluster, or on a gateway's leaf with the Agent's
-`platform.leaf_mqtt`. An MQTT client sends a bearer-token user JWT as its
-password, and the same subject permissions apply. See
-[Connectivity §1](./connectivity.md#mqtt-clients) for the steps.
+The NATS server accepts MQTT clients on its own listener. See
+[Connectivity §1](./connectivity.md#mqtt-clients).
 
 ---
 
 ## 7. Where to Go Next
 
-- The layer model: [Platform Layers](./platform-layers.md)
 - Subject contracts: [Thing Types](./thing-types.md)
-- Roles, API rules and credentials: [Authorization & Roles](./authorization.md)
-- Layer 0: [Connectivity](./connectivity.md)
 - Layer 1: [Automation](./automation.md)
 - Layer 2: [Stream Processing](./stream-processing.md)
 - Layer 3: [Observability](./observability.md)
