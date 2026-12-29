@@ -430,6 +430,9 @@ Manage the signing keys on the active organization's NATS account.
 Use `add_signing` for routine rotation. Use `rotate` only if you suspect a key
 is compromised.
 
+With [Synadia Cloud](./hosted-nats.md), only `rotate` works (from platform
+v0.33.0). The other two are refused.
+
 The route's `switch` statement is the allowlist. Each action sets one field,
 and an unknown action is rejected. `nats_accounts.updateRule` is
 Platform-Operator-only, because the record also holds the account limits the

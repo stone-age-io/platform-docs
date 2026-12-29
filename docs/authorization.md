@@ -339,6 +339,9 @@ organization, so it cannot target another tenant. Each action writes one
 field. Use `add_signing` for routine rotation. Use `rotate` only if you suspect
 a key is compromised.
 
+With [Synadia Cloud](./hosted-nats.md), only `rotate` works (from platform
+v0.33.0). The other two are refused.
+
 `nebula_ca.updateRule` is also Platform-Operator-only, because the record holds
 the trust anchor for the organization's whole mesh. Owners and admins roll a
 CA through a route (§4.3).

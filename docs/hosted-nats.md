@@ -69,7 +69,8 @@ for this reason, run it again.
 | Delete a NATS account (admin panel) | account withdrawn | **the account and its streams are deleted at Synadia** |
 | Managed organizations (`helpdesk.>`) | yes | no |
 | Account exports and imports | yes | no |
-| Add, remove or rotate an account signing key | yes | no |
+| Rotate every signing key ("Rotate All") | yes | yes, from platform v0.33.0. Every `.creds` file in the organization stops working, and active users get new ones |
+| Add or remove a single signing key | yes | no |
 | `nats export`, `serve --nats`, `demo-seed` | yes | no |
 | Stream and bucket size | optional | **required**: Synadia refuses one without a maximum size |
 | `/api/ready` | `nats_trust`, `nats_jetstream_reservations` | `nats_synadia_api` |
