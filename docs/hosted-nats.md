@@ -112,6 +112,45 @@ Deleting an organization does not delete its NATS account, so the account keeps
 its place in your plan. To free it, delete the account's NATS users and then the
 account in the admin panel at `/_/`.
 
+## Leaving the platform
+
+You can stop using the platform and keep Synadia Cloud. Your accounts and their
+streams are already there. What Synadia does not have yet is the NATS users, so
+hand them over. This needs platform v0.34.0.
+
+1. Back up `pb_data/` and your `nats.encryption_key`.
+2. Stop the platform, and leave it stopped. A change made here afterwards would
+   not reach the user at Synadia.
+3. Run the command with the same configuration as the platform:
+
+   ```bash
+   ./stone-age nats handover
+   ```
+
+It asks first, because it sends the **secret key of every active NATS user** to
+Synadia Cloud. Then it lists each user it handed over or left out. It changes
+nothing in your database, and you can run it again: it skips the users that are
+already there.
+
+**The credentials your devices have keep working.** From then on, you manage the
+users in the Synadia console.
+
+Some things need your attention:
+
+- **Devices that hold their own key cannot be handed over**, because Synadia asks
+  for the secret key. Their credentials work until you revoke them, but Synadia
+  does not list them. Make a new user for each at Synadia.
+- **Suspended organizations are left out.** Reactivate one before you hand it over.
+- **Taking a permission away** at Synadia does not stop the old credential at once.
+  Revoke that too.
+- **Edge sites** keep running with the configuration they have, but nothing updates
+  it any more. A user you revoke at Synadia can still log in at a site.
+- **Do not delete the NATS accounts in the platform's admin panel.** That deletes
+  them at Synadia, with their streams.
+
+This hands over NATS only. The inventory, the console and the organizations are
+the platform's own, and stay in your backup.
+
 ## When Synadia's API does not answer
 
 Devices, edge sites and the console keep working, because their credentials are
