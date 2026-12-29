@@ -22,7 +22,7 @@ Complete guide for installing and configuring the agent on FreeBSD systems.
 ```bash
 # Download and extract the release archive (set VERSION to the latest release)
 cd /tmp
-VERSION=0.12.2
+VERSION=0.12.3
 fetch https://github.com/stone-age-io/agent/releases/download/v${VERSION}/agent_${VERSION}_freebsd_amd64.tar.gz
 tar xzf agent_${VERSION}_freebsd_amd64.tar.gz
 
@@ -92,18 +92,17 @@ The `platform:` block is top level because three subsystems read it: this
 credential lifecycle, the [Nebula config source](nebula.md), and the
 [leaf bootstrap](leaf-node.md).
 
-The first sign-in needs the password. Before you start the service, run the agent
-once in the foreground as root, and type the password at the empty prompt:
+The first sign-in needs the password. Keep it in a file only root can read, and
+name that file in `/etc/rc.conf`:
 ```bash
-sudo -i
-stty -echo; read -r AGENT_PLATFORM_PASSWORD; stty echo
-export AGENT_PLATFORM_PASSWORD
-/usr/local/bin/agent -config /usr/local/etc/agent/config.yaml
+sudo install -m 0600 /dev/null /usr/local/etc/agent/agent.env
+echo "AGENT_PLATFORM_PASSWORD='your-password-here'" | sudo tee /usr/local/etc/agent/agent.env >/dev/null
+sudo sysrc agent_env_file=/usr/local/etc/agent/agent.env
 ```
 
-When `/usr/local/etc/agent/device.creds` exists, stop it with Ctrl+C. The service
-signs in with the stored session from then on. The installed rc.d script does not read `/etc/rc.conf` or `/etc/rc.conf.d/agent`,
-so a password set there never reaches the agent.
+Not `agent_env` in `/etc/rc.conf`: that file is world-readable. The service reads
+the file from step 3 on. When `/usr/local/etc/agent/device.creds` exists, you can
+remove the password.
 
 See **[Platform Credentials Guide](credentials.md)** for full setup details, including removing the password after the first boot.
 
@@ -327,11 +326,24 @@ sudo service agent restart
 
 ### Start on Boot
 
-The service starts on boot once it is installed. The rc.d script does not read
-`agent_enable`. To stop it from starting on boot, uninstall the service:
+The service starts on boot once it is installed. To keep it installed but off:
 
 ```bash
+sudo sysrc agent_enable=NO
+```
+
+`service agent start` then refuses too. `service agent onestart` starts it once.
+
+### Upgrade from v0.12.2 or Earlier
+
+A service installed by v0.12.2 or earlier ignores `/etc/rc.conf`. Reinstall it once, with
+the new binary in place:
+
+```bash
+sudo service agent stop
 sudo /usr/local/bin/agent -service uninstall
+sudo /usr/local/bin/agent -service install
+sudo service agent start
 ```
 
 ### Check Service Status
@@ -421,6 +433,9 @@ sudo grep service /var/log/agent/agent.log
 
 ### Upgrade Agent Binary
 
+From v0.12.2 or earlier, also [reinstall the service](#upgrade-from-v0122-or-earlier)
+once.
+
 ```bash
 # Stop service
 sudo service agent stop
@@ -430,7 +445,7 @@ sudo cp /usr/local/bin/agent /usr/local/bin/agent.backup
 
 # Download and extract the new release archive
 cd /tmp
-VERSION=0.12.2
+VERSION=0.12.3
 fetch https://github.com/stone-age-io/agent/releases/download/v${VERSION}/agent_${VERSION}_freebsd_amd64.tar.gz
 tar xzf agent_${VERSION}_freebsd_amd64.tar.gz
 

@@ -11,7 +11,7 @@ version says so.
 | :--- | :--- | :--- |
 | Control Plane and console (`stone-age`) | v0.32.0 | The Platform section. [CHANGELOG](https://github.com/stone-age-io/platform/blob/main/CHANGELOG.md) |
 | `stone` CLI | v0.14.1 | [Stone CLI](./stone-cli.md) |
-| Agent | v0.12.2 | [Agent docs](./vendor/agent/README.md) |
+| Agent | v0.12.3 | [Agent docs](./vendor/agent/README.md) |
 | `rule-router` | v0.29.0 | [Rule Router docs](./vendor/rule-router/README.md) |
 | Services (Watchdog, creds-keeper and history) | v0.8.0 | [Services docs](./vendor/services/README.md). [CHANGELOG](https://github.com/stone-age-io/services/blob/main/CHANGELOG.md) |
 | Access Control | v0.9.0 | [Access Control docs](./vendor/access-control/README.md). [CHANGELOG](https://github.com/stone-age-io/access-control/blob/main/CHANGELOG.md) |
