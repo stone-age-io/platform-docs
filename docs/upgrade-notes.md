@@ -41,6 +41,14 @@ restart the server. Existing streams and buckets are kept.
 and `gateway` roles had no `agents.>`, and before v0.20.1 `gateway` had no
 `$JS.*.API.>` on subscribe. Run the seed again, or add them to the role.
 
+**From v0.34.0 or earlier, check the role of each gateway.** The demo seed's
+`gateway` role had too few JetStream subjects for the Agent's `sync:` buckets,
+the digital twin included, to cross the leaf. Run the seed again, or add the
+subjects in [Leaf Nodes §6.1](./leaf-nodes.md#61-before-you-declare-a-bucket) and
+[§6.3](./leaf-nodes.md#63-example-keep-telemetry-through-an-outage) to the role.
+Then run `agent -leaf-config` on each gateway and restart its leaf, because a
+connected leaf keeps its old permissions.
+
 **From v0.29.0 or earlier, check the JetStream limit for new organizations.**
 v0.30.0 lowers the default from 5 GiB to 1 GiB of disk. Existing organizations
 keep their limit, and so does a `config.yaml` that sets

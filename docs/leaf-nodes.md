@@ -173,7 +173,8 @@ reaches the hub. Interest propagates again when the link returns, but nothing
 replays missed messages. Only *stored* data crosses back: a declared KV bucket
 that the Agent relays (below), or a JetStream stream at the leaf that a
 hub-side stream sources from. The Agent does not create these streams. If a site
-must not lose telemetry during an outage, declare that stream yourself.
+must not lose telemetry during an outage, declare that stream yourself. §6.3 is
+a worked example.
 
 The `sync:` block keeps **KV buckets** in step across the link, so the site can
 decide locally during a WAN outage. There is one list for each direction:
@@ -200,7 +201,7 @@ buckets:
 Sync is off by default, because it adds Data Plane traffic, and an upgrade must
 not start that silently.
 
-### 6.1 Three things to know before you declare a bucket
+### 6.1 Before you declare a bucket
 
 - **Each bucket has one writer.** If both ends write one bucket, two values for
   one key swap across the link without end. The agent refuses to start if a
@@ -214,6 +215,18 @@ not start that silently.
   account ([Health & Metrics §1](./health-metrics.md#1-why-this-exists-at-all)).
   Create it with a *user* credential: the console, or `stone kv bucket create`.
   Until it exists, the agent's `sync` readiness check warns.
+- **The gateway's NATS role must let the buckets cross the link.** Without these
+  subjects, nothing arrives:
+
+    | List | Subject | For |
+    | :--- | :--- | :--- |
+    | Publish | `$JS.*.API.>` | mirrors and relays |
+    | Publish | `$JS.FC.>` | mirrors: flow control |
+    | Subscribe | `$JSC.R.>` | mirrors: the hub's reply |
+    | Subscribe | `$JS.M.>` | mirrors: the values |
+
+  The demo seed's `gateway` role has them in platform versions after v0.34.0.
+  Add them to any role you wrote yourself.
 
 Why desired state is a mirror and reported state a relay, the relay's retry
 and delete handling, and the sync metrics are in
@@ -247,6 +260,91 @@ A role change does not reach a gateway that is already connected. The
 permission travels in the user JWT the leaf presented when it connected, so the
 gateway has to fetch its leaf config again and reconnect before the request
 gets through.
+
+### 6.3 Example: keep telemetry through an outage
+
+A stream on the leaf stores the site's telemetry. A stream at the hub **sources**
+from it. When the link drops, the leaf stream continues to store. When the link
+returns, the hub stream continues from the last message it received. NATS does
+all of this, and the Agent has no part in it.
+
+This example uses gateway `GW-KC-01` and the `temp-probe` kind.
+
+**1. Let the traffic cross.** Add these subjects to the NATS role of the
+gateway's uplink credential. The demo seed's `gateway` role has them in platform
+versions after v0.34.0.
+
+| List | Subject | Carries |
+| :--- | :--- | :--- |
+| Subscribe | `$JS.*.API.>` | the hub's request to read the leaf stream |
+| Publish | `$JSC.R.>` | the leaf's reply to that request |
+| Publish | `$JS.S.>` | the stored messages |
+| Subscribe | `$JS.FC.>` | flow control |
+
+Do not leave out `$JS.FC.>`. Without it, a short test passes, and then the
+stream stops partway through the first large catch-up. As in §6.2, the gateway
+must reconnect before a role change applies.
+
+**2. Write the two streams** in a `stone` workspace
+([Stone CLI §6](./stone-cli.md#jetstream-config-in-a-workspace)):
+
+```yaml
+# jetstream/domains/GW-KC-01/streams/SITE_TELEMETRY.yaml: on the leaf
+name: SITE_TELEMETRY
+subjects:
+  - temp-probe.*.telemetry.>
+max_age: 168h
+max_bytes: 268435456        # 256 MiB
+```
+
+```yaml
+# jetstream/streams/TELEMETRY.yaml: at the hub
+name: TELEMETRY
+max_age: 720h
+max_bytes: 536870912        # 512 MiB
+sources:                    # no subjects, see below
+  - name: SITE_TELEMETRY
+    external:
+      api: $JS.GW-KC-01.API
+```
+
+**3. Apply the leaf stream first**, then the hub stream:
+
+```sh
+stone js apply --domain GW-KC-01
+stone js apply
+```
+
+Use `js apply` for the hub stream. `stone js stream create` refuses a stream
+that has no subjects.
+
+**4. Test it.** Disconnect the uplink, let the devices publish, and connect it
+again. The hub stream must then hold every message from the outage:
+
+```sh
+stone js stream info TELEMETRY
+```
+
+What to know before you use this:
+
+- **Give the hub stream no `subjects` for these kinds.** Live messages still
+  cross the link as core NATS. A hub stream that has both the subject and the
+  source stores each live message twice.
+- **A device connected directly to the hub is not in this stream.** Store it in
+  a second hub stream that names the device, such as
+  `temp-probe.TP-0042.telemetry.>`. A wildcard there would also store the live
+  messages from the site.
+- **The leaf stream's limits set the longest outage you can survive.** When it
+  reaches `max_age` or `max_bytes`, it drops its oldest messages, and the hub
+  never gets them ([Persistence §5](./concepts/persistence.md#give-every-stream-a-maximum-size)).
+- **Put a timestamp in the payload.** The subject stays the same, but the hub
+  stream records the time a message *arrived*. After an outage, that can be
+  hours after the reading.
+- **Rules and dashboards at the hub do not see the missed messages live.** The
+  messages go into the stream only. A consumer of the stream gets them.
+- **For more gateways, add one entry to `sources` for each.** An update replaces
+  the whole list, and a source you leave out stops. Keep the list in one
+  workspace file with one owner.
 
 ---
 
