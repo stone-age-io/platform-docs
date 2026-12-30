@@ -243,16 +243,10 @@ it.
 
 Use `snake_case` for every field.
 
-::: note Not every application follows this table yet
-Use it for anything new. [ADR 0013](../decisions/0013-user-codes-and-field-names.md)
-(accepted, not implemented yet) lists the fields that change. Until then, read each application's
-own protocol document. The two differences that matter most in a rule:
-
-- **Access control** names a person in `user`, with a record id, and uses
-  camelCase in its KV values.
-- **The helpdesk** takes free text in `thing` and `location`. They are codes
-  in the Agent's and access control's messages.
-:::
+The Agent and every application use these names.
+[ADR 0013](../decisions/0013-user-codes-and-field-names.md) has the reasons.
+Events stored before you upgraded an application keep their old names
+([Upgrade Notes §5](../upgrade-notes.md#5-applications)).
 
 ### Leave out what readers must not see
 
@@ -287,7 +281,7 @@ The helpdesk puts the name and version of its contract in each event:
 ```json
 {
   "schema": "helpdesk.event",
-  "version": 2,
+  "version": 3,
   "event_type": "ticket.status_changed",
   "ts": "2026-07-15T14:02:11Z",
   "change": { "field": "status", "from": "open", "to": "in_progress" }

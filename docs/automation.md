@@ -185,7 +185,7 @@ any alarm, into one:
           "body": "Down since {since}. Last message: {last_seen}.",
           "priority": "high",
           "dedupe_key": "watchdog-{check}-{target}",
-          "thing": "{target}"
+          "thing_code": "{target}"
         }
 ```
 
@@ -201,10 +201,9 @@ any alarm, into one:
   today, so a target that comes back `up` does not resolve its ticket. Whoever
   works the ticket resolves it. A second rule can still send an `up`
   notification.
-- **`thing` is free text. `thing_code` links the ticket to inventory.** The
-  Helpdesk stores `thing` as a note and resolves nothing from it. If your
-  targets are Thing codes, also add `"thing_code": "{target}"`, and the ticket
-  is joined to the Thing for reporting. See the Helpdesk [wire protocol](./vendor/helpdesk/docs/protocol.md#2-nats-ticket-events).
+- **`thing_code` links the ticket to the Thing**, if the Helpdesk has a Thing
+  with that code. If it has none, the ticket keeps the value as a note. For
+  other free text, use `thing_note`. See the Helpdesk [wire protocol](./vendor/helpdesk/docs/protocol.md#2-nats-ticket-events).
 
 Escalation then happens where people work: the ticket's priority, assignee and
 the Helpdesk's own notifications. The rule's only job is to open it once.

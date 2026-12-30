@@ -4,7 +4,7 @@ nav_order: 130
 ---
 # ADR 0013: People Have Codes, and Applications Share Field Names
 
-**Status:** Accepted, 2026-12-29. Not implemented yet.
+**Status:** Accepted, 2026-12-29. Implemented, 2026-12-30, and released in kit v0.5.0, kiosk v0.9.0, access control v0.11.1 and helpdesk v0.6.0.
 **Date:** 2026-12-29
 
 > This ADR is ecosystem-scoped, like [ADR 0008](./0008-application-namespace.md). It gives a person a code on the same rules as a Thing, and gives every application the same names for the same payload fields. The changes are in the kit, access control, the kiosk, the helpdesk and the platform's demo. The platform's schema does not change.

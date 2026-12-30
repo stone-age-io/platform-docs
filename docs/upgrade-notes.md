@@ -158,14 +158,17 @@ across one:
 | | v0.8.0 | An import reads access roles only from `roles`. Check what earlier **Update existing** imports changed. |
 | | v0.9.0 | **Pi5R8 relays were driven backwards.** If you set `lock_type` the wrong way round to make a door work, correct it when you upgrade, or the door is unlocked at rest. Test each door. |
 | | v0.10.0 | The `accessd` role gains a bucket, for KinCony F8 updates only. |
+| | v0.11.0 | **New field names in every message, bucket and webhook** ([ADR 0013](./decisions/0013-user-codes-and-field-names.md)). A controller of another version opens no door, so upgrade them all together. Update a KinCony F8 to v0.11.1, not v0.11.0. |
 | **[Helpdesk](https://github.com/stone-age-io/helpdesk/blob/main/CHANGELOG.md)** | v0.2.0 | New subjects. |
 | | v0.4.0 | `nats.org_code` is required. The Thing Type is `helpdesk-server`. |
+| | v0.6.0 | In a ticket, `thing` and `location` are now `thing_note` and `location_note`. A sender of the old names gets no error, and the ticket has no note. Events are version 3. |
 | **[Kiosk](https://github.com/stone-age-io/kiosk/blob/main/CHANGELOG.md)** | v0.2.0 | Six KV buckets become two. Run one catalog reconcile. |
 | | v0.3.0 | `occurred_at` is `punched_at`, in the payroll CSV too. Events have no `user_name`. |
 | | v0.4.0 | The Thing Type is `kiosk-server`. |
 | | v0.5.0 | Asset location is removed. **The first start deletes its data**, so back up first if you want it. |
 | | v0.6.0 | Worker badges. Upgrade every node before you set one, or an older node still accepts the lost card. |
 | | v0.6.1 | Earlier CSV imports reset every field with no column. Check for reactivated workers and lost roles or groups. |
+| | v0.8.0 | **A worker's code no longer scans as their badge.** Give every worker a badge before you upgrade. Events lose `user_id` and `item_id`. |
 | **[Services](https://github.com/stone-age-io/services/blob/main/CHANGELOG.md)** | v0.6.0 | The Watchdog's subjects and Thing Type prefix change. |
 | | v0.7.0 | The history endpoints are `history.{code}.cmd.…`. |
 

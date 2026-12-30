@@ -131,16 +131,14 @@ The platform gives people no code. Its users are console logins, and a user can
 belong to several organizations. The applications that record what people do
 hold them: the kiosk's workers and access control's cardholders.
 
-[ADR 0013](./decisions/0013-user-codes-and-field-names.md) (accepted, not
-implemented yet) gives people codes on the same rules as Things: generated when blank, and never
-changed. An employee number is ordinary data beside the code.
+[ADR 0013](./decisions/0013-user-codes-and-field-names.md) gives people codes on
+the same rules as Things: generated when blank, and never changed. An employee
+number goes in `external_id`, which you can change. A code is never a badge or a
+card, and both applications refuse one that is.
 
-::: note What the applications do today
-In the kiosk, a worker's `code` is required and permanent, and it also works as
-the worker's badge until you set a **Badge**. Set one for every worker. In
-access control, `external_id` holds the employee number, and events name the
-person by record id. ADR 0013 lists what changes.
-:::
+**If you use both, give each person one code.** Add people in one application,
+export the CSV there, and import it in the other. An event from either one then
+names the same person by `user_code`.
 
 ---
 
