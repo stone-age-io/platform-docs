@@ -31,6 +31,12 @@ creates relies on the old behaviour, and neither does any application's
 `contract/`. A client that did is refused when it subscribes. Write the `>` it
 means.
 
+**From v0.35.0 or earlier, check for a NATS role that was too large.** Search the
+server log for `Must be no more than 5000 character(s)`. If it is there, an edit
+to a role was shown as saved, but its users kept their old permissions. Save the
+role again after the upgrade to v0.36.0. Its devices get the new permissions the
+next time they fetch their credentials and connect.
+
 **From v0.10.0 or earlier, add the leaf settings to `nats.conf`.** A file
 exported by those versions has no `leafnodes` block and no JetStream domain, and
 the export does not rewrite an existing file. Add `leafnodes { port: 7422 }`, and

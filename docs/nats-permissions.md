@@ -77,6 +77,18 @@ as it connects, so it cannot publish either. A write that sets a role limit to
 `0` gets a `400` that says so. For a publish-only user, leave the subscribe
 allow list empty instead.
 
+**A role can be too large.** The platform signs a role's subjects into the
+credentials of each user that holds it. A save that takes those credentials over
+4,096 bytes, which is about 75 subjects of 30 characters, gets a `400` that
+gives the size. Use wildcards, or split the role. A role that was already larger
+before platform v0.36.0 keeps working: you can make it smaller, but not larger.
+A user's own permissions do not count towards the limit.
+
+A user whose own permissions are added to a large role can have credentials over
+4,096 bytes. The embedded nats-server (2.15.4) accepts them. If you run an
+older nats-server that refuses the connection, raise `max_control_line` in its
+configuration.
+
 ---
 
 ## 5. Where to Go Next

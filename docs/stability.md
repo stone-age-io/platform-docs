@@ -149,16 +149,7 @@ the versions the platform is built on.
 
 ## 4. Known gaps before 1.0
 
-One. It does not change a surface on this page, but it can surprise a
-deployment:
-
-- **Nothing checks a NATS role's JWT size.** nats-server refuses a connect
-  whose user JWT is over its `max_control_line`, 4,096 bytes by default. A
-  role edit that grows its users' JWTs past that is accepted, and each
-  identity holding the role then fails at its next connect. Keep roles to the
-  grants they need, or raise `max_control_line` in `nats.conf` and reload it
-  ([Operations §2.2](./operations.md#22-reloading-natsconf)). See
-  [ADR 0009, As implemented](./decisions/0009-thing-credentials-in-kit-implementation.md).
+None known.
 
 ---
 

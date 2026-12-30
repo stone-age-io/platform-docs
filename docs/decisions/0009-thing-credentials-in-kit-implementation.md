@@ -74,7 +74,9 @@ connect was refused with the old JWT, the keeper fetched the re-signed one,
 and it reconnected. A role change reaches a connection only when it next
 connects, since NATS fixes permissions at connect; a Revoke forces that, a
 role edit does not. Nothing checks a role's JWT size yet, so the next role to
-outgrow 4 KB will fail the same way, at its first connect.
+outgrow 4 KB will fail the same way, at its first connect. (Since platform
+v0.36.0 a role over 4,096 bytes is refused when it is saved. The embedded
+nats-server, 2.15.4, also accepts a larger connect in operator mode.)
 
 **Before the releases, against a local platform:**
 
