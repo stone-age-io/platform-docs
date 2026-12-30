@@ -108,6 +108,12 @@ site-scoped permissions, as ADR 0003 decided.
   `{app}.{*…}.evt.>`, with one `*` per scope token, and an intake stream
   captures `cmd`. Two channels never overlap, so no application chooses a
   disjointness token again. This ADR is that rule's owner.
+- *Clarified 2026-12-29:* the table says that `cmd` is not stored, and the
+  bullet above says that an intake stream captures it. Both are right. A
+  request that expects an answer is never in a stream, because the stream sends
+  its own acknowledgement ahead of the real reply. A one-way intake may be, in
+  the stream of the application that owns the subject. The helpdesk's
+  `helpdesk.cmd.tickets.create` is the only one.
 
 ### 3. One event shape
 

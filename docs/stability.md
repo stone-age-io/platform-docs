@@ -65,8 +65,8 @@ a record or a payload is an addition, not a break.
 
 | Surface | What is stable | Reference |
 | :--- | :--- | :--- |
-| Codes | The character rules, uniqueness that ignores case, and that a code and a type do not change once set | [Thing Types §3](./thing-types.md#what-a-code-may-contain) |
-| Generated codes | The `PFX-XXX-XXX` shape and its alphabet | [Thing Types §3](./thing-types.md#generated-codes) |
+| Codes | The character rules, uniqueness that ignores case, and that a code and a type do not change once set | [Codes §2](./codes.md#2-what-a-code-may-contain) |
+| Generated codes | The `PFX-XXX-XXX` shape and its alphabet | [Codes §3](./codes.md#3-generated-codes) |
 | The default subject | `{thing_type_code}.{thing}.{operation_suffix}`, and the four template variables | [Thing Types §3](./thing-types.md#3-subject-templates-and-resolution) |
 | A Thing's login email | `<thing code>@<organization code>.thing.local` | [API Reference §4](./api-reference.md#post-apiorgthings) |
 | The twin | The bucket names `twin` and `twin_desired`, the key shape `<kind>.<code>.<prop>`, and one writing side for each bucket | [The Digital Twin](./digital-twin.md) |

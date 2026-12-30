@@ -13,7 +13,8 @@ motion events, answers snapshot requests and accepts PTZ commands" is its
 **Thing Type**.
 
 Thing Types describe subjects. They do not describe payload shape, and they do
-not set NATS permissions (§5).
+not set NATS permissions (§5). For how to shape a subject and a payload, see
+[Message Design](./concepts/message-design.md).
 
 ---
 
@@ -45,9 +46,9 @@ The contract record for a kind of participant.
 
 | Field | Purpose |
 |---|---|
-| `code` | Identifier, for example `ip_camera`. Used in subject templates and as a stable reference. Must match `^[A-Za-z0-9][A-Za-z0-9_-]{0,62}$` (see [What a code may contain](#what-a-code-may-contain)). **Frozen once set:** the update rule refuses any change. A type saved through the API without a code can be given one later, once. |
+| `code` | Identifier, for example `ip_camera`. Used in subject templates and as a stable reference. Must match `^[A-Za-z0-9][A-Za-z0-9_-]{0,62}$` ([Codes §2](./codes.md#2-what-a-code-may-contain)). **Frozen once set:** the update rule refuses any change. A type saved through the API without a code can be given one later, once. |
 | `name`, `description` | Labels for people. |
-| `prefix` | Optional, 1 to 4 capital letters (`^[A-Z]{1,4}$`), for example `CA`. The platform puts it at the start of every code it generates for a Thing of this type (`CA-9KD-4PX`). See [Generated codes](#generated-codes). Unique in the organization, and never the same as a Location Type's prefix. You can change it, and the change applies to future codes only. |
+| `prefix` | Optional, 1 to 4 capital letters (`^[A-Z]{1,4}$`), for example `CA`. The platform puts it at the start of every code it generates for a Thing of this type (`CA-9KD-4PX`). See [Codes §3](./codes.md#3-generated-codes). Unique in the organization, and never the same as a Location Type's prefix. You can change it, and the change applies to future codes only. |
 | `subject_prefix` | A template such as `camera.{thing}`, stored as typed. If empty, consumers use `{thing_type_code}.{thing}`. |
 | `operations` | Relations to `thing_type_operations`: the verbs this type declares. Optional: a type with none only categorizes. |
 | `metadata_schema` | A JSON Schema for the inventory fields usually tracked in a Thing's `metadata`. The Thing form renders it (§7). It is a **form hint**: nothing validates `metadata` against it, a Thing may carry keys it does not list, and the form never blocks a save on it. It is not a message contract either, and nothing validates a payload against it. |
@@ -98,7 +99,7 @@ it is unresolved. An empty value would make an empty token: a subject that
 looks valid and matches nothing.
 
 - **Every Thing and Location has a code.** A record saved without one gets a
-  [generated code](#generated-codes). If an older record still has a blank
+  [generated code](./codes.md#3-generated-codes). If an older record still has a blank
   code, the Publisher widget uses the record id for `{thing}`. That is a valid
   token but not a stable one.
 - **An organization with no code leaves `{org}` literal.** The platform does
@@ -109,130 +110,42 @@ looks valid and matches nothing.
 ### Default prefix
 
 When `subject_prefix` is empty, consumers use `{thing_type_code}.{thing}`
-([ADR 0003](./decisions/0003-human-friendly-codes-and-default-subject.md)):
+([ADR 0003](./decisions/0003-human-friendly-codes-and-default-subject.md)). Use
+it unless you have a reason not to:
 
-- **The type comes first**, so one JetStream stream can capture every Thing of
-  one kind (for example a `SENSOR` stream on `sensor.*.telemetry.>` and
-  `sensor.*.evt.>`). The stream filter has no leading wildcard, so you never
-  write `*.sensor.>`, and streams do not overlap by accident. Do not use
-  `sensor.>`: a stream that captures `cmd` answers each request with its own
-  ack, ahead of the device.
-- **There is no location**, because Things move
-  ([below](#two-constraints-worth-knowing-before-you-design-a-prefix)). A Thing
-  code is unique in its organization, and the organization is the NATS account,
-  so the subject is unique without the location.
+- **The type comes first**, so one stream filter captures every Thing of one
+  kind.
+- **There is no location**, because Things move. A Thing code is unique in its
+  organization, and the organization is the NATS account, so the subject is
+  unique without it.
 
-To put the location in a type's subjects, set an explicit prefix, such as
-`freezer.{location}` for equipment fixed to a building, and keep the channel
-as token 2 with suffixes such as `evt.{thing}.door`. Access control builds its
-subjects this way. A prefix of `freezer.{location}.{thing}` puts the Thing's
-code in token 2, so the history service skips every message of that type.
+### Choosing a prefix of your own
 
-### Subject layout past the default is guidance
+[Message Design §2](./concepts/message-design.md#2-identity-in-the-subject-facts-in-the-payload)
+owns the rules for the shape of a subject: the four channels, who may use a
+first token, and when a location belongs in it. For a Thing Type they come to
+three choices:
 
-The platform enforces two things about subjects: what an empty prefix resolves
-to, and the [character rules](#what-a-code-may-contain) for codes. The account
-owner designs the rest. A prefix can have as many literal tokens as you need.
-The demo's access-control hardware uses `acc.{location}`, with operation
-suffixes such as `evt.door.{thing}.tap`, and its kiosks use `kiosk.{thing}`,
-because those are the subject hierarchies of the apps that drive them. `acc.>` and `kiosk.>` then capture everything each app
-does.
+| The Thing | Prefix | Operation suffix |
+|---|---|---|
+| Publishes for itself | Leave it blank | `evt.motion`, `telemetry.reading` |
+| Is part of an application, which scopes by Thing | `kiosk.{thing}` | `evt.item.checkout` |
+| Is part of an application, which scopes by site | `acc.{location}` | `evt.door.{thing}.tap` |
 
-A suggested starting layout:
+- **Start every suffix with a channel**: `evt`, `cmd`, `heartbeat` or
+  `telemetry`. It must land in token 2, or the history service skips the
+  message.
+- **A type that sends telemetry needs `{thing}` in token 1.** The history
+  service names each reading's Thing from token 1. With a prefix of
+  `freezer.{location}`, two freezers at one site write to one series, and
+  their readings mix.
+- **The central process of an application gets a type of its own**,
+  `{app}-server`, with the default prefix
+  ([ADR 0011 rule 2](./decisions/0011-application-roots-and-managed-apps.md#2-the-central-process-of-an-application-is-app-server)).
 
-> Token 0 is a **kind**: a Thing Type code, `agents`, or an application's namespace. Token 1 is the **code** of the thing or instance. Token 2 is the **channel**: `evt`, `cmd`, `heartbeat` or `telemetry` ([Message Design §2](./concepts/message-design.md#2-identity-in-the-subject-facts-in-the-payload)). The kind owns everything after that, usually built from operation suffixes. An organization's history service reads the channel from token 2, so a subject with anything else there has no history ([Observability §4](./observability.md#4-what-is-kept-and-where)).
-
-An application's subjects start with one literal token, `{app}`, the same
-shape as a Thing Type's prefix
-([ADR 0008 rule 1](./decisions/0008-application-namespace.md#1-one-subject-grammar)).
-Do not put them under a shared root such as `app.{app}.…`: the code would
-then be token 2 and the channel token 3, and the history service skips every
-such message.
-
-**Token 0 has exactly one owner**
-([ADR 0011](./decisions/0011-application-roots-and-managed-apps.md)): a Thing
-Type whose Things publish under it, or an application that defines the
-subjects under it. They can be the same, when an application's Things are its
-scope: the `watchdog` and `history` types, and `tool-kiosk`, whose prefix
-`kiosk.{thing}` puts each node at token 1 of the kiosk tree. **A Thing Type
-never takes a root it does not own.**
-
-So the central process of an application with other Thing Types gets a type
-of its own, `{app}-server`, with the default prefix: `access-server`,
-`kiosk-server` and `helpdesk-server` in their contracts. It declares no
-operations, so its prefix is only a label, but the label must not land in its
-application's tree. `kiosk.{thing}` would put the kiosk server among the
-nodes, where a role granting them `kiosk.*.>` would match it too, and
-`helpdesk.{thing}` would read as a managed organization. There is no `app.`
-root. Thing Type codes and application namespaces share token 0, and the same
-organization admin controls both, so the platform does not check for a clash.
-
-### What a code may contain
-
-`^[A-Za-z0-9][A-Za-z0-9_-]{0,62}$`: letters, digits, `-` and `_`, starting
-with a letter or digit, up to 63 characters. This applies to `things.code`,
-`locations.code`, `thing_types.code` and `location_types.code`.
-
-Mixed case is allowed on purpose. These codes are the text stencilled on the
-hardware (`DOOR-1`, `KC-DC1`, `GW-KC-01`), so lowercasing them would make the
-label and the record disagree. An Organization code is different: the platform
-makes it from a name and nobody types it on site, so it is lowercase only.
-
-**Four words are never a code.** An Organization, Thing or Location can't
-have the code `cmd`, `evt`, `heartbeat` or `telemetry`, in any case. They are
-the channel names, and an application that serves several organizations tells
-its two subject shapes apart by where the channel sits
-([ADR 0011 rule 4](./decisions/0011-application-roots-and-managed-apps.md#4-a-code-is-never-a-channel-name)).
-A generated code never is one. A code like `cmd-1` is fine. Thing Type and
-Location Type codes are not affected.
-
-**A code is stored as typed, but uniqueness ignores case.** `cam-1` and
-`CAM-1` cannot both exist in one organization, and subjects use the stored
-spelling exactly, because NATS is case-sensitive. A lookup a person makes can
-ignore case, such as a code typed into a scanner (`code:lower = "{value:lower}"` in the
-[Scanner widget](./dashboards.md)).
-
-Each excluded character has a reason:
-
-- **`.`** splits one subject token into two. The subject a publisher builds
-  and the subject a subscriber expects stop matching, and messages stop
-  arriving with no error.
-- **`*` and `>`** are NATS wildcards. A code with one widens every permission
-  pattern built from it, from one identity to every identity of that kind.
-  This is the security case, because NATS permissions go into a signed JWT
-  exactly as written.
-- **A space** breaks the JetStream domain that a gateway's code becomes.
-- **63 characters** is the RFC 1123 label limit, the strictest place a code is
-  used.
-
-A record with an older code that breaks these rules still works and can be
-read, but cannot be saved until the code is fixed. `code` is frozen in the API
-rules, so only a superuser can fix it, in the admin panel (`/_/`). Nothing
-rewrites codes in bulk, because codes are on printed labels and in signed
-subjects.
-
-### Generated codes
-
-A Thing or Location saved without a code gets one from the server
-([ADR 0003](./decisions/0003-human-friendly-codes-and-default-subject.md)):
-
-- **Shape:** `PFX-XXX-XXX` under the type's `prefix` (`CA-9KD-4PX`), or
-  `XXX-XXX` when the type has no prefix or the record has no type.
-- **Alphabet:** A to Z and 0 to 9, without `0 O 1 I 2 Z`, which people misread.
-  Each three-character chunk has at least one letter and one digit, so a chunk
-  never spells a word.
-- **Random, not sequential.** A mistyped code then almost never matches
-  anything, and a scanner says "not found". With sequential codes, a typo of
-  `CAM-042` is `CAM-043`, a real device, and the tech opens the wrong record
-  with no warning.
-- **Unique across both collections.** A generated code never matches any Thing
-  or Location code in the organization, with or without a prefix. For the same
-  reason, Thing Type and Location Type prefixes are separate sets.
-
-If the hardware already has a code, use it: `DOOR-1` on the door stays
-`DOOR-1`. For a Location, use the name on the door or drawing (`RM-204`),
-because people read location codes in subjects and paths. Generation is the
-fallback.
+The platform enforces only what an empty prefix resolves to and the
+[character rules for codes](./codes.md#2-what-a-code-may-contain). It does not
+check a prefix against these rules.
 
 ### A type is frozen once set
 
@@ -248,30 +161,6 @@ one's, or it takes over the old record's subjects and history.
 
 A type that a Thing or Location uses cannot be deleted. The delete would leave
 those records with no type, and a blank type can be set again.
-
-### Two constraints worth knowing before you design a prefix
-
-**Put `{location}` in a prefix only for things that do not move.** The subject
-comes from the Thing's *current* location. If you move a trailer, a spare camera
-or a loaner tablet, every subject it publishes on changes. Its history stays
-under the old site, a subscriber that filters on the new site misses it, and its
-NATS permissions still point at the old site. The default leaves the location
-out for this reason. A device that knows its position reports it in its
-payload. For everything else, long-term storage adds the location from
-inventory at query time ([ADR 0004](./decisions/0004-long-term-data-and-location-path.md)).
-
-Without the location in the subject, you lose site-scoped patterns such as
-`camera.chi-w-a.>` for "every camera in Chicago" in one subscription, stream
-filter or **NATS permission**. Subscriptions and streams can filter on data
-instead. Permissions cannot, because NATS authorizes on subjects and never
-reads payloads. If you need an identity limited to one site's devices, put
-`{location}` in those types' prefixes.
-
-**You cannot wildcard part of a code.** A NATS `*` matches exactly one *whole*
-token. If you put the site inside the code (`WHA-CAM-042`), then
-`camera.WHA-*.>` is literal text, not a pattern. To subscribe per site, the
-site must be its own token. There is also no negation: no subject pattern can
-say "every camera except this one".
 
 ### The platform resolver
 
@@ -294,11 +183,6 @@ thing.code:                 CA-9KD-4PX
 The subject is `camera.CA-9KD-4PX.evt.motion`. `camera.*.evt.motion` gives
 every camera's motion events. `camera.*.evt.>` gives every camera event and is
 a filter for a `CAMERA` JetStream stream.
-
-With a prefix of `camera.{location}`, a suffix of `evt.{thing}.motion` and the
-location `warehouse-a`, the same camera resolves to
-`camera.warehouse-a.evt.CA-9KD-4PX.motion`, and `camera.warehouse-a.evt.>`
-selects one site's events.
 
 ---
 
@@ -502,6 +386,8 @@ and the bus, or platform behavior around it?* Contract fields such as
 
 ## 9. Where to Go Next
 
+- [Codes](./codes.md): what a code may contain, and how one is generated
+- [Message Design](./concepts/message-design.md): the shape of a subject and a payload
 - [Architecture](./architecture.md): the Control Plane, the Data Plane and the digital twin
 - [Authorization & Roles](./authorization.md): who can read and change a contract
 - [Connectivity](./connectivity.md): NATS, where the resolved subjects go

@@ -71,9 +71,8 @@ A creds file copied by hand is fine for development.
 
 ## 2. Address by code
 
-**Ids for storage. Codes for addressing.** A PocketBase id belongs to one
-database. A code is the same in the platform, in every application and on a
-printed label.
+**Ids for storage. Codes for addressing.** [Codes](./codes.md) has the rules
+for what a code may contain and why it never changes.
 
 - **Codes go in subjects, payloads and KV keys.** Relations inside your own
   database stay PocketBase ids.
@@ -99,19 +98,17 @@ printed label.
 {app}.{scope}.{channel}.{rest}
 ```
 
-- **`{app}`** is your application's literal token. It keeps your streams apart
-  from every other stream in the account.
-- **`{scope}`** is a fixed number of code tokens, the same for every subject
-  your application uses. Usually it is the instance's Thing code. Access
-  control uses the location code, because a door controller's
-  permissions are scoped to a site.
-- **`{channel}`** is `evt`, `cmd`, `heartbeat` or `telemetry`
-  ([Message Design §2](./concepts/message-design.md#2-identity-in-the-subject-facts-in-the-payload)).
-- **`{rest}`** is yours, and ends with the verb.
+[Message Design §2](./concepts/message-design.md#2-identity-in-the-subject-facts-in-the-payload)
+explains each part. Your application decides three things:
 
-A stream then captures one channel in one filter, such as `kiosk.*.evt.>`, and
-two of your streams can't overlap. Write the scope length and every subject in
-your protocol document ([Message Design §8](./concepts/message-design.md#8-write-the-contract-down)).
+- **`{app}`**: a first token that [nobody else owns](./concepts/message-design.md#who-owns-the-first-token).
+- **`{scope}`**: how many code tokens it has, the same for every subject. Use
+  the instance's Thing code, unless a permission must stop at
+  [one site](./concepts/message-design.md#when-the-location-goes-in-the-subject).
+- **`{rest}`**: yours, ending with the verb.
+
+Write the scope length and every subject in your protocol document
+([Message Design §8](./concepts/message-design.md#8-write-the-contract-down)).
 
 If the provider runs your application for many organizations, the managed-org
 import delivers `{app}.{scope}…` from each customer account as
@@ -134,13 +131,13 @@ the key the console uses to show a running service on its Thing.
 |---|---|---|
 | Something that happened | A stream, on the `evt` channel | Set `Nats-Msg-Id` on every publish ([Message Design §6](./concepts/message-design.md#6-make-each-consumer-safe-to-run-twice)) |
 | Something true now | A KV key, latest value wins | One writer per key ([Persistence §3](./concepts/persistence.md#3-kv-buckets)) |
-| Do this now, or answer me | Core NATS on `cmd`, request and reply when you need an answer | Never in KV, never in a stream |
+| Do this now, or answer me | Core NATS on `cmd`, request and reply when you need an answer | Never in KV. In a stream only as a [one-way intake](./concepts/message-design.md#the-subject-grammar), such as a ticket |
 | I am alive | Core NATS on `heartbeat` | Never stored. Store only the change from online to offline, as an event. |
 
 Every payload is a JSON object. An event, heartbeat or telemetry payload has
 an RFC 3339 UTC `ts`, a command or reply may, and every other time has a
-domain name such as `completed_at`, never `occurred_at`
-([Message Design §4](./concepts/message-design.md#4-payload-format)).
+domain name such as `completed_at`, never `occurred_at`. Use the
+[standard field names](./concepts/message-design.md#name-the-same-fact-the-same-way).
 
 ---
 

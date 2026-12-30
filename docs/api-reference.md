@@ -352,7 +352,7 @@ Each identity block has a `mode`:
   the NATS username come from the code. The response always includes the code.
 - The route refuses a code that another Thing in the organization already has,
   ignoring case (`cam-1` and `CAM-1` conflict). See
-  [Generated codes](./thing-types.md#generated-codes).
+  [Codes §3](./codes.md#3-generated-codes).
 - A missing identity block means `none`. An unknown mode is rejected.
 - `nats.mode: "auto"` needs an **active** NATS account. While the organization
   is [suspended](./authorization.md#31-suspending-an-organization), it returns

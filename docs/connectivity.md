@@ -30,24 +30,18 @@ default Stone-Age.io pattern puts the Thing Type first:
 - **Examples:** `temp_sensor.TP-4KD-7PX.telemetry.reading`,
   `camera.CA-9KD-4PX.evt.motion`, `door.DOOR-1.evt.opened`.
 - **The suffix starts with a channel:** `evt`, `cmd`, `heartbeat` or
-  `telemetry`. The history service keeps only `telemetry` and `evt`, and it
-  reads the channel from token 2
-  ([Message Design §2](./concepts/message-design.md#2-identity-in-the-subject-facts-in-the-payload)).
-- **No location by default,** because Things move
-  ([Thing Types §3](./thing-types.md#two-constraints-worth-knowing-before-you-design-a-prefix)).
+  `telemetry`.
 - **The Agent uses the same shape.** It is a management daemon, not a device
   with a Thing Type contract. Its subjects are `{subject_prefix}.{code}.…`, so a
   gateway's heartbeat is `agents.gw-99.heartbeat`. See
   [The Agent §3](./agent.md#3-capabilities).
-- **Where the tokens come from:** `{thing}` is the Thing's code.
-  `{thing_type_code}` (or a custom prefix) and the operation suffix come from the
-  Thing Type. See [Thing Types](./thing-types.md).
-- **Wildcards** match subject tokens. Subscribe to `camera.>` for every camera
-  message, or `camera.*.evt.motion` for every camera's motion events. A stream
-  needs narrower filters ([Thing Types §3](./thing-types.md#default-prefix)).
-- **You can change the layout.** The platform enforces only what an empty
-  prefix resolves to and which characters a code can contain
-  ([Thing Types §3](./thing-types.md#subject-layout-past-the-default-is-guidance)).
+- **Where the tokens come from:** `{thing}` is the Thing's
+  [code](./codes.md). `{thing_type_code}` (or a custom prefix) and the operation
+  suffix come from the [Thing Type](./thing-types.md).
+- **You can change the layout.**
+  [Message Design §2](./concepts/message-design.md#2-identity-in-the-subject-facts-in-the-payload)
+  has the rules: the channels, who owns a first token, what a stream may
+  capture and when a location belongs in a subject.
 
 **Subjects are the contract between layers.** Rules, stream processors and
 observability consumers name their inputs and outputs by subject. Set a clean

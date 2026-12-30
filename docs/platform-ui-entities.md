@@ -91,9 +91,9 @@ Locations are the physical or logical hierarchy of your sites. They answer
 - **Location code:** an identifier such as `CHI-W-A`, unique within the
   Organization (ignoring case).
   - It has no dots, NATS wildcards or spaces, and it can't be a channel name
-    such as `cmd` ([the full rule](./thing-types.md#what-a-code-may-contain)).
+    such as `cmd` ([Codes §2](./codes.md#2-what-a-code-may-contain)).
   - Use the name already on the door or drawing (`RM-204`). A Location saved
-    with no code gets a [generated one](./thing-types.md#generated-codes) under
+    with no code gets a [generated one](./codes.md#3-generated-codes) under
     its type's prefix.
   - It names the Location's **digital twin** keys in NATS KV. Sibling apps use it
     to find a ticket or work order. It is the payload of the site's
@@ -154,12 +154,12 @@ record and nothing more.
   - To code a batch of devices, create the records, then print their labels
     from the list.
   - If a code is already stencilled on the hardware (`DOOR-1`), type that code.
-  - See [Generated codes](./thing-types.md#generated-codes).
+  - See [Codes §3](./codes.md#3-generated-codes).
 - **Type:** frozen once set. The code prefix and the default subject come from
   it. To fix a wrong type, delete and recreate the Thing, ideally before you
   provision it. See [A type is frozen once set](./thing-types.md#a-type-is-frozen-once-set).
-- **Metadata:** device data that changes rarely, such as hardware revision,
-  install date or calibration offsets.
+- **Metadata:** device data that changes rarely, such as serial number, asset
+  tag, hardware revision, install date or calibration offsets.
 - **Active:** an Owner/Admin switch that takes the device out of service and
   keeps its record and history. **Deactivation is a real decommission.** It
   ends the device's sessions, suspends its NATS identity and blocklists its
@@ -223,7 +223,7 @@ Types classify your inventory and locations.
   usually linked from every Thing Type that sends heartbeats.
 
 Both kinds of type have an optional **code prefix** (`CA`, `BLD`), which starts
-every [generated code](./thing-types.md#generated-codes) of that type.
+every [generated code](./codes.md#3-generated-codes) of that type.
 
 All three are in the **Types** menu in the sidebar. **Only Owners and Admins
 can create, edit and delete them**, and only they see the Types menu, because
@@ -236,7 +236,8 @@ Publisher widget resolve subjects from them.
 ## 5. Codes and QR Labels
 
 A Location or Thing with a **code** can carry a printed QR label.
-[The Console §5](./console.md#5-printing-qr-labels) covers printing them.
+[The Console §5](./console.md#5-printing-qr-labels) covers printing them, and
+[Codes](./codes.md) covers the codes.
 
 - **The payload is the bare code**, for example `DOOR-1`. It is not a URL and
   not `org/kind/code`. Anyone can replace a sticker in a public corridor. With a

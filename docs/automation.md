@@ -278,7 +278,7 @@ nats kv put watchdog_checks motion '{
 ```
 
 - **Both subjects name a Thing,** by its type and its code
-  ([Thing Types §3](./thing-types.md#subject-layout-past-the-default-is-guidance)).
+  ([Message Design §2](./concepts/message-design.md#who-owns-the-first-token)).
   So a dashboard button or another sensor can send the light the same command.
 - **One check covers every sensor.** Each sensor and light pair needs its own
   rule.

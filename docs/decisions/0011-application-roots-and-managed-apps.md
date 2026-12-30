@@ -30,7 +30,7 @@ Three things showed the gap.
   there to keep the process out of its application's tree. An `app.{app}.…`
   root on a subject that is published moves the code to token 2 and the
   channel to token 3, and the history service skips every such message
-  ([Thing Types](../thing-types.md#subject-layout-past-the-default-is-guidance)).
+  ([Thing Types](../concepts/message-design.md#who-owns-the-first-token)).
   The kiosk controller moved to the default prefix on 2026-12-19.
 - **The default prefix can land in the wrong tree.** The default for the
   `helpdesk` type is `helpdesk.{thing}`. Token 1 of `helpdesk.…` is a

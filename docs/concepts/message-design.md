@@ -9,10 +9,10 @@ NATS carries bytes and never reads them. A
 the platform checks a payload. So the shape of a message is a choice that each
 publisher makes.
 
-This page gives the conventions that the Stone-Age.io components follow. Use
+This page owns the rules for the shape of a subject and a payload. Follow
 them, and a new device or application fits with the Agent, the rule engine,
-the helpdesk, access control and the [kiosk](../vendor/kiosk/README.md). Each rule names the component that does it,
-so you can see a working example.
+the helpdesk, access control and the [kiosk](../vendor/kiosk/README.md). Most
+rules name a component that follows them, so you can see a working example.
 
 ---
 
@@ -23,7 +23,7 @@ Each message says one of six things. The kind decides the transport.
 | Kind | What it says | Transport | Example |
 | :--- | :--- | :--- | :--- |
 | **Event** | Something happened. | Publish, stored in a stream | An access decision at a door: `acc.hq.evt.door.lobby-main.tap` |
-| **Command** | Do this now. | Core NATS publish | A strike pulse: `acc.hq.cmd.door.lobby-main.grant` |
+| **Command** | Do this now. | Core NATS publish. A one-way intake may be stored (§2). | A strike pulse: `acc.hq.cmd.door.lobby-main.grant` |
 | **Request** | Answer me. | Request and reply | The Agent's health: `agents.gw-99.cmd.health` |
 | **State** | This is true now. | A KV key, latest value wins | A reported temperature: key `thing.S01.temp` in `twin` |
 | **Liveness** | I am alive. | Core NATS publish, not stored | The Agent's heartbeat: `agents.gw-99.heartbeat` |
@@ -60,59 +60,127 @@ The subject says **who** and **what kind**. The payload holds the facts.
 - **A payload can repeat identity for convenience.** Each Agent payload carries
   `code`, `location` and `ts`, so a stored message makes sense alone. A
   consumer that makes a security decision still reads the subject.
-- **Give an application its own tree.** Access control owns `acc.>` and the
-  helpdesk owns `helpdesk.>`. A literal first token keeps their streams from
-  overlapping other streams in the same account
-  ([Persistence §1](./persistence.md#1-streams)).
-- **Put the kind of message right after the identity, as a channel token.**
-  An application's subjects are `{app}.{scope}.{channel}.{rest}`, where the
-  scope is a fixed number of code tokens and the channel is one of the four
-  below ([ADR 0008](../decisions/0008-application-namespace.md)). The Agent's
-  `agents.gw-99.cmd.health` and access control's
-  `acc.hq.evt.door.lobby-main.tap` both have this shape. A filter then selects
-  a kind of message in one pattern, such as `acc.*.evt.>`.
 
-  | Channel | Kind (§1) | Stored |
-  | :--- | :--- | :--- |
-  | `evt` | Event | Yes |
-  | `cmd` | Command or request | No |
-  | `heartbeat` | Liveness | Never |
-  | `telemetry` | Measurement | Yes |
+### The subject grammar
 
-  An application may add a channel of its own for raw input, such as access
+```
+{owner}.{scope}.{channel}.{rest}
+```
+
+| Part | What it is | Example |
+| :--- | :--- | :--- |
+| `{owner}` | One literal token: whoever defines the subjects under it | `camera`, `agents`, `acc` |
+| `{scope}` | A code. A Thing's code, unless the application scopes by site. | `CA-9KD-4PX`, `gw-99`, `hq` |
+| `{channel}` | The kind of message, from the table below | `evt` |
+| `{rest}` | The owner's to define. It ends with what happened, or what to do. | `door.lobby-main.alarm` |
+
+A Thing Type's default subject has this shape
+([Thing Types §3](../thing-types.md#default-prefix)), and so does every
+application's ([ADR 0008](../decisions/0008-application-namespace.md)). An
+application's scope can be longer than one code, or empty, as the helpdesk's
+is, but its length never changes. Only a scope of one code gives the
+organization's history service the shape it reads.
+
+| Channel | Kind (§1) | Stored |
+| :--- | :--- | :--- |
+| `evt` | Event | Yes |
+| `telemetry` | Measurement | Yes |
+| `cmd` | Command or request | No, except a one-way intake |
+| `heartbeat` | Liveness | Never |
+
+- **One filter selects one kind of message**, such as `acc.*.evt.>`. Give a
+  stream `sensor.*.telemetry.>` and `sensor.*.evt.>`, never `sensor.>`.
+- **Never store a request that expects an answer.** The stream sends its own
+  acknowledgement to the requester, ahead of the real reply. A one-way intake
+  is different: the helpdesk stores `helpdesk.cmd.tickets.create` in its own
+  stream, because a ticket must survive a restart and no publisher waits for a
+  reply.
+- **The history service reads token 0 as the kind, token 1 as the code and
+  token 2 as the channel.** It keeps `telemetry` in VictoriaMetrics and `evt`
+  in VictoriaLogs, and it skips a subject with anything else in token 2
+  ([Observability §4](../observability.md#4-what-is-kept-and-where)).
+- **An application may add a channel of its own** for raw input, such as access
   control's `tap`, as long as no stream captures it.
 
-  An organization's history service keeps `telemetry` in VictoriaMetrics and
-  `evt` in VictoriaLogs, and it reads the channel from token 2
-  ([Observability §4](../observability.md#4-what-is-kept-and-where)). A
-  subject with anything else there has no history.
-- **Put the verb last.** After the channel, the rest of the subject belongs to
-  the application, and ends with what happened or what to do:
-  `evt.door.lobby-main.alarm`, `cmd.door.lobby-main.grant`. The platform's
-  default subject ends with the operation suffix
-  in the same way.
+### Who owns the first token
+
+**A first token has exactly one owner**
+([ADR 0011](../decisions/0011-application-roots-and-managed-apps.md)): a Thing
+Type whose Things publish for themselves, or an application. A Thing Type
+never takes a root that it does not own.
+
+These are in use:
+
+| First token | Owner |
+| :--- | :--- |
+| `agents` | The Agent |
+| `acc` | Access control |
+| `kiosk` | The kiosk |
+| `helpdesk` | The helpdesk |
+| `watchdog`, `history` | The services with those names |
+| `owntracks` | The OwnTracks phone app, where you use it |
+| A Thing Type's code, or the first token of its own prefix | That type's Things |
+
+**Another vendor's application can have a root too.** An MQTT application
+often fixes its own topics, so let it keep them:
+
+1. **Choose a first token that nobody uses.** The same admin controls the
+   Thing Types and the applications, and the platform does not check for a
+   clash.
+2. **Give its credential only that root**, such as `owntracks.{code}.>`. The
+   server then enforces the ownership.
+3. **Copy what you need into our shape with a rule.** The history service does
+   not read the vendor's subjects, and no other application knows its fields.
+   The phone rule in
+   [ADR 0012](../decisions/0012-positions-and-tracking.md#3-a-phone-is-a-thing-and-runs-owntracks-over-mqtt)
+   is an example.
+
+There is no shared root such as `app.{app}.…`. It would move the code to token
+2 and the channel to token 3.
+
+### When the location goes in the subject
+
+**Leave it out by default, because Things move.** If you move a trailer or a
+loaner tablet, every subject with its location in it changes. Its history stays
+under the old site, a subscriber that filters on the new site misses it, and
+its NATS permissions still point at the old site. A device that knows its
+position reports it in the payload. For the rest, long-term storage adds the
+location from inventory when you query
+([ADR 0004](../decisions/0004-long-term-data-and-location-path.md)).
+
+**Put it in when a permission must stop at one site.** Subscriptions and
+streams can filter on data instead. Permissions can't, because NATS authorizes
+on subjects and never reads payloads. Access control uses `acc.{location}` for
+this reason: a controller's role can be `acc.hq.>`.
+
+- **The location is then the scope, and the Thing goes after the channel**:
+  `acc.hq.evt.door.lobby-main.tap`. A prefix of `acc.{location}.{thing}` would
+  put the Thing in token 2, where the channel belongs.
+- **Do this for events and commands, not for telemetry.** The history service
+  labels a reading with token 1. Two freezers that publish
+  `freezer.hq.telemetry.…` write to one series, and their readings mix. Use
+  `freezer.{thing}`.
+
+**You cannot wildcard part of a code.** A `*` matches exactly one whole token.
+If the site is inside the code (`WHA-CAM-042`), `camera.WHA-*.>` is literal
+text, not a pattern. There is also no negation: no pattern says "every camera
+except this one".
 
 ---
 
 ## 3. Refer to things by code
 
-**Ids for storage. Codes for addressing.** This is the rule of
-[ADR 0002](../decisions/0002-organization-code-namespace.md).
-
-A PocketBase id belongs to one database. Another application, a restored
-backup or a printed label cannot use it. A **code**, such as `TP-4KD-7PX` or
-`BLDG-C`, is the same in every system.
+**Ids for storage. Codes for addressing.** A record id belongs to one database.
+A code, such as `TP-4KD-7PX` or `BLDG-C`, is the same in every system and never
+changes. [Codes](../codes.md) has the rules for what one may contain and how it
+is generated.
 
 - **Use codes in subjects, payloads and KV keys.** The helpdesk takes
-  `thing_code` and `location_code` in a ticket event. Access control stores
-  codes, not PocketBase ids, in every policy key and value.
-- **Codes do not change.** The platform refuses an edit to `things.code` or
-  `locations.code`, so a stored code stays correct.
-- **A code is one subject token.** It cannot contain `.`, `*`, `>` or a space.
-- **Do not put a location in the subject of a thing that moves.** A device that
-  knows its position reports it in the payload. Long-term storage adds the
-  location from inventory when you query
-  ([ADR 0004](../decisions/0004-long-term-data-and-location-path.md)).
+  `thing_code` and `location_code` in a ticket event. The kiosk names a worker
+  by `user_code`.
+- **Use an id only for a record that has no code,** such as a transaction.
+- **A person goes in the payload, not in the subject.** Devices and
+  applications publish. People are what the message is about.
 
 ---
 
@@ -154,11 +222,37 @@ This is an Agent telemetry message, shortened:
 - **A fixed string is a public contract.** Access control's reason codes flow
   into events, dashboards and reports. A renamed value breaks each consumer
   that matches on it.
-- **Choose one case style for field names,** and keep it in a family of
-  messages. The Agent and the helpdesk use `snake_case`.
 - **A rule that writes JSON must quote optional fields.** A missing field
   becomes an empty string, so `"card": {card}` gives invalid JSON. Write
   `"card": "{card}"`.
+
+### Name the same fact the same way
+
+A rule that joins two applications can then copy a field without translating
+it.
+
+| Name | Holds | Use it for |
+| :--- | :--- | :--- |
+| `code`, `location` | Codes | The record that the message is about: the sender of a heartbeat or telemetry, or the record a KV key names |
+| `thing_code`, `location_code`, `user_code` | A code | Any other Thing, Location or person. A word in front says which one, such as `original_checkout_user_code`. |
+| `<kind>_code` | A code | Any other record that has one, such as `item_code`. A list is `<kind>_codes`. |
+| `thing_note`, `location_note` | Free text | What a person typed |
+| `<kind>_id` | A record id | A record that has no code, such as `transaction_id` |
+| `actor` | A record id | The application's operator who issued a command. Never a name or an email address. |
+| `ts` | A time | When it happened |
+
+Use `snake_case` for every field.
+
+::: note Not every application follows this table yet
+Use it for anything new. [ADR 0013](../decisions/0013-user-codes-and-field-names.md)
+(accepted, not implemented yet) lists the fields that change. Until then, read each application's
+own protocol document. The two differences that matter most in a rule:
+
+- **Access control** names a person in `user`, with a record id, and uses
+  camelCase in its KV values.
+- **The helpdesk** takes free text in `thing` and `location`. They are codes
+  in the Agent's and access control's messages.
+:::
 
 ### Leave out what readers must not see
 
@@ -265,9 +359,11 @@ it. The [helpdesk protocol](../vendor/helpdesk/docs/protocol.md), the
 Before you publish a new kind of message, check these:
 
 - [ ] I chose the kind: event, command, request, state, liveness or intent (§1).
+- [ ] The first token is mine, or my Thing Type's (§2).
 - [ ] The subject holds the identity, then a channel (`evt`, `cmd`,
       `heartbeat` or `telemetry`), and ends with the verb (§2).
 - [ ] The subject and payload use codes, not database ids (§3).
+- [ ] The fields have the standard names, in `snake_case` (§4).
 - [ ] The payload is a JSON object. An event, heartbeat or telemetry payload
       has an RFC 3339 UTC `ts`, and every other time has a domain name (§4).
 - [ ] The payload holds nothing that a subscriber must not see (§4).
@@ -281,6 +377,7 @@ Before you publish a new kind of message, check these:
 
 ## 9. Where to Go Next
 
+- What a code may contain, and how one is generated: [Codes](../codes.md)
 - Subjects, wildcards and request and reply: [Messaging](./messaging.md)
 - Streams, consumers and KV: [Persistence](./persistence.md)
 - The subjects a Thing Type declares: [Thing Types](../thing-types.md)

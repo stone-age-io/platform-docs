@@ -153,9 +153,12 @@ The channel in the subject picks the store
   with anything else there. A Thing Type on the default prefix has this shape
   when its operation suffixes start with a channel, such as `evt.motion`
   ([Thing Types §3](./thing-types.md#3-subject-templates-and-resolution)).
+- **Telemetry needs the Thing's code in token 1.** It becomes the `thing` label.
+  With a location there, every Thing of that kind at the site writes to one
+  series.
 - **Text in telemetry is not kept.** A text field never becomes a label,
   because nothing bounds it. Put a text fact in an event or in the twin.
-- **A stream must never hold `cmd`** ([Thing Types §3](./thing-types.md#default-prefix)). Give each kind two filters, `{kind}.*.telemetry.>`
+- **These streams must never hold `cmd`** ([Message Design §2](./concepts/message-design.md#the-subject-grammar)). Give each kind two filters, `{kind}.*.telemetry.>`
   and `{kind}.*.evt.>`, not `{kind}.>`.
 - **An event never holds a secret, and it names a person only by a code or an
   id** ([Message Design §4](./concepts/message-design.md#leave-out-what-readers-must-not-see)).
