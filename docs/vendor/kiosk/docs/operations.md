@@ -429,22 +429,38 @@ PocketBase itself: collections, settings and system tables.
 
 ---
 
-## 11. Replace a Worker's Card
+## 11. Add a Worker, and Give Them a Card
+
+Click **New worker** on **Admin → Workers**. In managed mode, do this on the
+controller. Leave **Worker code** blank to generate one, and put their employee
+number in **External ID**. The number can change later, and the code can't.
+
+If another application already has your people, import its file on **Admin →
+Import** instead, so that each person keeps one code in both. **Export CSV** on
+the Workers page makes that file for the next application
+([CSV import format](schema.md#9-csv-import-format)).
 
 A worker's **code** is permanent: the ledger, the timeclock and the events all
-use it. When a worker loses a card, leave the code alone and set their
-**Badge**.
+use it. Their **Badge** is what their card scans as. A worker with no badge
+cannot check anything out. When a worker loses a card, leave the code alone and
+change the badge.
 
 1. Open **Admin → Workers** and click the worker. In managed mode, do this on
    the controller, which sends the change to every kiosk node.
-2. Type or scan the new card into **Badge**, and save.
+2. Click in **Badge**, scan the new card, and save.
 3. Scan the new card on a kiosk. Then scan the old one, if you have it. It
    gives "Unknown code".
 
-A worker with no badge scans their code. Once a badge is set, only the badge
-scans. If you clear it, the code scans again, and so does a lost card printed
-with that code. To stop a worker from checking anything out, uncheck
-**Active** instead.
+Only the badge scans, never the code. The code is in every event that the kiosk
+node publishes, so anybody who can read those events could copy a card that
+scanned as one. For the same reason, a badge that is the worker's own code is
+refused.
+
+Set the badge from a scan on the same kind of reader that the kiosk has. Another
+system, such as access control, can show the same card as a different value.
+
+To find workers with no badge, check **No badge** above the workers list. To
+stop a worker from checking anything out, uncheck **Active**.
 
 To set many badges at once, import workers from a CSV file with a `badge`
 column ([CSV import format](schema.md#9-csv-import-format)).

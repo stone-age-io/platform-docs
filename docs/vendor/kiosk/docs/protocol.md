@@ -92,6 +92,10 @@ Every event follows ADR 0008 rule 3:
   no `ts`, the publisher adds the publish time.
 - **`Nats-Msg-Id`** is set on every publish. The id rules are in
   [§7](#7-duplicate-handling).
+- **Events name a person and an item by code**, never by record id, because an id
+  means something in one database only. A serialized unit is the exception. Its
+  `instance_id` or `item_instance_id` goes beside its code, because the
+  controller pairs a return with its checkout by that id.
 
 ### `evt.transaction.complete`
 
@@ -103,7 +107,6 @@ transaction.
   "transaction_id": "...",
   "kiosk_code": "...",
   "location_code": "...",
-  "user_id": "...",
   "user_code": "...",
   "user_group": "optional",
   "started_at": "RFC3339",
@@ -130,10 +133,8 @@ for each action, and the `action` field tells them apart downstream.
   "line_id": "...",
   "kiosk_code": "...",
   "location_code": "...",
-  "user_id": "...",
   "user_code": "...",
   "user_group": "...",
-  "item_id": "...",
   "item_code": "...",
   "item_name": "...",
   "action": "checkout",
@@ -158,7 +159,6 @@ damaged admin close of a quantity item also publishes it.
   "adjustment_id": "...",
   "kiosk_code": "...",
   "location_code": "...",
-  "item_id": "...",
   "item_code": "...",
   "item_name": "...",
   "mode": "delta" | "absolute",
@@ -213,10 +213,8 @@ field.
   "kiosk_code": "...",
   "location_code": "...",
   "open_checkout_id": "...",
-  "item_id": "...",
   "item_code": "...",
   "item_name": "...",
-  "user_id": "worker whose row was closed",
   "user_code": "...",
   "user_group": "...",
   "item_instance_id": "optional",
@@ -250,14 +248,13 @@ The node publishes this event on every `item_instances` status transition:
 | `retire` | in_service or maintenance → retired |
 | `unretire` | retired → in_service |
 
-Cosmetic edits (code, serial, rfid_epc, notes, enclosure_id) and updates that
-leave the status unchanged do **not** publish.
+Cosmetic edits (serial, rfid_epc, notes, enclosure_id) and updates that leave
+the status unchanged do **not** publish.
 
 ```json
 {
   "instance_id": "...",
   "instance_code": "WIDGET-001-A",
-  "item_id": "...",
   "item_code": "WIDGET-001",
   "item_name": "Widget",
   "kiosk_code": "...",
@@ -296,7 +293,6 @@ idempotent replay of a command punch does **not** publish again.
   "punch_id": "kiosk-side time_punches.id (idempotency anchor)",
   "kiosk_code": "...",
   "location_code": "...",
-  "user_id": "kiosk-local users.id",
   "user_code": "EMP-2",
   "direction": "in" | "out",
   "ts": "RFC 3339 UTC, the business time (an admin can backdate it)",
@@ -454,7 +450,6 @@ comes from the count of units that are not retired. A serialized item gets
 ```json
 {
   "adjustment_id": "audit row id",
-  "item_id": "items record id",
   "item_code": "WIDGET-001",
   "delta": 5,
   "new_quantity": 12,
@@ -500,7 +495,6 @@ alert level against that derived count, so it still has a meaning.
 **Reply data.**
 ```json
 {
-  "item_id": "items record id",
   "item_code": "WIDGET-001",
   "reorder_threshold": 4,
   "prev_threshold": 0
@@ -586,9 +580,7 @@ deletes the open row. The business logic is the same as
   "transaction_id": "new admin_close transaction id",
   "line_id": "new transaction_lines row id",
   "open_checkout_id": "deleted row id",
-  "item_id": "...",
   "item_code": "...",
-  "user_id": "...",
   "user_code": "...",
   "closure_reason": "lost"
 }
@@ -649,7 +641,6 @@ Creates one `item_instances` row and an `instance_audit` row, and publishes an
 {
   "instance_id": "...",
   "instance_code": "WIDGET-001-A",
-  "item_id": "...",
   "item_code": "WIDGET-001",
   "status": "in_service",
   "enclosure_id": ""
@@ -660,7 +651,9 @@ Creates one `item_instances` row and an `instance_audit` row, and publishes an
 
 ### `instance.edit`
 
-Updates cosmetic fields only: code, serial, rfid_epc, notes and enclosure_id.
+Updates cosmetic fields only: serial, rfid_epc, notes and enclosure_id. It
+cannot change the unit's code, because stored events name the unit by it. The
+node ignores a `code` field.
 It writes no audit row and publishes no `instance.lifecycle` event, because
 these fields do not change inventory. A retry writes the same values again.
 
@@ -674,8 +667,7 @@ lower-case observations.
 ```json
 {
   "instance_code": "WIDGET-001-A",
-  "code": "new code",        // any subset, null or missing = no change
-  "serial": "new serial",
+  "serial": "new serial",    // any subset, null or missing = no change
   "rfid_epc": "new EPC",
   "notes": "new notes",
   "enclosure_id": "cabinet-b"
@@ -748,7 +740,6 @@ Read-only. Lists instances, with an optional filter on `item_code`.
     {
       "instance_id": "...",
       "instance_code": "WIDGET-001-A",
-      "item_id": "...",
       "item_code": "WIDGET-001",
       "item_name": "Widget",
       "serial": "SN-12345",
@@ -848,10 +839,10 @@ punch from the resulting `evt.timeclock.punch`, as for every other punch.
 }
 ```
 
-**Reply data.** The punch result: `{punch_id, user_id, user_code, user_name,
-direction, punched_at, recorded_at, source, clocked_in, replayed?}`.
-`clocked_in` is the worker's merged state **after** the punch. A backdated
-correction can leave it unchanged.
+**Reply data.** The punch result: `{punch_id, user_code, user_name, direction,
+punched_at, recorded_at, source, clocked_in, replayed?}`. `clocked_in` is the
+worker's merged state **after** the punch. A backdated correction can leave it
+unchanged.
 
 **Idempotency.** `command_id` is unique when it is not empty on
 `time_punches`. A replayed command returns the earlier result with
@@ -1101,7 +1092,7 @@ The controller reads the stream with one durable consumer:
 `evt.scan.rfid.observed` is in the stream, but no consumer filter selects it.
 
 **A history service** may read `KIOSK_EVENTS` (ADR 0010 in platform-docs).
-The events name a person only by `user_id` and `user_code`. Five fields hold
+The events name a person only by `user_code`. Five fields hold
 text people write, and the controller needs them: a punch's `note` and
 `reason`, an admin close's `notes`, and the `reason` of a stock adjustment and
 of a unit's lifecycle change. Give the history service
@@ -1133,7 +1124,7 @@ the roles to match.
 | Bucket | Key | Value | Watched by |
 | :--- | :--- | :--- | :--- |
 | `KIOSK_CATALOG` | `items.{code}.{item_code}` | `{code, name, type, unit?, tracking_mode, category?, active, notes?, requires_maintenance_on_return}` | Managed nodes and timeclock terminals, each on its own slice (`items.{code}.>`) |
-| `KIOSK_CATALOG` | `users.{user_code}` | `{code, name, email?, phone?, role, group_code?, active, badge?}` | Managed nodes and timeclock terminals |
+| `KIOSK_CATALOG` | `users.{user_code}` | `{code, name, email?, phone?, role, group_code?, active, badge?, external_id?}` | Managed nodes and timeclock terminals |
 | `KIOSK_CATALOG` | `groups.{group_code}` | `{code, name, contact_email?, contact_phone?, notes?, active}` | Managed nodes and timeclock terminals |
 | `KIOSK_STATE` | `punch.{user_code}` | `{user_code, clocked_in, punched_at, source_punch_id}` | Managed nodes and timeclock terminals |
 | `KIOSK_STATE` | `open.{user_code}` | `{user_code, rows: [{item_code, item_name, serial?, kiosk_code}]}` | Managed nodes and timeclock terminals |

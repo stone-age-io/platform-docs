@@ -89,9 +89,9 @@ Only the `create` verb is consumed. The `{verb}` token leaves room for
   "body": "vibration sensor overcurrent",   // optional
   "priority": "high",                       // optional: low|normal|high|urgent (else normal)
   "dedupe_key": "pump-7-overcurrent",       // optional: suppresses repeats while its ticket is open (per customer)
-  "thing": "pump-7",                        // optional: free-text, stored as thing_note
+  "thing_note": "pump-7",                   // optional: free text
   "thing_code": "PUMP-7",                   // optional: resolves to a things row (this customer)
-  "location": "line-3",                     // optional: free-text, stored as location_note
+  "location_note": "line-3",                // optional: free text
   "location_code": "BLDG-C",                // optional: resolves to a locations row (this customer)
   "category": "iot-device"                  // optional: a ticket_categories key
 }
@@ -116,17 +116,18 @@ Only the `create` verb is consumed. The `{verb}` token leaves room for
   customer** (`(customer, dedupe_key)`, migration `1830000000`), so publishers
   in different tenants cannot collide. Within one customer, the key space is
   shared with that customer's webhook calls and email `Message-ID`s.
-- **`thing` and `location`** are free text, stored as `thing_note` and
-  `location_note`.
+- **`thing_note` and `location_note`** are free text, stored on the ticket
+  fields with the same names. Before 0.6.0 they were `thing` and `location`,
+  which are now ignored like any other unknown field.
 - **`thing_code` and `location_code`** are the platform join keys. Each
   resolves against this customer's `things` or `locations` rows (matched on
   `code`, **ignoring case** — ADR 0003 rule 3, so a publisher sending `rdr-01`
   finds the catalog's `RDR-01`) and sets the matching relation, which is what
   reports query on. An unresolved code is logged. When the payload's matching free-text field is
-  empty, the code is kept as a breadcrumb in the note field (supplied `thing`
-  or `location` text wins over the code). No row is auto-created, so you can
+  empty, the code is kept as a breadcrumb in the note field (a supplied
+  `thing_note` or `location_note` wins over the code). No row is auto-created, so you can
   add the missing row and later events resolve.
-- **The two codes resolve independently.** A resolved `thing` does **not**
+- **The two codes resolve independently.** A resolved `thing_code` does **not**
   backfill the ticket's `location`, even though the thing record has one. One
   payload field maps to one ticket field. Inference belongs in the UI, not the
   projection.
@@ -208,13 +209,14 @@ Set `customers.code` to turn the channel on for that tenant.
 
 ### Envelope
 
-The envelope is `schema: helpdesk.event`, `version: 2`. Version 2 renamed
-`occurred_at` to `ts` (ADR 0008 in platform-docs).
+The envelope is `schema: helpdesk.event`, `version: 3`. Version 3 renamed
+`visit.location` to `visit.location_note` (ADR 0013 in platform-docs), and
+version 2 renamed `occurred_at` to `ts` (ADR 0008).
 
 ```json
 {
   "schema": "helpdesk.event",
-  "version": 2,
+  "version": 3,
   "event_type": "ticket.status_changed",
   "ts": "2026-07-15T14:02:11Z",
   "customer": { "id": "cust123", "name": "Acme Corp", "platform_org_id": "org_..." },
@@ -247,8 +249,8 @@ The full event set is the eight notification types:
 - **`customer.platform_org_id`** is omitted when the customer is not mapped.
   `customer.id` is the helpdesk record id. The tenant code is in the subject,
   not the payload.
-- **The `visit` block** carries `scheduled_at`, `assignee_name`, `location` and
-  `notes` as available, plus `old_scheduled_at` (only on `visit.rescheduled`)
+- **The `visit` block** carries `scheduled_at`, `assignee_name`,
+  `location_note` (the visit's free-text directions) and `notes` as available, plus `old_scheduled_at` (only on `visit.rescheduled`)
   and `completed_at` (only on `visit.completed`). Empty fields are omitted.
 - **On `visit.*` events, `ticket.assignee` is the visit's technician**, not the
   ticket's assignee (when the visit has one).
@@ -321,9 +323,9 @@ Non-admins get `403` from both.
   "requester_email": "rita@acme.com",    // optional: links an existing portal account
   "dedupe_key": "alarm-1234",            // optional: suppresses repeats while its ticket is open (per customer)
   "category": "hardware",                // optional: a ticket_categories key (unknown ignored)
-  "thing": "printer-3f",                 // optional: free-text (thing_note)
+  "thing_note": "printer-3f",            // optional: free text
   "thing_code": "HQ-PRN-3",              // optional: resolves to a things row (this customer)
-  "location": "3rd floor copy room",     // optional: free-text (location_note)
+  "location_note": "3rd floor copy room", // optional: free text
   "location_code": "BLDG-C"              // optional: resolves to a locations row (this customer)
 }
 ```
@@ -336,7 +338,8 @@ Non-admins get `403` from both.
   `things` or `locations` rows (by `code`, ignoring case) and set the matching
   relation. An unresolved code stays as free text in its note field. Behavior
   and customer scoping are the same as the NATS intake (§2).
-- **The free-text thing field is spelled `thing`**, matching the NATS contract.
+- **`thing_note` and `location_note`** are free text, with the same names as on
+  NATS.
 - **The ticket lands as `type = reactive`**, as on NATS. The staff triage
   fields are not accepted, and unknown JSON fields are ignored.
 - **`dedupe_key`** behaves as on NATS (§2): it suppresses only while its

@@ -14,10 +14,10 @@ version says so.
 | Agent | v0.12.3 | [Agent docs](./vendor/agent/README.md) |
 | `rule-router` | v0.29.0 | [Rule Router docs](./vendor/rule-router/README.md) |
 | Services (Watchdog, creds-keeper and history) | v0.8.0 | [Services docs](./vendor/services/README.md). [CHANGELOG](https://github.com/stone-age-io/services/blob/main/CHANGELOG.md) |
-| Access Control | v0.10.1 | [Access Control docs](./vendor/access-control/README.md). [CHANGELOG](https://github.com/stone-age-io/access-control/blob/main/CHANGELOG.md) |
-| Helpdesk | v0.5.0 | [Helpdesk docs](./vendor/helpdesk/README.md). [CHANGELOG](https://github.com/stone-age-io/helpdesk/blob/main/CHANGELOG.md) |
-| Kiosk | v0.7.0 | [Kiosk docs](./vendor/kiosk/README.md). [CHANGELOG](https://github.com/stone-age-io/kiosk/blob/main/CHANGELOG.md) |
-| Application kit (`stone-age-io/kit`) | v0.4.0 | [README](https://github.com/stone-age-io/kit#readme). A Go library the applications build on, not something you run |
+| Access Control | v0.11.1 | [Access Control docs](./vendor/access-control/README.md). [CHANGELOG](https://github.com/stone-age-io/access-control/blob/main/CHANGELOG.md) |
+| Helpdesk | v0.6.0 | [Helpdesk docs](./vendor/helpdesk/README.md). [CHANGELOG](https://github.com/stone-age-io/helpdesk/blob/main/CHANGELOG.md) |
+| Kiosk | v0.9.0 | [Kiosk docs](./vendor/kiosk/README.md). [CHANGELOG](https://github.com/stone-age-io/kiosk/blob/main/CHANGELOG.md) |
+| Application kit (`stone-age-io/kit`) | v0.5.0 | [README](https://github.com/stone-age-io/kit#readme). A Go library the applications build on, not something you run |
 | `stone-esp32` (an ESP32 as a Thing) | v0.3.3 | [Firmware docs](./vendor/stone-esp32/README.md). A device can get its credential from the platform (`stone_platform_bootstrap()`, and `web_config` in ESPHome). It pins nats-esp32 v3.0.2 |
 | `nats-esp32` (the NATS client it uses) | v3.0.2 | [nats-esp32 docs](./vendor/nats-esp32/README.md). v3.0.0 drops libsodium. v3.0.2 is a security fix for TLS: update if you use `tls_config` |
 

@@ -35,7 +35,7 @@ The checkout routes are anonymous. They assume that the kiosk node is
 physically secured and bound to `127.0.0.1`, or, when it drives several
 terminals, to an isolated LAN that only those terminals share. The application identifies the
 worker by a badge scan: the scanned value resolves to a `users` record
-by its `badge`, or by its `code` if no `badge` is set.
+by its `badge`. A worker's `code` does not scan.
 
 ---
 
@@ -193,7 +193,7 @@ target_user_code?, acknowledge?, job_code?, note?}`.
   records it.
 - It goes through `timeclock.PerformPunch`. The foreman and same-group gate
   runs again inside the transaction.
-- It returns `{punch_id, user_id, user_code, user_name, direction,
+- It returns `{punch_id, user_code, user_name, direction,
   punched_at, recorded_at, source, clocked_in, replayed?}`. `punched_at` is
   the punch's business time.
 - It returns **409** `{error: "already_clocked_in"|"not_clocked_in"|"open_checkouts", message}`
@@ -211,12 +211,13 @@ returns the same body and errors as `timeclock/punch`.
 **`timeclock/history`** returns `{punches, intervals, day_totals,
 uncorrelated}`. Each punch is `{punch_id, punched_at, recorded_at, user_id,
 user_code, user_name, direction, source, recorded_by?, reason?, force?,
-kiosk_code, location_code?, command_id?, job_code?, note?}`.
+kiosk_code, location_code?, command_id?, job_code?, note?, external_id?}`.
 
 **`reports/timeclock.csv`** is the **payroll contract**. It has no rounding, no
-overtime and no pay-period logic. Its last columns are `job_code` and `note`,
-for cost-by-job pivots and context on each punch. Its first column is
-`punched_at`, the punch's business time in UTC.
+overtime and no pay-period logic. Its first column is `punched_at`, the punch's
+business time in UTC. `job_code` and `note` are for cost-by-job pivots and
+context on each punch. The last column, `external_id`, is the worker's employee
+number as it is now, also on older punches. A new column always goes last.
 
 ---
 
@@ -265,12 +266,13 @@ The **Binaries** column says where each route runs: the node, the controller
 | :--- | :--- | :--- | :--- |
 | `POST /api/kiosk/items/import` | admin | node, ctrl | Multipart CSV upload, upsert by `code` (see below). |
 | `GET /api/kiosk/items/import/template` | admin | node, ctrl | A CSV template with the columns the importer accepts and example rows. |
-| `POST /api/kiosk/users/import` | admin | node, ctrl, tc | The workers CSV importer. Same response shape as items. On a real run (not a dry run) it creates an unknown `group` code. |
+| `POST /api/kiosk/users/import` | admin | node, ctrl, tc | The workers CSV importer. It matches on `code`, `external_id` or `email` ([format](schema.md#9-csv-import-format)). Same response shape as items. On a real run (not a dry run) it creates an unknown `group` code. |
 | `GET /api/kiosk/users/import/template` | admin | node, ctrl, tc | The workers CSV template. |
 | `POST /api/kiosk/groups/import` | admin | node, ctrl | The groups CSV importer. Same response shape. |
 | `GET /api/kiosk/groups/import/template` | admin | node, ctrl | The groups CSV template. |
 | `GET /api/kiosk/transactions.csv` | admin | node, ctrl | Completed transactions as CSV. Optional `from=` and `to=` (RFC3339) query parameters, and on the node also `kiosk_code=` and `user_code=`. |
 | `GET /api/kiosk/items.csv` | admin | node, ctrl | The items catalog, in the same columns the items importer accepts. |
+| `GET /api/kiosk/users.csv` | admin | node, ctrl, tc | The active workers for another application's import: `code, external_id, name, email`. It has no badge, because a badge is a secret. |
 | `GET /api/kiosk/reports/open-checkouts` | admin | node, ctrl | The open checkouts. Optional `?kiosk_code=`. On the controller it prefers a live `checkout.snapshot` from an online node. |
 | `GET /api/kiosk/reports/open-checkouts.csv` | admin | node, ctrl | The CSV form of `reports/open-checkouts`. Optional `?kiosk_code=`. |
 | `GET /api/kiosk/reports/low-stock.csv` | admin | node | The node's low-stock CSV: active items at or below `reorder_threshold`. Columns: `kiosk_code, item_code, item_name, tracking_mode, quantity_on_hand, out, maintenance, available, reorder_threshold`; available = on hand − maintenance − out for tools. The controller has a fleet form at `/api/controller/reports/low-stock.csv`. |
@@ -319,7 +321,7 @@ on offline.
 | `POST /api/controller/kiosks/{code}/checkouts/{source_line_id}/close` | admin | `checkout.close` | Body: `{reason, notes?}`. See below. |
 | `GET /api/controller/kiosks/{code}/instances` | admin | `instance.snapshot` | Optional `?item_code=` filter. See below. |
 | `POST /api/controller/kiosks/{code}/instances` | admin | `instance.create` | Body: `{item_code, code, serial?, rfid_epc?, notes?, enclosure_id?}`. A new unit starts as `status="in_service"`. `enclosure_id` is the `enclosure_diff` cabinet that holds the unit. |
-| `PATCH /api/controller/kiosks/{code}/instances/{instance_code}` | admin | `instance.edit` | Body: any subset of `{code, serial, rfid_epc, notes, enclosure_id}`. Cosmetic only: no audit row, no lifecycle event. |
+| `PATCH /api/controller/kiosks/{code}/instances/{instance_code}` | admin | `instance.edit` | Body: any subset of `{serial, rfid_epc, notes, enclosure_id}`. A unit's code never changes. Cosmetic only: no audit row, no lifecycle event. |
 | `POST /api/controller/kiosks/{code}/instances/{instance_code}/status` | admin | `instance.set_status` | Body: `{status, reason}`. See below. |
 | `GET /api/controller/kiosks/{code}/metrics` | admin | `metrics.snapshot` | The node's live metrics, in the same shape as the node's `GET /api/kiosk/metrics`. |
 | `GET /api/controller/kiosks/{code}/config` | admin | `config.snapshot` | The node's RFID readers: mode, host and port, enclosure, antenna count and live connection status. Drives the Readers tab. Observability only: you edit the config in the node's YAML. |
@@ -350,7 +352,7 @@ on offline.
   `transaction_lines.id` from the projected ledger. The node runs
   `commit.AdminClose`, so the result is the same as a local close.
 - **`instances` (GET)** returns `{instances: [{instance_id, instance_code,
-  item_id, item_code, item_name, serial, rfid_epc, status, notes, enclosure_id,
+  item_code, item_name, serial, rfid_epc, status, notes, enclosure_id,
   created, updated, out}]}`. The node reports `out` from its `open_checkouts`.
   The controller computes it from its projected ledger only for a node that
   does not send it.

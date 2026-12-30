@@ -90,10 +90,11 @@ Workers sign in only on the timeclock terminal
 
 | Field | Type | Meaning |
 | :--- | :--- | :--- |
-| `email` | email, required, unique | The worker's real email. PocketBase adds the unique index. |
+| `email` | email, optional, unique when set | The worker's real email. PocketBase adds the unique index. Without one they get no receipt or timesheet by email, and can't sign in at the timeclock with a password or SSO. |
 | `name` | text | Display name. |
-| `code` | text, required, unique | The worker's permanent code. The ledger, events and KV keys use it, and CSV import matches on it. It also scans as the worker's badge while `badge` is blank. |
-| `badge` | text, optional, unique when set | What the worker's current card scans as. Once it is set, `code` no longer scans, so a lost card printed with the code stops working. |
+| `code` | text, required, unique in any case | The worker's permanent code. A blank one is generated as `XXX-XXX`. A typed one can hold letters, digits, `-` and `_`. It never changes, because the ledger, events and KV keys use it. It never scans as their badge. |
+| `external_id` | text, optional, unique when set | Another system's number for them, such as their employee number. It can change. The timeclock CSV carries it for payroll. |
+| `badge` | text, optional, unique when set | What the worker's current card scans as. A worker with none cannot scan at a kiosk. It can't be the worker's own `code`, in any case. |
 | `role` | select, required | `worker` or `foreman`. |
 | `active` | bool | |
 | `group` | → `groups`, optional | The worker's trade. Deleting the group sets this to null. |
@@ -166,7 +167,7 @@ One physical unit of a serialized SKU.
 | Field | Type | Meaning |
 | :--- | :--- | :--- |
 | `item` | → `items`, required, cascade delete | The parent SKU. |
-| `code` | text, required, unique when set | The scannable code. |
+| `code` | text, required, unique when set | The scannable code. It never changes, because the ledger and stored events use it. If it is wrong, retire the unit and add a new one. |
 | `serial` | text | The printed serial. |
 | `rfid_epc` | text, unique when set | The optional RFID tag. Stored as trimmed, lower-case hex ([RFID](rfid.md)). |
 | `status` | select, required | `in_service`, `maintenance` or `retired`. See below. |
@@ -206,7 +207,7 @@ Three writers add rows: PocketBase record hooks (the REST path),
 `instances.SetStatusInTx` (status changes from commit and the command bus),
 and `instances.PerformCreate` (a create from the command bus, through
 `status.WriteAudit`). There is one row
-per lifecycle action. Cosmetic edits (code, serial, notes) do not write a row,
+per lifecycle action. Cosmetic edits (serial, notes) do not write a row,
 on purpose. `commit.AdminClose` also writes a `retire` row when
 `closure_reason` is `lost` or `damaged` and so retires a serialized instance.
 
@@ -593,8 +594,9 @@ Common rules:
   clears the field, or resets it to its default: `active` becomes true, and a
   worker's `role` becomes `worker`.
 - `active` accepts `true|false|1|0|yes|no|y|n`. Any other value counts as true.
-- Rows match existing records by `code` (upsert). The importer leaves records
-  that are not in the CSV alone. It never deletes.
+- Rows match existing records by `code` (upsert). A worker also matches by
+  `external_id` or `email`, see below. The importer leaves records that are not
+  in the CSV alone. It never deletes.
 - Validation is per row. A bad row records an error and the rest of the batch
   continues.
 - A dry run (`dry_run=true`) is read-only: one snapshot read and no writes. The
@@ -619,13 +621,29 @@ SCREW-DECK-3IN,Deck Screws 3in,consumable,box of 100,quantity,Fasteners,true,,25
 ### Workers: `POST /api/kiosk/users/import`
 
 ```text
-code,name,email,phone,role,group,active,badge
-WORKER-1,Alice,alice@example.com,+1-555-0101,worker,electrical,true,
-FOREMAN-1,Sam,sam@example.com,+1-555-0102,foreman,electrical,true,0007654321
+code,external_id,name,email,phone,role,group,active,badge
+,4042,Alice,alice@example.com,+1-555-0101,worker,electrical,true,0007654320
+FOREMAN-1,4043,Sam,sam@example.com,+1-555-0102,foreman,electrical,true,0007654321
 ```
 
+- **A row finds an existing worker** by the first of `code`, `external_id` and
+  `email` that is filled in. The file needs at least one of those columns. If
+  another one of them belongs to a different worker, the row is an error
+  (`MATCH_CONFLICT`).
+- **An import never changes a code.** A new worker with a blank `code` gets a
+  generated one.
+- **A new worker needs one of `code`, `external_id` and `email`** (`MISSING_ID`), or
+  the next import could not find them and would add them again. `email` is
+  optional. A blank one leaves an existing worker's email as it is.
+- **`GET /api/kiosk/users.csv` exports the active workers** as
+  `code,external_id,name,email`. Import that file into the next application,
+  such as access control, so that each person keeps one code in both. Do this
+  before you add people there by hand: a code can't be corrected later.
+
 - `role` defaults to `worker`.
-- A blank `badge` cell clears that worker's badge, and their `code` scans again.
+- A blank `badge` cell clears that worker's badge, and they cannot scan until
+  they get one. A `badge` that is the row's own `code` is an error
+  (`BADGE_IS_CODE`).
 - `group` is the group's **code**, not its id.
 - On a real run, the importer creates an unknown group code with
   `code=name=value` and `active=true`. Admins add the contact details later in
