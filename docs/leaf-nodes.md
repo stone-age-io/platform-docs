@@ -225,7 +225,7 @@ not start that silently.
     | Subscribe | `$JSC.R.>` | mirrors: the hub's reply |
     | Subscribe | `$JS.M.>` | mirrors: the values |
 
-  The demo seed's `gateway` role has them in platform versions after v0.34.0.
+  The demo seed's `gateway` role has them from platform v0.35.0.
   Add them to any role you wrote yourself.
 
 Why desired state is a mirror and reported state a relay, the relay's retry
@@ -271,8 +271,8 @@ all of this, and the Agent has no part in it.
 This example uses gateway `GW-KC-01` and the `temp-probe` kind.
 
 **1. Let the traffic cross.** Add these subjects to the NATS role of the
-gateway's uplink credential. The demo seed's `gateway` role has them in platform
-versions after v0.34.0.
+gateway's uplink credential. The demo seed's `gateway` role has them from platform
+v0.35.0.
 
 | List | Subject | Carries |
 | :--- | :--- | :--- |

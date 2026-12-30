@@ -67,6 +67,7 @@ rule-router|$rr_src|skeeeon/rule-router|docs/09-patterns.md|rule-router/patterns
 rule-router|$rr_src|skeeeon/rule-router|docs/10-troubleshooting.md|rule-router/troubleshooting|100|
 rule-router|$rr_src|skeeeon/rule-router|docs/11-configuration.md|rule-router/configuration|110|
 rule-router|$rr_src|skeeeon/rule-router|docs/12-observability.md|rule-router/observability|120|
+rule-router|$rr_src|skeeeon/rule-router|docs/13-nex.md|rule-router/nex|125|
 rule-router|$rr_src|skeeeon/rule-router|cmd/rule-router/README.md|rule-router/rule-router-binary|130|title: The rule-router Binary
 rule-router|$rr_src|skeeeon/rule-router|cmd/rule-cli/README.md|rule-router/rule-cli|140|
 rule-router|$rr_src|skeeeon/rule-router|cmd/nats-auth-manager/README.md|rule-router/nats-auth-manager|150|
