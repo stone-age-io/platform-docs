@@ -186,6 +186,37 @@ cannot read them unless an export and an import share them
   `nats` CLI create streams and buckets over a NATS connection. See
   [The Console §4](../console.md#4-jetstream-streams-and-kv-buckets).
 
+### Give every stream a maximum size
+
+When an account reaches its storage limit, the server refuses every new message
+that its streams and buckets would store. This includes writes to the
+[twin](../digital-twin.md). One stream with no maximum size can cause this.
+
+- **Set a maximum size and a maximum age on each stream.** The limit that the
+  stream reaches first applies. With the discard policy `old`, the stream then
+  removes its oldest messages and continues to store new ones.
+- **Keep the total below the account's limit.** The default limit is 1 GiB for
+  each organization. The server reserves the maximum size when you create the
+  stream, and refuses a stream that does not fit.
+- **Leave space for the buckets.** The twin buckets have no maximum size by
+  default. They grow with the number of keys, not with time.
+
+Compression does not change this. A compressed stream uses less disk, but the
+server counts the uncompressed size against each limit.
+
+The **NATS → Streams** page shows how much of the limit the account uses. For a
+warning, run the check in the `nats` CLI on a schedule, with the credentials of
+a user in the account:
+
+```bash
+nats --creds user.creds server check jetstream --store-warn 75 --store-critical 90 --no-replicas
+```
+
+It exits with 0 for OK, 1 for a warning and 2 for critical, so cron or a
+monitoring tool can act on the result. The user needs publish on
+`$JS.API.INFO` and subscribe on `_INBOX.>`. An account with no limit is always
+OK.
+
 ---
 
 ## 6. Where to Go Next

@@ -641,7 +641,7 @@ stone kv bucket delete recipes
 # JetStream streams
 stone js stream ls
 stone js stream create CAMERA --subject 'camera.*.telemetry.>' --subject 'camera.*.evt.>' \
-  --max-age 24h --storage file                         # never {kind}.>: a stream must not hold cmd
+  --max-age 24h --max-bytes 104857600 --storage file   # never {kind}.>: a stream must not hold cmd
 stone js stream create CAMERA --config stream.yaml     # advanced config; keys as the server names them
 stone js stream info CAMERA
 stone js stream view CAMERA --last 20                  # newest first (alias: tail)

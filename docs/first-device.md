@@ -167,8 +167,12 @@ subjects `temp-probe.*.telemetry.>` and `temp-probe.*.evt.>`. From a terminal:
 ```bash
 stone js stream create TEMP_PROBE \
   --subject 'temp-probe.*.telemetry.>' --subject 'temp-probe.*.evt.>' \
-  --max-age 720h --storage file
+  --max-age 720h --max-bytes 104857600 --storage file
 ```
+
+The stream keeps 30 days or 100 MiB of messages, whichever it reaches first.
+Give every stream a size
+([Persistence §5](./concepts/persistence.md#give-every-stream-a-maximum-size)).
 
 Do not use `temp-probe.>`. It would also hold the probe's commands, and the
 stream would answer each request with its own acknowledgement, ahead of the

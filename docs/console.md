@@ -102,7 +102,9 @@ so changes apply immediately.
 These views appear only when the browser is connected to NATS, because they act
 on the live cluster. Your NATS role's permissions limit what you can create.
 The account's JetStream storage limits, set when the account is provisioned,
-limit the total. Rules and stream processors use the same streams and buckets.
+limit the total, so
+[give every stream a maximum size](./concepts/persistence.md#give-every-stream-a-maximum-size).
+Rules and stream processors use the same streams and buckets.
 
 ---
 
