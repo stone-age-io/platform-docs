@@ -465,7 +465,8 @@ credential is fixed.
   one case where devices connect *in*
 
 **At Rest:**
-- `.creds`, the session file and device-held keys are written 0600
+- `.creds`, the session file and device-held keys are written 0600. On Windows
+  that is an access list for SYSTEM, Administrators and the file's owner
 - Keep `config.yaml` readable by root only (0600 on Linux and FreeBSD). It can
   hold a NATS token or password (`token` and `userpass` auth) and
   `observability.metrics_token`
@@ -557,7 +558,7 @@ nats request "agents.device-123.cmd.health" '{}'
     "code": "device-123",
     "location": "hq",
     "subject_prefix": "agents",
-    "version": "0.12.3",
+    "version": "0.13.0",
     "enabled_tasks": ["heartbeat", "system_metrics", "creds_sync"],
     "allowed_commands": ["df -h"],
     "allowed_services": ["nginx"],

@@ -359,6 +359,11 @@ before the failure stays revoked; deactivate again once the cause is fixed. The
 same holds for any later save of an inactive Thing: an identity linked to it
 then is revoked by that save.
 
+**A CA has room for 1,000 revoked certificates** that have not expired. At that
+number, deactivating a Thing with a Nebula host is refused, because the other
+hosts could not be told about it. The server log gives the reason.
+[Rotate the CA](./connectivity.md) to clear the list.
+
 **Deactivation sets `active`, never `revoke`.** A Revoke is for a leaked
 credential, and it returns a *working* replacement. A suspend issues nothing
 ([NATS Security §6](./concepts/nats-security.md#6-revocation-and-expiry)).

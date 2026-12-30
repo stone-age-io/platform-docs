@@ -485,6 +485,10 @@ versions a feature needs, and the releases that need a manual step, are in
   settings, and `nats.encryption_key` / `nebula.encryption_key` for the minting
   keys. Neither covers issued credentials, so encrypt disks and backups too
   ([Configuration §2.2](./configuration.md#22-the-encryption-keys)).
+- [ ] **Proxy header trusted:** behind a reverse proxy, add the header it sets
+  (`X-Forwarded-For` for Caddy or nginx) under Settings → Application → User IP
+  proxy headers in the PocketBase dashboard. Otherwise the audit log records the
+  proxy's address. Set it only if the proxy is the only way in.
 - [ ] **Audit retention set:** by default, `audit.retention` keeps everything
   ([Configuration §2](./configuration.md#2-section-reference)). Tenants cannot
   read the log, so requests for old and new *values* come to you

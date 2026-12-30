@@ -37,6 +37,25 @@ to a role was shown as saved, but its users kept their old permissions. Save the
 role again after the upgrade to v0.36.0. Its devices get the new permissions the
 next time they fetch their credentials and connect.
 
+**From v0.36.0 or earlier, set the proxy header.** If the platform is behind a
+reverse proxy, open the PocketBase dashboard, go to Settings → Application →
+User IP proxy headers, and add the header your proxy sets: `X-Forwarded-For` for
+Caddy or nginx. Without it, the audit log records the proxy's address for every
+request. Before v0.37.0 it recorded `unknown`. Set it only if clients cannot
+reach the platform except through the proxy, because a client can send any
+header.
+
+**From v0.36.0 or earlier, with more than about 600 revoked Nebula
+certificates under one CA:** some hosts can have an old config that still accepts
+a deactivated host. After the upgrade, set `renew` on one active Nebula host
+under that CA. This renders every config under it again. Then redeploy the
+configs, starting with the renewed host, whose old certificate is revoked.
+
+**Agent 0.12.3 or earlier on Windows: lock down its directory.** Any local user
+could read the Agent's credentials and add a script to its `Scripts` folder.
+Upgrade to Agent 0.13.0, then run the commands in
+[Lock down an existing installation](./vendor/agent/docs/windows.md#lock-down-an-existing-installation).
+
 **From v0.10.0 or earlier, add the leaf settings to `nats.conf`.** A file
 exported by those versions has no `leafnodes` block and no JetStream domain, and
 the export does not rewrite an existing file. Add `leafnodes { port: 7422 }`, and
