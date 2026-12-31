@@ -54,6 +54,10 @@ configs, starting with the renewed host, whose old certificate is revoked.
 **From v0.37.0 or earlier:** if your config has `audit.log_console`, rename it to
 `audit.log_to_console`. The old name is ignored.
 
+**Skip v0.38.0 and v0.38.1.** In the console, an owner or admin cannot attach a
+NATS or Nebula identity on the Thing form, or add a Nebula host. The API and the
+CLI work. v0.39.0 fixes it.
+
 **Agent 0.12.3 or earlier on Windows: lock down its directory.** Any local user
 could read the Agent's credentials and add a script to its `Scripts` folder.
 Upgrade to Agent 0.13.0, then run the commands in

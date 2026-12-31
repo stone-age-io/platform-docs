@@ -77,6 +77,17 @@ config in `./nats-config/`. `serve --nats` starts the platform and a NATS server
 in one process. [Configuration §4.1](./configuration.md#41-what-init-runs)
 gives each step of `init`.
 
+**If a port is already in use,** `serve` stops and names it. To move NATS from
+4222 to 14222, for example, export its config again and tell the platform:
+
+```bash
+./stone-age nats export --output ./nats-config --port 14222
+STONE_AGE_NATS_SERVER_URL=nats://localhost:14222 ./stone-age serve --nats
+```
+
+Then use the new port in `--nats-url` in §2. For the console's own port, add
+`--http 127.0.0.1:8091` to `serve`.
+
 To run the NATS server as a separate process, start
 `nats-server -c ./nats-config/nats.conf` and run `serve` without `--nats`.
 [Operations §2.1](./operations.md#21-where-the-nats-server-runs) compares the
@@ -163,9 +174,11 @@ the console:
    - **Publishing → Allow Subjects:** `test.>`
    - **Subscribing → Allow Subjects:** `test.>` and `_INBOX.>`. Replies to
      requests arrive on `_INBOX` subjects.
-2. Under **NATS → Users**, create a **User** with that role.
-3. In **Settings**, choose that user as the **Operational Identity**. This links
-   it to your membership.
+2. Under **NATS → Users**, create a **User** with that role. Any username
+   works, such as `admin`.
+3. Open **Settings** from the menu under your name, at the bottom of the
+   sidebar. Choose that user as the **Operational Identity**. This links it to
+   your membership.
 4. Click **Connect**. The status dot turns green and reads **CONNECTED**. From
    now on the console connects when you sign in.
 
@@ -204,8 +217,9 @@ of the identity that you linked in §4. The [`nats` CLI](https://github.com/nats
 can use the same context ([Stone CLI §7](./stone-cli.md#7-per-organization-nats-credentials)).
 
 To see messages in the console, unlock the dashboard and add a **Console**
-widget. Set its **NATS Subjects** to `test.>`, because the server refuses a
-subscription that is wider than your role. Publish again. A **Publisher**
+widget. Open its settings. Under **NATS Subjects**, type `test.>` and press
+Enter, then remove the `>` that is there: the server refuses a subscription
+that is wider than your role. Save, and publish again. A **Publisher**
 widget can also send messages from the dashboard ([Dashboards](./dashboards.md)).
 
 ---

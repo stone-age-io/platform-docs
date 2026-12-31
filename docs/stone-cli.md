@@ -50,7 +50,7 @@ graph TB
     CLI -->|"REST /api, /api/batch"| PB
     CLI -->|"reuses nats-cli contexts"| NATS
 
-    PB -.->|"provisions per-membership<br/>NATS users"| NATS
+    PB -.->|"signs NATS accounts<br/>and users"| NATS
 ```
 
 - **Use the console** for dashboards, the digital twin, floor plans and daily
@@ -66,7 +66,7 @@ graph TB
 Every release has binaries for linux, darwin and windows, on amd64 and arm64:
 
 ```sh
-VERSION=0.15.0  # the stone version on the Versions page
+VERSION=0.16.0  # the stone version on the Versions page
 curl -sSLO https://github.com/stone-age-io/stone-cli/releases/download/v${VERSION}/stone_${VERSION}_linux_amd64.tar.gz
 tar xzf stone_${VERSION}_linux_amd64.tar.gz     # unpacks ./stone, LICENSE, README.md, SKILLS.md
 ./stone --version
@@ -377,6 +377,10 @@ so on). Relation flags take the same values:
 `thing`, `nats-user` and `nebula-host` are PocketBase **auth collections**. When
 you set a non-empty `password`, the CLI also sets `passwordConfirm` and
 `emailVisibility` for you, on typed CRUD, `apply` and `edit`.
+
+Only a `thing` signs in, so only a `thing` needs an email and a password. The
+platform fills in the password of the other two. Before platform v0.39.0, all
+three need both.
 
 For headless provisioning, let the CLI create the password:
 
