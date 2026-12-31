@@ -136,23 +136,48 @@ Do not build on these. They can change in any release.
 - **`demo-seed`.** The tenants, codes, roles and subjects it creates.
 - **Collections that are not for clients:** `nats_publish_queue`,
   `nats_system_operator` and `audit_logs`' internal fields.
-- **Reference applications and device firmware.** `rule-router`, the Helpdesk,
-  Access Control, the Kiosk, the services, `stone-esp32` and `nats-esp32` each
-  have their own versions and their own contracts.
+- **Reference applications, the kit and device firmware.** The Helpdesk,
+  Access Control, the Kiosk, the services, the
+  [kit](https://github.com/stone-age-io/kit) they are built on, `stone-esp32`
+  and `nats-esp32` each have their own versions. They stay before 1.0, so a
+  minor version of any of them can break.
 
-Upstream behavior is also outside this contract. NATS, Nebula and PocketBase
-each have their own compatibility rules, and
-[Versions](./versions.md) lists
-the versions the platform is built on.
+`rule-router` has its own version and its own contract:
+[Stability](https://github.com/skeeeon/rule-router/blob/main/docs/14-stability.md).
 
 ---
 
-## 4. Known gaps before 1.0
+## 4. When an upstream breaks something
+
+NATS, Nebula and PocketBase have their own compatibility rules.
+[Versions](./versions.md) lists the versions the platform is built on.
+
+**PocketBase is before 1.0, and the record API is its API.** A PocketBase
+release can change something in §2: the shape of a record request or response,
+the filter syntax, or how a sign-in works. When one does, in this order:
+
+1. **The platform keeps the old behavior for you,** where it can do so in its
+   own code, and takes the new PocketBase.
+2. **If it cannot, 1.x stays on the older PocketBase.** The change waits for the
+   next major release of the platform.
+3. **If staying would leave a security hole open,** the break ships in 1.x,
+   under the security rule in §1.
+
+The admin UI at `/_/` and the SuperUser API are not covered. They change with
+PocketBase.
+
+A new version of `nats-server` or Nebula is a minor release of the platform,
+unless it stops credentials, certificates or configs that the platform already
+issued from working. That is a break, and the same three steps apply.
+
+---
+
+## 5. Known gaps before 1.0
 
 None known.
 
 ---
 
-## 5. Where to Go Next
+## 6. Where to Go Next
 
 - Why the surfaces have this shape: [Decisions](./decisions.md)
