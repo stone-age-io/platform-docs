@@ -272,8 +272,9 @@ on ZFS, run `zfs rollback tank/stone-age@<snapshot>` and restart the service.
 If you lose the host, you need the platform binary (or the means to build it),
 any backup, and your `config.yaml` and `STONE_AGE_*` env vars. **The encryption
 keys are in no backup.** If you set `nats.encryption_key`,
-`nebula.encryption_key` or `--encryptionEnv`, you need the same values, or the
-records they encrypt cannot be read.
+`nebula.encryption_key` or `--encryptionEnv`, you need the same values. With a
+wrong or missing `nats.encryption_key` or `nebula.encryption_key`, the platform
+does not start, and the message names the variable to set.
 
 1. Prepare the new host.
 2. Install the `stone-age` binary on it.
@@ -407,6 +408,12 @@ pb backup restore from-prod.zip
 
 # Now run the NEW binary against staging and watch the migrations apply
 ```
+
+**Staging needs production's encryption keys.** If its own are different, it
+stops after the restore and names the variable to set. If staging runs its own
+NATS server, stop the platform and
+[export the NATS config again](#if-the-nats-server-was-on-the-lost-host): the
+restored database has production's NATS Operator.
 
 If the upgrade fails, it fails on staging, with your real schema and data.
 

@@ -200,9 +200,9 @@ what a stolen database does and does not give an attacker.
 
 ::: danger Set these before you create real data, and back up the keys separately
 A row written with a key cannot be read without that key. There is no recovery.
-If you lose a key, you lose every seed and private key it protected, and you
-must provision every NATS identity and reissue every Nebula certificate again
-in every affected organization. Set the keys with
+If you lose a key, you lose every seed and private key it protected. The
+platform does not start without it, so you must set up a new installation and
+provision every NATS identity and Nebula certificate again. Set the keys with
 `STONE_AGE_NATS_ENCRYPTION_KEY` and `STONE_AGE_NEBULA_ENCRYPTION_KEY`, not in
 `config.yaml`.
 
