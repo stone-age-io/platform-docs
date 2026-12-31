@@ -241,7 +241,7 @@ The `pb-audit` library: logs create, update, delete and auth events.
 
 | Key | Type | Default | Purpose |
 |---|---|---|---|
-| `log_to_console` | bool | `false` | Also write audit events to stdout. `audit.log_console` also works. |
+| `log_to_console` | bool | `false` | Also write audit events to stdout. |
 | `retention.max_age` | string | `""` | Go duration string (for example `"720h"` = 30 days). Empty turns off age-based pruning. |
 | `retention.max_records` | int | `0` | Max records to keep. `0` turns off count-based pruning. |
 | `retention.interval` | string | `"0 2 * * *"` | Cron expression for the retention job. |

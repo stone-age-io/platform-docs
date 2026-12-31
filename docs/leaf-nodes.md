@@ -198,6 +198,12 @@ buckets:
 | `twin` | the device, at the edge | edge to hub | relay |
 | `twin_desired` | people and rules, at the hub | hub to edge | JetStream **mirror** |
 
+All sites share one `twin` bucket at the hub, and the relay copies every key it
+finds. So a device set up with another device's code overwrites that device's
+reported state at the hub, and so can anyone who controls a gateway. The sites of
+one organization trust each other with the twin. Put sites that must not into
+separate organizations.
+
 Sync is off by default, because it adds Data Plane traffic, and an upgrade must
 not start that silently.
 

@@ -51,6 +51,9 @@ a deactivated host. After the upgrade, set `renew` on one active Nebula host
 under that CA. This renders every config under it again. Then redeploy the
 configs, starting with the renewed host, whose old certificate is revoked.
 
+**From v0.37.0 or earlier:** if your config has `audit.log_console`, rename it to
+`audit.log_to_console`. The old name is ignored.
+
 **Agent 0.12.3 or earlier on Windows: lock down its directory.** Any local user
 could read the Agent's credentials and add a script to its `Scripts` folder.
 Upgrade to Agent 0.13.0, then run the commands in
@@ -122,6 +125,9 @@ certificate from the old CA is valid.
 **Run 0.3.1 or later.** Earlier versions let anyone who could publish to
 `cmd.exec` run any command on a device with a scripts directory.
 
+**From Agent 0.13.0 or earlier:** if the config has `device_id`, rename it to
+`code` before you upgrade. The new Agent does not start with the old name.
+
 **The monitoring port moved in 0.8.0.** Before Agent 0.8.0 the default was
 `127.0.0.1:9100`, which is also `node_exporter`'s port. Move each probe and
 scrape target to 10063, or keep the old port with `observability.addr:
@@ -146,6 +152,8 @@ disclosed, and replace them:
   `organizations.active`. Delete the `active:` line from those files.
 - **Before 0.7.1**, `pull` wrote a Nebula host's `revoked_certificates` and
   `retired_certificates`. Delete both keys from each file under `nebula_hosts/`.
+- **Before 0.15.0**, `pull` wrote `nebula_networks.active`. Delete the `active:`
+  line from each file under `nebula_networks/`.
 - **Before 0.8.0**, a file has no `updated`, so `apply` cannot see that the
   record changed on the server. Pull again to start that check.
 

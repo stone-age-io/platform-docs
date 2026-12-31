@@ -113,7 +113,8 @@ first defines the bucket, so the two use the same retention settings.
 ## 5. At a site
 
 A gateway keeps its own copy of both buckets, so the site works while its link
-is down. `sync.twin: true` in the Agent's config turns this on. See
+is down. `sync.twin: true` in the Agent's config turns this on. Any
+site of an organization can write any key of its `twin` bucket. See
 [Leaf Nodes §6](./leaf-nodes.md#6-offline-autonomy-and-kv-bucket-sync).
 
 ---
