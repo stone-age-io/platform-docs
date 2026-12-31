@@ -21,6 +21,11 @@ version says so.
 | `stone-esp32` (an ESP32 as a Thing) | v0.3.3 | [Firmware docs](./vendor/stone-esp32/README.md). A device can get its credential from the platform (`stone_platform_bootstrap()`, and `web_config` in ESPHome). It pins nats-esp32 v3.0.2 |
 | `nats-esp32` (the NATS client it uses) | v3.0.2 | [nats-esp32 docs](./vendor/nats-esp32/README.md). v3.0.0 drops libsodium. v3.0.2 is a security fix for TLS: update if you use `tls_config` |
 
+**v1.0.0-rc.1 is out for testing** for the platform, `stone`, the Agent and
+`rule-router`. It is not the version to install for real work yet.
+[Upgrade Notes](./upgrade-notes.md#try-the-10-release-candidate) says how to try
+it.
+
 Platform v0.39.0 is built on these upstream versions:
 
 | Upstream | Version |

@@ -8,10 +8,10 @@ This page lists the parts of the platform that other software depends on. These
 are the surfaces that 1.0 will keep stable. Use the list to decide what your
 own scripts, devices and applications can safely depend on.
 
-::: warning The platform is before 1.0
-Until 1.0, a minor version can change any surface on this page. The platform's
-[CHANGELOG](https://github.com/stone-age-io/platform/blob/main/CHANGELOG.md)
-lists each breaking change. Pin the versions you deploy
+::: note 1.0 is a release candidate
+v1.0.0-rc.1 of the platform, the Agent, `stone` and `rule-router` is out for
+testing. This page is what 1.0 will promise. Only a bug found in the release
+candidate can still change a surface. Until 1.0.0, pin the versions you deploy
 ([Operations §5.2](./operations.md#52-before-10)).
 :::
 
