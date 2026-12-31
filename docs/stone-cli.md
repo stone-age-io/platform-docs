@@ -73,7 +73,7 @@ tar xzf stone_${VERSION}_linux_amd64.tar.gz     # unpacks ./stone, LICENSE, READ
 ```
 
 To build it yourself: `stone` is its own Go module
-(`github.com/stone-age-io/stone-cli`, Go 1.25+), versioned separately from the
+(`github.com/stone-age-io/stone-cli`, Go 1.27.5+), versioned separately from the
 platform.
 
 ```sh

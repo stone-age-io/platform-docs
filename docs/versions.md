@@ -10,7 +10,7 @@ version says so.
 | Component | Version | Where its own docs are |
 | :--- | :--- | :--- |
 | Control Plane and console (`stone-age`) | v0.38.1 | The Platform section. [CHANGELOG](https://github.com/stone-age-io/platform/blob/main/CHANGELOG.md) |
-| `stone` CLI | v0.15.0 | [Stone CLI](./stone-cli.md) |
+| `stone` CLI | v0.15.1 | [Stone CLI](./stone-cli.md) |
 | Agent | v0.14.0 | [Agent docs](./vendor/agent/README.md) |
 | `rule-router` | v0.30.0 | [Rule Router docs](./vendor/rule-router/README.md) |
 | Services (Watchdog, creds-keeper and history) | v0.8.0 | [Services docs](./vendor/services/README.md). [CHANGELOG](https://github.com/stone-age-io/services/blob/main/CHANGELOG.md) |
