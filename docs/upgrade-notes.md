@@ -18,18 +18,22 @@ behaviour only.
 
 ### Try the 1.0 release candidate
 
-v1.0.0-rc.1 of the platform, `stone`, the Agent and `rule-router` upgrades from
-the versions in [Versions](./versions.md) with no manual step, and v1.0.0 will
-upgrade from it. Try it on a test system, or on a copy of your data
+v1.0.0-rc.1 of the platform, `stone` and the Agent upgrades from the versions in
+[Versions](./versions.md) with no manual step, and v1.0.0 will upgrade from it.
+
+**`rule-router` v1.0.0-rc.2 needs a check first.** It refuses a rule with a
+misspelled key, which earlier versions ignored. Run `rule-cli lint` on your
+rules. If they are in the KV rule store, run `rule-cli kv pull rules/` first.
+
+Try a release candidate on a test system, or on a copy of your data
 ([Operations §5.3](./operations.md#53-rehearse-on-staging-with-real-data)).
 
 You must ask for it by name. The `latest` image and the install commands stay on
 the final release:
 
-- **Binaries:** the v1.0.0-rc.1 release on each Releases page, marked
-  **Pre-release**.
+- **Binaries:** the newest release marked **Pre-release** on each Releases page.
 - **Platform image:** `ghcr.io/stone-age-io/platform:v1.0.0-rc.1`.
-- **Rule engine images:** the tag `1.0.0-rc.1`, without the `v`.
+- **Rule engine images:** the tag `1.0.0-rc.2`, without the `v`.
 
 Report what breaks as an issue in that component's repository.
 

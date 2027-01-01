@@ -9,9 +9,9 @@ are the surfaces that 1.0 will keep stable. Use the list to decide what your
 own scripts, devices and applications can safely depend on.
 
 ::: note 1.0 is a release candidate
-v1.0.0-rc.1 of the platform, the Agent, `stone` and `rule-router` is out for
-testing. This page is what 1.0 will promise. Only a bug found in the release
-candidate can still change a surface. Until 1.0.0, pin the versions you deploy
+v1.0.0-rc.1 of the platform, the Agent and `stone`, and v1.0.0-rc.2 of
+`rule-router`, are out for testing. This page is what 1.0 will promise. Only a
+bug found in a release candidate can still change a surface. Until 1.0.0, pin the versions you deploy
 ([Operations §5.2](./operations.md#52-before-10)).
 :::
 
@@ -33,6 +33,10 @@ After 1.0, the platform follows semantic versioning:
 
 A client must ignore fields that it does not know. A new field in a response,
 a record or a payload is an addition, not a break.
+
+**A list of values can grow too.** A new membership role, readiness check, state
+or event type is an addition. A client must accept a value that it does not
+know, and not treat it as an error.
 
 ---
 
